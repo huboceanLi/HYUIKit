@@ -1,0 +1,16 @@
+PODS:
+  - HYUIKit (0.1.0)
+
+DEPENDENCIES:
+  - HYUIKit (from `../`)
+
+EXTERNAL SOURCES:
+  HYUIKit:
+    :path: "../"
+
+SPEC CHECKSUMS:
+  HYUIKit: eda01ac8c9f115febdb7a49e8c3a955e9cd5c135
+
+PODFILE CHECKSUM: 461fefb2d33936136ca77f2ae2bd3e8bb2eb6e6f
+
+COCOAPODS: 1.17.0
