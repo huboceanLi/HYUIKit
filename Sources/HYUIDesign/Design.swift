@@ -100,7 +100,7 @@ public struct HYDesign: Codable {
             /// 宽窗口锚定面板的首选宽度上限。
             public let maxWidth: CGFloat
 
-            /// 系统面板的首选圆角。
+            /// 系统面板的首选圆角。默认 -1 交给系统适配，0 至 64 表示指定的点数。
             public let cornerRadius: CGFloat
 
             /// 贴底面板的默认顶角半径。底角随屏幕或窗口调整。
@@ -207,7 +207,7 @@ public struct HYDesign: Codable {
         components: .init(
             alert: .init(buttonLayout: .automatic, maxWidth: 300, maxHeightRatio: 0.7,
                          cornerRadius: 34, actions: .init(height: 48, spacing: 10)),
-            sheet: .init(maxWidth: 420, cornerRadius: 32, panelCornerRadius: 38,
+            sheet: .init(maxWidth: 420, cornerRadius: -1, panelCornerRadius: 38,
                          actions: .init(height: 54, spacing: 8), grabber: true),
             toast: .init(duration: 3, maxCount: 1, cornerRadius: 20),
             button: .init(height: 48, cornerRadius: 12, backgroundColor: "primary"),

@@ -16,7 +16,7 @@
 | HYUIToast | Design、Lottie | 按容器排队的提示及独立动画资源包 |
 | HYUIAlert | Design、Overlay | 居中弹窗、勾选控件、勾选图标 |
 | HYUISheet | Design、Overlay、Presentation | 系统面板、宽窗口锚定、贴底操作和选择面板 |
-| HYUINavigation | Design、Presentation | 系统导航栏、入栈和分栏详情 |
+| HYUINavigation | Design、Presentation | 系统导航栏、原生操作项、菜单、返回、入栈和分栏详情 |
 | HYUIOverlay | Design、Core | 操作按钮、弹层生命周期和异步提交 |
 | HYUIPresentation | Design | 视图与栏按钮来源、关联转场 |
 | HYUIDesign | Core | 设计快照、布局计算、UIKit 样式和唯一默认资源 |
@@ -47,6 +47,14 @@
 
 [HYInputState](../Sources/HYUIInput/InputState.swift) 分开记录已确认文本和输入法组词内容。用户确认后才执行单行过滤，按过滤后的 UTF-16 前缀恢复光标，长度限制按 Swift Character 计算。组件提供状态、文本和 Return 回调。焦点跳转、跨字段校验、页面滚动与提交由宿主负责。
 
+## Navigation 的操作与返回
+
+[HYNavigation](../Sources/HYUINavigation/Navigation.swift) 在当前页面的 UINavigationItem 上设置标题与左右操作。系统导航控制器负责布局、滚动和转场。默认保留系统返回入口，只有显式设置左侧操作才接管返回。页面传入的闭包可先确认再调用 `back()`。组件不修改全局导航外观或返回手势代理。
+
+[操作描述](../Sources/HYUINavigation/NavigationItem.swift) 使用页面内唯一的标识。同侧同标识操作复用 [NavigationAction](../Sources/HYUINavigation/NavigationAction.swift)，它继承 UIBarButtonItem。文字和图标使用原生 target/action，菜单直接绑定 UIMenu。点击时核对当前操作项，转场时按标识重新查找锚点。0.5 秒点击间隔按操作独立记录。仅加载期间临时设置 UIActivityIndicatorView，退出时清空 customView，并恢复最近设置的可用状态。
+
+返回、关闭和完成图标随 `HYUINavigationResources.bundle` 交付，缺失时使用系统图标。导航栏的常规标题、背景、分组、尺寸和触摸范围交给 UIKit。iOS 27.1 及以上支持侧栏时，图标使用 `verticalPreferred`，文字使用 `automatic`。同一操作从图标变成文字时同步更新布局偏好。
+
 ## Keyboard 的布局和手势
 
 [HYKeyboard](../Sources/HYUIKeyboard/Keyboard.swift) 通过 HYContentArea 跟随当前页面的键盘上沿和安全区。表单与底部操作区分别使用系统滚动手势。按钮锚定在操作区的 frameLayoutGuide 上，表单滚动时按钮位置保持不变。开始拖动时允许取消按钮跟踪，避免松手触发提交。键盘的位移与回弹由 UIKit 驱动。
@@ -61,7 +69,7 @@
 
 ## Sheet 的展示流程
 
-[HYSheet](../Sources/HYUISheet/Sheet.swift) 将视图和控制器入口交给系统面板。宽窗口且来源有效时使用 popover，窗口收窄后沿用系统面板的高度档位和拖动指示条设置。
+[HYSheet](../Sources/HYUISheet/Sheet.swift) 将视图和控制器入口交给系统面板。宽窗口且来源有效时使用 popover，窗口收窄后沿用系统面板的高度档位、拖动指示条和圆角设置。默认将 `components.sheet.cornerRadius` 的 `-1` 转为 `preferredCornerRadius = nil`，让 UIKit 按当前窗口确定圆角。显式指定的 0 至 64 pt 只影响系统面板。
 
 自定义内容、贴底操作和选择面板由 [Overlay](../Sources/HYUIOverlay/Overlay.swift) 展示。操作列表保留原始按钮数组，仅改变取消项的布局位置。选择面板复用同一个提交状态，将关闭和确认按钮固定在内容上方。可用高度不足时先滚动内容，再退回整卡滚动。贴底卡片将材质底板与滚动内容分层，避免按钮玻璃嵌入底板玻璃。底板和内容一起滑入滑出，遮罩单独淡入淡出。
 

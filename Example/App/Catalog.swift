@@ -33,7 +33,7 @@ final class Catalog: GalleryPage {
             }
         ], gap: 2)
         section("导航与转场", [
-            link(NavigationGallery.self, "HYNavigation", "导航栏操作与页面返回", "rectangle.stack"),
+            link(NavigationGallery.self, "HYNavigation", "系统导航栏、Duo 侧栏、菜单和保存", "rectangle.stack"),
             link(PresentationGallery.self, "HYPresentation", "按钮与导航栏锚点", "arrow.up.left.and.arrow.down.right")
         ], gap: 2)
         section("设计系统", [

@@ -12,6 +12,7 @@ Pod::Spec.new do |s|
   s.pod_target_xcconfig = { 'SUPPORTS_MACCATALYST' => 'YES', 'DEFINES_MODULE' => 'YES' }
   s.source_files = 'Sources/HYUINavigation/**/*.swift'
   s.frameworks = 'UIKit'
+  s.resource_bundles = { 'HYUINavigationResources' => ['Sources/HYUINavigation/Resources/*.png'] }
   s.dependency 'HYUIDesign', s.version.to_s
   s.dependency 'HYUIPresentation', s.version.to_s
 end

@@ -24,6 +24,8 @@ HYGallery 可独立运行。首页按反馈组件、列表组件、基础组件�
 
 进入「基础组件 → HYInput」打开[输入框示例](Example/App/InputGallery.swift)，体验单行清除、多行增长、中文组词、超限计数和粘贴过滤。
 
+进入「导航与转场 → HYNavigation」打开[导航栏示例](Example/App/NavigationGallery.swift)。切换长标题、双图标、图文混排和仅文字，在 Duo 上观察系统侧栏，再进入编辑页测试加载、重试与返回。
+
 进入「基础组件 → HYKeyboard」打开[手机号登录示例](Example/App/KeyboardGallery.swift)。从灰色 Continue 向下拖过键盘上沿，再向上拉回。输入数字后可用同样的手势检查是否误触提交。
 
 进入「基础组件 → HYButton」打开[按钮示例](Example/App/ButtonGallery.swift)。按住按钮查看高光，连点提交并切换「允许提交」，确认加载结束后仍遵循开关状态。
@@ -169,6 +171,35 @@ notes.onStateChange = update
 - `setText` 保留首尾空格，单行换行转为空格。可用 `allowedCharacters` 过滤单行用户输入，回填不受过滤。相同值回填和 `setPlaceholder` 不重置光标。多语言页面可传入本地化的 `clearButtonLabel`。
 - 表单按外层宽度排版，避免给多行组件设置固定高度。页面负责键盘避让，可把 `caretRect` 从输入框坐标转换到滚动容器，保持光标可见。
 
+## Navigation 导航栏
+
+使用 `import HYUIKit` 或单装 `HYUINavigation`。升级后执行一次 `pod install`，安装导航图标资源包。原有的 `configure(title:trailing:scroll:)` 调用可继续使用。
+
+```swift
+let nav = HYNavigation(self, design: design)
+nav.configure(title: "编辑资料", leading: [
+    .init("cancel", icon: .close, label: "关闭") { [weak self] _ in
+        guard let self else { return }
+        HYNavigation(self).back()
+    }
+], trailing: [
+    .init("save", icon: .done, label: "完成") { [weak self] _ in
+        self?.save()
+    }
+], scroll: .fixed)
+
+// 在 save() 开始和完成时分别调用。实际请求、校验和重试由页面处理。
+nav.setLoading(true, for: "save")
+nav.setLoading(false, for: "save")
+```
+
+- 两侧从外向内排列，标识在同一页内应唯一。省略 `leading` 时保留系统返回或宿主原有的左侧按钮。使用自定义左侧操作时，返回行为由调用方决定。默认使用系统标题，传入 `titleView` 可自定义标题。
+- 支持内置的 `.back`、`.close`、`.done`，还可传入 `symbol:`、`image:` 或 `title:`。按钮使用原生 `UIBarButtonItem`，由系统处理玻璃背景、分组和间距。`prominent` 使用系统强调样式和主题色。
+- 在支持侧栏的 Duo 上，图标优先纵向排列，文字按系统规则选择位置。切换外屏、内屏和方向时无需重新创建导航栏。
+- 同一按钮默认在 0.5 秒内只响应一次。允许连点时设 `allowsRapidTaps = true`。使用 `Item("more", symbol: "ellipsis", label: "更多", menu: menu)` 可直接打开系统菜单。
+- 通过 `nav.item("save")?.isEnabled` 设置可用状态。加载中临时显示系统指示器并锁定点击，结束后恢复原生按钮和最近设置的可用状态。更新同侧同标识按钮会保留加载和禁用状态。
+- `back()` 返回上一级，模态根页面会关闭自身。普通根页面保持不动。`push(_:source:)` 和 `showDetail(_:)` 继续支持来源转场及分栏展示。
+
 ## Keyboard 键盘联动
 
 使用 `import HYUIKit` 或单装 `HYUIKeyboard`。在页面的 `viewDidLoad` 中安装一次，组件负责将表单和操作区加入页面并设置外部约束。
@@ -270,7 +301,8 @@ HYSheet.picker(from: self, title: "提醒时间", content: time,
 ```
 
 - 选择面板确认下标为 0，关闭下标为 1。内容需要有可计算的高度且尚未加入其他父视图。关闭后面板会移除内容，再通知调用方。
-- `components.sheet.maxWidth` 只限制宽窗口锚定弹出框，默认为 420 pt。系统面板首选圆角 `cornerRadius` 为 32 pt。操作行的 `actions.height` 和 `actions.spacing` 默认为 54 和 8 pt。
+- `components.sheet.maxWidth` 只限制宽窗口锚定弹出框，默认为 420 pt。操作行的 `actions.height` 和 `actions.spacing` 默认为 54 和 8 pt。
+- `HYSheet.show` 的系统面板默认由 UIKit 根据当前设备和窗口决定圆角，宽屏弹出框收窄为面板时也遵循此设置。`components.sheet.cornerRadius` 默认为 `-1`，可按页面覆盖为 0 至 64 pt。已有项目若显式写了 `32`，删除该项或改为 `-1` 即可恢复自动圆角。
 - 贴底卡片左右各留 10 pt，距窗口底部 8 pt，底部安全区留在卡片内部。键盘和折痕占用空间时以剩余区域为准。普通自定义面板使用可用宽度，`.selection`、`picker` 和操作列表在 iPad 上额外居中限宽 653 pt。
 - 普通面板顶角 `panelCornerRadius` 默认 38 pt，底角根据所在屏幕的逻辑尺寸估算，最小 22 pt。iPad 选择类面板在 iOS 26 及以上优先跟随窗口底角。折叠屏的已知尺寸规则见 [SheetGeometry](Sources/HYUIOverlay/SheetGeometry.swift)。
 - 贴底面板跟随 `theme.material`。默认在支持的 iOS 26 及以上系统使用玻璃。主操作使用品牌色强调玻璃，其他操作和选择器顶栏使用原生玻璃按钮。旧系统或指定模糊时使用填色胶囊，降低透明度时面板回退到实色。系统面板由 UIKit 管理。
@@ -388,4 +420,4 @@ HYToast.show("完成", in: view, design: page, duration: 5)
 - `./Scripts/check-pods.sh` 使用本地 CocoaPods 检查单装、组合、总库依赖和资源归属，并复核示例锁文件。
 - `./Scripts/typecheck.sh` 按示例锁文件安装依赖，检查默认组件在 iOS 和 Mac Catalyst 上的模块及示例，以及相应的 iOS 测试源码。选装的列表组件及其测试通过 HYGallery 工作区验证。
 
-在 HYGallery 工作区选择 iOS 模拟器并按 `⌘U`，即可运行 `HYUIKitTests` 中的[设计测试](Tests/HYDesignTests/DesignTests.swift)、[Button 测试](Tests/HYUIButtonTests/ButtonTests.swift)、[Input 测试](Tests/HYUIInputTests/InputTests.swift)、[Keyboard 测试](Tests/HYUIKeyboardTests/KeyboardTests.swift)、[Alert 测试](Tests/HYUIAlertTests/AlertTests.swift)、[Sheet 测试](Tests/HYUISheetTests/SheetTests.swift)、[列表测试](Tests/HYUIListViewTests) 和 [Toast 测试](Tests/HYUIToastTests/ToastTests.swift)。最终仍需在运行环境确认资源查找、转场、辅助功能、横竖屏和多窗口效果。
+在 HYGallery 工作区选择 iOS 模拟器并按 `⌘U`，即可运行 `HYUIKitTests` 中的[设计测试](Tests/HYDesignTests/DesignTests.swift)、[Button 测试](Tests/HYUIButtonTests/ButtonTests.swift)、[Input 测试](Tests/HYUIInputTests/InputTests.swift)、[Navigation 测试](Tests/HYUINavigationTests/NavigationTests.swift)、[Keyboard 测试](Tests/HYUIKeyboardTests/KeyboardTests.swift)、[Alert 测试](Tests/HYUIAlertTests/AlertTests.swift)、[Sheet 测试](Tests/HYUISheetTests/SheetTests.swift)、[列表测试](Tests/HYUIListViewTests) 和 [Toast 测试](Tests/HYUIToastTests/ToastTests.swift)。最终仍需在运行环境确认资源查找、转场、辅助功能、横竖屏和多窗口效果。

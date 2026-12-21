@@ -1,34 +1,6 @@
 import UIKit
 import HYUIKit
 
-final class NavigationGallery: GalleryPage {
-    override func render() {
-        nav.configure(title: "HYNavigation", trailing: [
-            .init("detail", symbol: "rectangle.stack", label: "查看详情") { [weak self] in self?.open($0) }
-        ], scroll: .fixed)
-        section("页面导航", [
-            row("从页面按钮进入", icon: "arrow.right.circle") { [weak self] in self?.open(.anchor($0)) },
-            row("使用默认转场进入", icon: "rectangle.stack") { [weak self] _ in self?.open(nil) },
-            hint("也可点击右上角图标，再从屏幕边缘滑动返回。")
-        ])
-    }
-
-    private func open(_ source: HYPresentationSource?) {
-        nav.push(Detail(settings: settings), source: source)
-    }
-
-    private final class Detail: GalleryPage {
-        override func render() {
-            nav.configure(title: "二级页面")
-            section("返回", [
-                HYButton("返回上一页", design: design) { [weak self] in
-                    self?.navigationController?.popViewController(animated: true)
-                }
-            ])
-        }
-    }
-}
-
 final class PresentationGallery: GalleryPage {
     override func render() {
         nav.configure(title: "HYPresentation", trailing: [
@@ -36,7 +8,7 @@ final class PresentationGallery: GalleryPage {
         ])
         section("转场来源", [
             row("从页面按钮展示", icon: "arrow.up.square") { [weak self] in self?.showPanel(.anchor($0)) },
-            hint("对比页面按钮和右上角图标。在宽窗口中观察弹出框是否对准对应来源。")
+            hint("对比页面按钮和导航栏图标。在宽窗口中观察弹出框是否对准对应来源。")
         ])
     }
 

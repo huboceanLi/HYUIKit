@@ -22,7 +22,7 @@ class GalleryPage: UIViewController {
     let column = UIStackView()
     let scroll = UIScrollView()
     var design: HYDesign { settings.designs[settings.theme] }
-    var nav: HYNavigation { HYNavigation(self) }
+    var nav: HYNavigation { HYNavigation(self, design: design) }
     private lazy var readingWidth = column.widthAnchor.constraint(lessThanOrEqualToConstant: 540)
     private var renderedTheme: Int?
     private let appearance = UISegmentedControl(items: ["跟随系统", "浅色", "深色"])

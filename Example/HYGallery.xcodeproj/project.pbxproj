@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		13F40730B322FBCBD9334AB2 /* NavigationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47C6B36BDCFC87AA72394056 /* NavigationTests.swift */; };
 		16793B4658CFA16781B8174D /* Gallery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04D7CF570BE5A4446BF95AB0 /* Gallery.swift */; };
 		2394D9E3D5B42A2652C8D985 /* KeyboardGallery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B5F185BA22C16F404A44306 /* KeyboardGallery.swift */; };
 		2714A29126768A5582D822A9 /* SheetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1175D46212AEF7CA3FB6BFE7 /* SheetTests.swift */; };
@@ -21,6 +22,7 @@
 		6957535124A71F9D9698CD60 /* SheetGallery.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA46C677EE3FFE76E0A873B0 /* SheetGallery.swift */; };
 		6ABA0D89DAB34485627643AA /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 297449E24FCCEB95737B2EA9 /* Foundation.framework */; };
 		6E683BC05C86AC02FA390726 /* ButtonGallery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E36E8A539597DCCE1F92992 /* ButtonGallery.swift */; };
+		71D400CF672D077F1754CCF2 /* NavigationGallery.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7AF280AE33DD73B0FC1B78A /* NavigationGallery.swift */; };
 		790D9F99A6BB76336C1B09A5 /* toast_mute.json in Resources */ = {isa = PBXBuildFile; fileRef = 1513E5A357F4B1730DBC2B47 /* toast_mute.json */; };
 		807B7F754C499201ECE91B29 /* Pods_HYUIKitTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F84B78ACDF00CB1452F58DC9 /* Pods_HYUIKitTests.framework */; };
 		882A2FC67B17DBB61E09494A /* Design in Resources */ = {isa = PBXBuildFile; fileRef = E32083DCAA537963B1409718 /* Design */; };
@@ -60,6 +62,7 @@
 		3E36E8A539597DCCE1F92992 /* ButtonGallery.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ButtonGallery.swift; sourceTree = "<group>"; };
 		40C95A5722EF93280FDD1DDD /* GalleryPage.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GalleryPage.swift; sourceTree = "<group>"; };
 		472155AB80F2C70449AE51D3 /* ListViewContractTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ListViewContractTests.swift; sourceTree = "<group>"; };
+		47C6B36BDCFC87AA72394056 /* NavigationTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NavigationTests.swift; sourceTree = "<group>"; };
 		502ECFF13DED064E470A54D0 /* AlertGallery.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AlertGallery.swift; sourceTree = "<group>"; };
 		5BB0ACF26E10A272960C85A1 /* ComponentExamples.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ComponentExamples.swift; sourceTree = "<group>"; };
 		5C876FCB89F251D65E42D7D4 /* Pods-HYGallery.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-HYGallery.release.xcconfig"; path = "Target Support Files/Pods-HYGallery/Pods-HYGallery.release.xcconfig"; sourceTree = "<group>"; };
@@ -78,6 +81,7 @@
 		BA46C677EE3FFE76E0A873B0 /* SheetGallery.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SheetGallery.swift; sourceTree = "<group>"; };
 		C0758803B4600324A8FB3683 /* ListViewGallery.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ListViewGallery.swift; sourceTree = "<group>"; };
 		D55F239204F4EE26348D5ECB /* ToastGallery.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ToastGallery.swift; sourceTree = "<group>"; };
+		D7AF280AE33DD73B0FC1B78A /* NavigationGallery.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NavigationGallery.swift; sourceTree = "<group>"; };
 		E32083DCAA537963B1409718 /* Design */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder; name = Design; path = Design; sourceTree = "<group>"; };
 		E828F04C2C06B663EA10524F /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		F84B78ACDF00CB1452F58DC9 /* Pods_HYUIKitTests.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_HYUIKitTests.framework; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -189,6 +193,7 @@
 				50B1A67EE434FB04B934E6AC /* HYUIButtonTests */,
 				0BBE2C7480FD768BC5532401 /* HYUIInputTests */,
 				D76D28D4AB44B428C9B22CA8 /* HYUIKeyboardTests */,
+				F0B7EC96F7233CDC9089DA90 /* HYUINavigationTests */,
 			);
 			name = Tests;
 			path = ../Tests;
@@ -244,6 +249,15 @@
 			path = HYUIKeyboardTests;
 			sourceTree = "<group>";
 		};
+		F0B7EC96F7233CDC9089DA90 /* HYUINavigationTests */ = {
+			isa = PBXGroup;
+			children = (
+				47C6B36BDCFC87AA72394056 /* NavigationTests.swift */,
+			);
+			name = HYUINavigationTests;
+			path = HYUINavigationTests;
+			sourceTree = "<group>";
+		};
 		FD8FF4E33EBA3D73E2160BE0 /* App */ = {
 			isa = PBXGroup;
 			children = (
@@ -262,6 +276,7 @@
 				3E36E8A539597DCCE1F92992 /* ButtonGallery.swift */,
 				09504CF3183A9204046D8C1F /* InputGallery.swift */,
 				1B5F185BA22C16F404A44306 /* KeyboardGallery.swift */,
+				D7AF280AE33DD73B0FC1B78A /* NavigationGallery.swift */,
 			);
 			name = App;
 			path = App;
@@ -463,6 +478,7 @@
 				6E683BC05C86AC02FA390726 /* ButtonGallery.swift in Sources */,
 				476E4AE68232BAD93F57FD2D /* InputGallery.swift in Sources */,
 				2394D9E3D5B42A2652C8D985 /* KeyboardGallery.swift in Sources */,
+				71D400CF672D077F1754CCF2 /* NavigationGallery.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -479,6 +495,7 @@
 				F1431C6CEF6F2B7FBBA18ABE /* ButtonTests.swift in Sources */,
 				A8339C4A871D19C52BBBC515 /* InputTests.swift in Sources */,
 				49E102DCAB12FC0E503744F5 /* KeyboardTests.swift in Sources */,
+				13F40730B322FBCBD9334AB2 /* NavigationTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

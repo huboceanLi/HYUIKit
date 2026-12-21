@@ -32,7 +32,7 @@ assert required == names, (required, names)
 assert len({s['version'] for s in specs}) == 1
 has_toast = 'HYUIToast' in names
 owners = {s['name'] for s in specs if s.get('resource_bundles')}
-assert owners == names & {'HYUIDesign', 'HYUIToast', 'HYUIAlert', 'HYUIInput'}
+assert owners == names & {'HYUIDesign', 'HYUIToast', 'HYUIAlert', 'HYUIInput', 'HYUINavigation'}
 has_alert = 'HYUIAlert' in names
 # 公共模块仍只交付一份 Design 默认文件，动画和 Lottie 仅随 Toast 安装。
 lock = (folder/'Podfile.lock').read_text().split('DEPENDENCIES:')[0]
@@ -48,6 +48,12 @@ for icon in ('Success', 'Warning', 'Error'):
     assert project.count(f'HYToast{icon}.json in Resources */ =') == int(has_toast)
 assert ('HYUIToastResources.bundle' in project) == has_toast
 assert ('HYUIAlertResources.bundle' in project) == has_alert
+has_navigation = 'HYUINavigation' in names
+assert ('HYUINavigationResources.bundle' in project) == has_navigation
+for icon in ('Back', 'Close', 'Done'):
+    for scale in (2, 3):
+        name = f'HYNavigation{icon}@{scale}x.png'
+        assert project.count(name + ' in Resources */ =') == int(has_navigation), name
 has_input = 'HYUIInput' in names
 assert ('HYUIInputResources.bundle' in project) == has_input
 for scale in (2, 3):
@@ -91,6 +97,7 @@ verify Input 'Core Design'
 verify Keyboard 'Core Design'
 verify 'Keyboard Input Button' 'Core Design'
 verify Navigation 'Core Design Presentation'
+verify Kit/Navigation 'Navigation Core Design Presentation'
 verify Alert 'Core Design Overlay'
 verify Sheet 'Core Design Overlay Presentation'
 verify 'Toast Button' 'Core Design'

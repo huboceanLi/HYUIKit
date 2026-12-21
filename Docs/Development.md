@@ -12,6 +12,7 @@
 - [Toast 专页](../Example/App/ToastGallery.swift) 使用主 Bundle 的 `toast_mute.json` 演示自定义动画。该文件只打包进示例 App，内置动画仍由组件资源包提供。
 - [Alert 专页](../Example/App/AlertGallery.swift) 提供 13 个弹窗示例，可切换主题、外观、材质、双按钮排列和遮罩行为。
 - [Sheet 专页](../Example/App/SheetGallery.swift) 提供 12 个示例，可对比自定义内容、贴底操作、选择器、系统面板和失效锚点回退。
+- [Navigation 专页](../Example/App/NavigationGallery.swift) 提供系统标题、Duo 侧栏布局、原生菜单、两种编辑页、连点计数和来源转场。
 - [Keyboard 专页](../Example/App/KeyboardGallery.swift) 用手机号表单演示键盘交互、固定底部按钮和居中布局。
 - [Input 专页](../Example/App/InputGallery.swift) 提供单行、多行、计数边界、过滤与原生输入示例。
 - [Button 专页](../Example/App/ButtonGallery.swift) 可切换主题和材质，检查图文排列、按压、加载、防连点和状态恢复。
@@ -40,13 +41,17 @@ git diff --check
 
 [基础检查](../Scripts/check.sh) 使用合成几何和临时命名资源包验证配置、布局与状态。[类型检查](../Scripts/typecheck.sh) 按示例锁文件执行 `pod install --deployment`，使用 lottie-ios 的源码生成临时模块接口，检查两个平台的默认组件、示例以及对应的 iOS 测试源码。列表依赖的第三方模块由 CocoaPods 集成，在 HYGallery 工作区验证。[Pod 检查](../Scripts/check-pods.sh) 在 .build 内安装不同依赖组合，并对示例执行 `pod install --deployment`。后两项会写入本地生成文件。
 
-在 HYGallery 工作区选择模拟器，按 `⌘U` 运行 [Design](../Tests/HYDesignTests/DesignTests.swift)、[Button](../Tests/HYUIButtonTests/ButtonTests.swift)、[Input](../Tests/HYUIInputTests/InputTests.swift)、[Keyboard](../Tests/HYUIKeyboardTests/KeyboardTests.swift)、[Alert](../Tests/HYUIAlertTests/AlertTests.swift)、[Sheet](../Tests/HYUISheetTests/SheetTests.swift)、[ListView](../Tests/HYUIListViewTests) 和 [Toast](../Tests/HYUIToastTests/ToastTests.swift) 单元测试。界面交互按下表验证。
+在 HYGallery 工作区选择模拟器，按 `⌘U` 运行 [Design](../Tests/HYDesignTests/DesignTests.swift)、[Button](../Tests/HYUIButtonTests/ButtonTests.swift)、[Input](../Tests/HYUIInputTests/InputTests.swift)、[Navigation](../Tests/HYUINavigationTests/NavigationTests.swift)、[Keyboard](../Tests/HYUIKeyboardTests/KeyboardTests.swift)、[Alert](../Tests/HYUIAlertTests/AlertTests.swift)、[Sheet](../Tests/HYUISheetTests/SheetTests.swift)、[ListView](../Tests/HYUIListViewTests) 和 [Toast](../Tests/HYUIToastTests/ToastTests.swift) 单元测试。界面交互按下表验证。
 
 ## 界面回归场景
 
 | 操作 | 预期 |
 |---|---|
 | 两个窗口分别选择不同配置，开关本页 24 pt 圆角 | 品牌色与圆角互不影响，关闭后恢复当前主题的值 |
+| HYNavigation → 选择长标题与双图标，在 Duo 上切换外屏、内屏和横竖屏 | 标题不遮挡控件，叠层图标和更多菜单由系统分组，图标周围没有额外的小圆圈，两个入口都能点击 |
+| HYNavigation → 切换图标和文字、仅文字，再切回双图标 | 详情入口显示对应的图标或文字且能打开页面，菜单可切换标题，返回正常 |
+| HYNavigation → 图标操作或文字操作，点击保存，加载中关闭「允许保存」 | 加载时显示系统圆环。失败后恢复原生按钮并保持禁用，重新允许后能重试。可通过系统返回或关闭按钮退出 |
+| HYNavigation → 切换为计数并快速连点，再恢复菜单和图标 | 0.5 秒内只响应一次，恢复后的叠层图标能进入详情，系统侧滑返回正常 |
 | HYKeyboard → 从禁用的 Continue 下滑越过软键盘上沿，再往上拉回 | 键盘和按钮一起移动，表单随可用空间重新居中，拉回后仍可输入 |
 | HYKeyboard → 输入数字，按住 Continue 下滑收起键盘，再单击按钮 | 拖动不会弹出提交提示，单击只出现本地演示提示。点号码可再次聚焦 |
 | HYInput → 单行与多行，输入拼音后选词，再点下一项 | 组词期间已确认字数不变，选词后更新，未超限时下一项聚焦备注，回车保留换行 |
@@ -56,6 +61,7 @@ git diff --check
 | HYButton → 材质与角色，切换玻璃、实色和深色模式 | 主要和危险按钮使用各自的强调色，按压反馈可见，开启降低透明度后使用填色 |
 | HYButton → 加载与重试，连点按钮再关闭「允许提交」 | 只发起一次模拟请求，图文原位切换为圆环。两秒后保持禁用，打开开关后可重试 |
 | HYButton → 图文排列、按压与圆角 | 切换大字号后标题可换行，纯图标有读屏名称，拖出再移入时按压反馈同步，胶囊与配置圆角可对比 |
+| 名片示例 → 编辑名片，在 Duo 外屏对比中等和展开高度，再切换到内屏 | 系统面板的底角随窗口和展示状态调整，检查左右底角与屏幕边缘的间距 |
 | HYSheet → 设备详情与展开收起 | 展开、收起时高度跟随内容，底边保持 8 pt 间距，点关闭或遮罩后可以重新展示 |
 | HYSheet → 自定义选择面板 | 用 iPad 宽窗口对比上一个示例，选择面板居中且不超过 653 pt，缩窄后两侧各留 10 pt，滚动时底板和内容的四角保持一致 |
 | HYSheet → 基础操作与危险操作，切换玻璃和模糊 | iOS 26 及以上的玻璃按钮具有独立边缘高光和按压反馈，主操作突出，危险操作为红字，模糊模式恢复填色胶囊 |
