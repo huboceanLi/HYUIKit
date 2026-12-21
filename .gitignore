@@ -1,6 +1,11 @@
 # macOS
 .DS_Store
 
+# Local IDE and agent settings
+.idea/
+.agent/
+.agents/
+
 # Xcode
 build/
 *.pbxuser
