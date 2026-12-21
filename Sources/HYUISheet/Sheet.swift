@@ -116,7 +116,9 @@ public enum HYSheet {
         func configure(_ sheet: UISheetPresentationController?) {
             sheet?.detents = [.medium(), .large()]
             sheet?.prefersGrabberVisible = design.components.sheet.grabber
-            sheet?.preferredCornerRadius = design.components.sheet.cornerRadius
+            // nil 让 UIKit 按当前窗口决定四角，popover 收窄为系统面板时也沿用此规则。
+            let radius = design.components.sheet.cornerRadius
+            sheet?.preferredCornerRadius = radius == -1 ? nil : radius
         }
         if anchorWhenWide, viewport.style != .compact,
            room.width >= min(preferredWidth + 48, 640), room.height >= 300,
