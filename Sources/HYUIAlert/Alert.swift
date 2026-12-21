@@ -41,11 +41,7 @@ public enum HYAlert {
                             message: String? = nil, content: UIView? = nil,
                             layout: HYDesign.Layout? = nil, options: HYAlertOptions, actions: [HYAction],
                             onClose: ((HYOverlayHandle.Reason) -> Void)? = nil) -> HYOverlayHandle? {
-        let checkbox = content is HYAlertCheckbox
-        let indicator = resources.flatMap { bundle -> HYOverlayHandle.SubmitIndicator? in
-            guard let image = UIImage(named: "HYAlertLoading", in: bundle, compatibleWith: host.traitCollection) else { return nil }
-            return (image, checkbox ? 18 : 24, checkbox ? 0.45 : 0)
-        }
+        let indicator = HYOverlayHandle.loadingIndicator(compact: content is HYAlertCheckbox)
         return HYOverlayHandle.presentCard(from: host, design: design, bottom: false, title: title,
                                            message: message, content: content, layout: layout,
                                            options: options, actions: actions, submitIndicator: indicator, onClose: onClose)

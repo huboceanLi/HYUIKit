@@ -9,7 +9,7 @@ final class Catalog: GalleryPage {
         section("反馈组件", [
             link(ToastGallery.self, "HYToast", "消息提示 · 样式、布局、队列、交互与避让", "text.bubble"),
             link(AlertGallery.self, "HYAlert", "确认、图文、输入校验与提交重试", "exclamationmark.bubble"),
-            link(SheetGallery.self, "HYSheet", "底部操作列表与内容面板", "rectangle.bottomthird.inset.filled")
+            link(SheetGallery.self, "HYSheet", "自定义内容、底部操作、选择器与系统面板", "rectangle.bottomthird.inset.filled")
         ], gap: 2)
         section("基础组件", [
             link(ButtonGallery.self, "HYButton", "按钮角色、禁用与加载", "hand.tap"),

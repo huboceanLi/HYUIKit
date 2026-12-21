@@ -12,9 +12,15 @@ public enum HYSheet {
     @discardableResult
     public static func show(from host: UIViewController, design: HYDesign = .current, content: UIView,
                             source: HYPresentationSource? = nil, anchorWhenWide: Bool = true) -> Bool {
-        guard host.hyCanPresent, content.superview == nil else { return false }
+        guard host.hyCanPresent, content.superview == nil, !(content is UIWindow),
+              content !== host.viewIfLoaded else { return false }
         let page = UIViewController()
-        if #unavailable(iOS 26) { page.view.backgroundColor = design.color(.background) }
+        if #available(iOS 26, *), !UIAccessibility.isReduceTransparencyEnabled,
+           design.theme.material != .solid {
+            page.view.backgroundColor = .clear
+        } else {
+            page.view.backgroundColor = design.color(.background)
+        }
         let scroll = UIScrollView()
         scroll.translatesAutoresizingMaskIntoConstraints = false
         content.translatesAutoresizingMaskIntoConstraints = false
@@ -42,8 +48,50 @@ public enum HYSheet {
     @discardableResult
     public static func actions(from host: UIViewController, design: HYDesign = .current,
                                title: String? = nil, actions: [HYAction]) -> HYOverlayHandle? {
+        self.actions(from: host, design: design, title: title, message: nil, actions: actions)
+    }
+
+    /// 贴底操作列表，可附说明和未挂载的自定义视图。第一个取消项单独置底，操作下标仍按传入顺序。
+    /// 点击遮罩需要存在可用的取消项，关闭时仅通知 onClose(.backdrop)，不执行取消按钮回调。
+    /// 提交中忽略遮罩和取消。返回 nil 表示未展示，且不会移动传入的视图。
+    @discardableResult
+    public static func actions(from host: UIViewController, design: HYDesign = .current,
+                               title: String? = nil, message: String? = nil, content: UIView? = nil,
+                               dismissOnBackdrop: Bool = true, actions: [HYAction],
+                               onClose: ((HYOverlayHandle.Reason) -> Void)? = nil) -> HYOverlayHandle? {
         HYOverlayHandle.presentCard(from: host, design: design, bottom: true, title: title,
-                                    message: nil, content: nil, layout: .vertical, actions: actions, onClose: nil)
+                                    message: message, content: content, layout: .vertical, actions: actions,
+                                    bottomLayout: .actions(dismissOnBackdrop: dismissOnBackdrop), onClose: onClose)
+    }
+
+    /// 整张贴底卡片由调用方排版，不添加标题、按钮或水平内边距。
+    /// 内容需有固有高度或完整的纵向约束。超高时整卡滚动，底部安全区由组件留出。
+    /// 默认可点遮罩或按 Escape 关闭。关闭此行为时，请在内容中提供调用 handle.close() 的入口。
+    @discardableResult
+    public static func custom(from host: UIViewController, design: HYDesign = .current, content: UIView,
+                              style: HYSheetPanelStyle = .standard, dismissOnBackdrop: Bool = true,
+                              onClose: ((HYOverlayHandle.Reason) -> Void)? = nil) -> HYOverlayHandle? {
+        HYOverlayHandle.presentCard(from: host, design: design, bottom: true, title: nil, message: nil,
+                                    content: content, layout: .vertical, actions: [],
+                                    bottomLayout: .custom(style: style, dismissOnBackdrop: dismissOnBackdrop),
+                                    onClose: onClose)
+    }
+
+    /// 展示自定义选择器，传入可自行确定高度的视图。顶栏关闭图标使用 cancelTitle 作为读屏名称。
+    /// 确认下标为 0，关闭下标为 1。submit 中读取当前选择，返回 nil 关闭，返回错误文案保留选择并重试。
+    /// 关闭后移除内容再通知 onClose。宿主忙碌或内容已挂载时返回 nil。
+    @discardableResult
+    public static func picker(from host: UIViewController, design: HYDesign = .current,
+                              title: String? = nil, content: UIView, cancelTitle: String, confirmTitle: String,
+                              submit: @escaping @MainActor () async -> String?,
+                              onClose: ((HYOverlayHandle.Reason) -> Void)? = nil) -> HYOverlayHandle? {
+        let items = [
+            HYAction(confirmTitle, behavior: .submit(submit)),
+            HYAction(cancelTitle, role: .cancel)
+        ]
+        return HYOverlayHandle.presentCard(from: host, design: design, bottom: true, title: title,
+                                           message: nil, content: content, layout: .vertical, actions: items,
+                                           bottomLayout: .picker, onClose: onClose)
     }
 
     /// 展示可管理自身生命周期的功能页。系统负责面板在窗口尺寸变化时的自适应。
@@ -59,28 +107,29 @@ public enum HYSheet {
     public static func show(from host: UIViewController, design: HYDesign = .current, controller: UIViewController,
                             source: HYPresentationSource? = nil, anchorWhenWide: Bool = true) -> Bool {
         guard host.hyCanPresent, controller !== host, controller.parent == nil, controller.presentingViewController == nil,
+              controller.presentedViewController == nil, !controller.isBeingDismissed,
               controller.viewIfLoaded?.window == nil else { return false }
         // 横放的外屏仍可能是紧凑宽度。内屏展开后，也要检查当前分栏实际剩余的空间。
         let viewport = HYViewport.resolve(in: host.view)
         let room = viewport.frame
         let preferredWidth = design.components.sheet.maxWidth
+        func configure(_ sheet: UISheetPresentationController?) {
+            sheet?.detents = [.medium(), .large()]
+            sheet?.prefersGrabberVisible = design.components.sheet.grabber
+            sheet?.preferredCornerRadius = design.components.sheet.cornerRadius
+        }
         if anchorWhenWide, viewport.style != .compact,
-           room.width >= min(preferredWidth + 48, 640), room.height >= 300, let source {
-            controller.modalPresentationStyle = .popover
-            source.prepare(controller, from: host, popover: true)
-            if let pop = controller.popoverPresentationController, pop.sourceView != nil || pop.barButtonItem != nil {
-                controller.preferredContentSize = CGSize(width: min(room.width - 48, preferredWidth),
-                                                         height: min(350, room.height - 48))
-                host.present(controller, animated: true)
-                return true
-            }
+           room.width >= min(preferredWidth + 48, 640), room.height >= 300,
+           let pop = source?.preparePopover(controller, from: host) {
+            configure(pop.adaptiveSheetPresentationController)
+            controller.preferredContentSize = CGSize(width: min(room.width - 48, preferredWidth),
+                                                     height: min(350, room.height - 48))
+            host.present(controller, animated: true)
+            return true
         }
         // 折叠或重排可能使锚点失效。退回系统面板，避免展示没有合法来源的 popover。
         controller.modalPresentationStyle = .pageSheet
-        let sheet = controller.sheetPresentationController
-        sheet?.detents = [.medium(), .large()]
-        sheet?.prefersGrabberVisible = design.components.sheet.grabber
-        sheet?.preferredCornerRadius = design.components.sheet.cornerRadius
+        configure(controller.sheetPresentationController)
         source?.prepare(controller, from: host)
         host.present(controller, animated: true)
         return true

@@ -10,6 +10,7 @@
 
 - [Toast 专页](../Example/App/ToastGallery.swift) 使用主 Bundle 的 `toast_mute.json` 演示自定义动画。该文件只打包进示例 App，内置动画仍由组件资源包提供。
 - [Alert 专页](../Example/App/AlertGallery.swift) 提供 13 个弹窗示例，可切换主题、外观、材质、双按钮排列和遮罩行为。
+- [Sheet 专页](../Example/App/SheetGallery.swift) 提供 12 个示例，可对比自定义内容、贴底操作、选择器、系统面板和失效锚点回退。
 - [其他组件页](../Example/App/ComponentExamples.swift) 提供独立操作入口。[名片示例](../Example/App/Gallery.swift) 保留完整交互流程。
 - 新增示例时在目录注册页面，将源码和资源加入 `HYGallery` 的编译和资源阶段。新增测试文件时，将其加入 `HYUIKitTests` 的编译阶段。
 
@@ -35,13 +36,21 @@ git diff --check
 
 [基础检查](../Scripts/check.sh) 使用合成几何和临时命名资源包验证配置、布局与状态。[类型检查](../Scripts/typecheck.sh) 按示例锁文件执行 `pod install --deployment`，使用 lottie-ios 的源码生成临时模块接口，检查两个平台的模块、示例以及 iOS 测试源码。[Pod 检查](../Scripts/check-pods.sh) 在 .build 内安装不同依赖组合，并对示例执行 `pod install --deployment`。后两项会写入本地生成文件。
 
-完整 App 链接、运行时资源查找、[设计测试](../Tests/HYDesignTests/DesignTests.swift)、[Alert 测试](../Tests/HYUIAlertTests/AlertTests.swift)、[Toast 测试](../Tests/HYUIToastTests/ToastTests.swift)。完整 App 链接和设备交互需要另行验证。
+在 HYGallery 工作区选择模拟器，按 `⌘U` 运行 [Design](../Tests/HYDesignTests/DesignTests.swift)、[Alert](../Tests/HYUIAlertTests/AlertTests.swift)、[Sheet](../Tests/HYUISheetTests/SheetTests.swift) 和 [Toast](../Tests/HYUIToastTests/ToastTests.swift) 单元测试。界面交互按下表验证。
 
 ## 界面回归场景
 
 | 操作 | 预期 |
 |---|---|
 | 两个窗口分别选择不同配置，开关本页 24 pt 圆角 | 品牌色与圆角互不影响，关闭后恢复当前主题的值 |
+| HYSheet → 设备详情与展开收起 | 展开、收起时高度跟随内容，底边保持 8 pt 间距，点关闭或遮罩后可以重新展示 |
+| HYSheet → 自定义选择面板 | 用 iPad 宽窗口对比上一个示例，选择面板居中且不超过 653 pt，缩窄后两侧各留 10 pt，滚动时底板和内容的四角保持一致 |
+| HYSheet → 基础操作与危险操作，切换玻璃和模糊 | iOS 26 及以上的玻璃按钮具有独立边缘高光和按压反馈，主操作突出，危险操作为红字，模糊模式恢复填色胶囊 |
+| HYSheet → 长列表与固定取消，滚到最后一项 | 取消在下方可点，选项 20 的原始下标为 20，窄窗口可以滚动 |
+| HYSheet → 时间选择与提交重试 | 提交时顶栏显示 18 pt 圆环，失败后保留时间，重试成功后更新页面，取消不保存 |
+| HYSheet → 提交失败与重试，连点并点遮罩 | 只有一项显示 24 pt 圆环，提交中不可取消，失败后禁用项仍不可点 |
+| HYSheet → 输入校验与键盘避让 | 输入单个字符时显示错误，输入合法值可以关闭，键盘不遮挡输入框 |
+| HYSheet → 从当前按钮展开、锚点失效时回退 | 宽窗口有效来源锚定展示，窄窗口或来源失效时使用系统面板 |
 | HYAlert → 长正文滚动，切换横竖屏和大字号 | 正文可滚动，空间充足时操作保持可见，窗口极矮时仍可滚到操作区 |
 | 勾选后启用确认，连续点击圆环和文字，勾选后提交 | 确认按钮和读屏状态与最后一次勾选同步，提交时显示 18 pt 圆环，勾选和取消暂时锁定 |
 | 可选勾选与提交重试，修改默认选中状态再提交 | 未勾选也可提交，失败后保留选择，淡出时立即重试仍能显示圆环 |

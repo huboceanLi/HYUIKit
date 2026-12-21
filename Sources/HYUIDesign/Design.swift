@@ -73,7 +73,7 @@ public struct HYDesign: Codable {
             /// 本次展示没有传入 `layout` 时采用的排列偏好。
             public let buttonLayout: Layout
 
-            /// 自定义卡片操作区尺寸，居中弹窗与贴底列表共用。
+            /// 卡片操作区的尺寸类型。居中弹窗与贴底列表分别配置。
             public struct Actions: Codable {
                 /// 操作按钮最小高度，允许 44 至 96 pt。
                 public let height: CGFloat
@@ -97,11 +97,17 @@ public struct HYDesign: Codable {
 
         /// 系统面板、锚定面板与贴底卡片使用的展示参数。
         public struct Sheet: Codable {
-            /// 锚定面板的首选宽度上限，也用于贴底操作卡片。
+            /// 宽窗口锚定面板的首选宽度上限。
             public let maxWidth: CGFloat
 
-            /// 贴底卡片的圆角及系统面板的首选圆角。
+            /// 系统面板的首选圆角。
             public let cornerRadius: CGFloat
+
+            /// 贴底面板的默认顶角半径。底角随屏幕或窗口调整。
+            public let panelCornerRadius: CGFloat
+
+            /// 贴底操作区的最小行高和行间距。
+            public let actions: Alert.Actions
 
             /// 是否显示系统面板顶部的拖动指示条。
             public let grabber: Bool
@@ -201,7 +207,8 @@ public struct HYDesign: Codable {
         components: .init(
             alert: .init(buttonLayout: .automatic, maxWidth: 300, maxHeightRatio: 0.7,
                          cornerRadius: 34, actions: .init(height: 48, spacing: 10)),
-            sheet: .init(maxWidth: 420, cornerRadius: 16, grabber: true),
+            sheet: .init(maxWidth: 420, cornerRadius: 32, panelCornerRadius: 38,
+                         actions: .init(height: 54, spacing: 8), grabber: true),
             toast: .init(duration: 3, maxCount: 1, cornerRadius: 20),
             button: .init(height: 48, cornerRadius: 12, backgroundColor: "primary"),
             input: .init(height: 48)))

@@ -80,7 +80,12 @@
     },
     "sheet": {
       "maxWidth": 420,
-      "cornerRadius": 28,
+      "cornerRadius": 32,
+      "panelCornerRadius": 38,
+      "actions": {
+        "height": 54,
+        "spacing": 8
+      },
       "grabber": true
     },
     "toast": {

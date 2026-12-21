@@ -11,10 +11,10 @@
 | HYUIKit | Design 和六个 UI 子库 | 只编译 [Exports.swift](../Sources/HYUIKit/Exports.swift)，统一导出公开入口 |
 | HYUIButton、HYUIInput | Design | 原生按钮和输入框 |
 | HYUIToast | Design、Lottie | 按容器排队的提示及独立动画资源包 |
-| HYUIAlert | Design、Overlay | 居中弹窗、勾选控件、勾选和提交图标 |
-| HYUISheet | Design、Overlay、Presentation | 系统面板、宽窗口锚定面板和贴底操作 |
+| HYUIAlert | Design、Overlay | 居中弹窗、勾选控件、勾选图标 |
+| HYUISheet | Design、Overlay、Presentation | 系统面板、宽窗口锚定、贴底操作和选择面板 |
 | HYUINavigation | Design、Presentation | 系统导航栏、入栈和分栏详情 |
-| HYUIOverlay | Design、Core | 操作按钮、弹层生命周期和异步提交 |
+| HYUIOverlay | Design、Core | 操作按钮、弹层生命周期、异步提交和共享圆环资源 |
 | HYUIPresentation | Design | 视图与栏按钮来源、关联转场 |
 | HYUIDesign | Core | 设计快照、布局计算、UIKit 样式和唯一默认资源 |
 | HYUICore | 无 | Foundation 配置合并和操作状态 |
@@ -32,9 +32,19 @@
 
 ## Alert 的展示流程
 
-[HYAlert](../Sources/HYUIAlert/Alert.swift) 从当前控制器展示卡片。[勾选控件](../Sources/HYUIAlert/AlertCheckbox.swift) 通过弱引用绑定指定操作，选中状态先于动画更新。勾选和提交图标只随 Alert 安装，通过 `HYUIAlertResources.bundle` 读取。Alert 提供圆环图片和尺寸，Overlay 在提交按钮上播放旋转动画，标题保留布局和读屏标签。贴底卡片仍用系统指示器。
+[HYAlert](../Sources/HYUIAlert/Alert.swift) 从当前控制器展示卡片。[勾选控件](../Sources/HYUIAlert/AlertCheckbox.swift) 通过弱引用绑定指定操作，选中状态先于动画更新。勾选图标只随 Alert 安装，通过 `HYUIAlertResources.bundle` 读取。Alert 与 Sheet 共用 `HYUIOverlayResources.bundle` 中的加载圆环。提交时保留标题尺寸和读屏名称，资源缺失时回退系统指示器。
 
 居中弹窗由一个 UIVisualEffectView 承载内容和操作区，遮罩作为同级视图单独渐变。入场只缩放卡片，退出时淡出所属窗口的临时快照，保持玻璃层及其祖先的透明度为 1。禁用动画和减弱动态效果时跳过自定义转场。
+
+## Sheet 的展示流程
+
+[HYSheet](../Sources/HYUISheet/Sheet.swift) 将视图和控制器入口交给系统面板。宽窗口且来源有效时使用 popover，窗口收窄后沿用系统面板的高度档位和拖动指示条设置。
+
+自定义内容、贴底操作和选择面板由 [Overlay](../Sources/HYUIOverlay/Overlay.swift) 展示。操作列表保留原始按钮数组，仅改变取消项的布局位置。选择面板复用同一个提交状态，将关闭和确认按钮固定在内容上方。可用高度不足时先滚动内容，再退回整卡滚动。贴底卡片将材质底板与滚动内容分层，避免按钮玻璃嵌入底板玻璃。底板和内容一起滑入滑出，遮罩单独淡入淡出。
+
+[SheetGeometry](../Sources/HYUIOverlay/SheetGeometry.swift) 在布局时按当前窗口、连续可用区域和所在显示屏计算面板宽度、底部安全区和四角。自定义面板直接容纳整块内容。普通面板沿可用区展开，选择类面板在 iPad 上限宽 653 pt。底板和内容共用固定的裁剪轮廓，滚动内容时圆角保持不动。
+
+按手机窗口的逻辑尺寸匹配折叠屏，容差为 1 pt。466 × 678 pt 外屏的顶角为 40 pt，左下角为 8 pt，右下角为 48 pt。669 × 951 pt 内屏四角为 48 pt，横向时左右各留 149 pt。边距相对整窗计算，仍避让活动分隔区。不读取设备标识，相同尺寸的不同显示屏可能共用适配值。
 
 ## Toast 的展示流程
 
