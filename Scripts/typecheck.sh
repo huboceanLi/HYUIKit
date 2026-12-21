@@ -33,7 +33,7 @@ for platform in ios catalyst; do
   echo "$platform Lottie"
   checkSwift -suppress-warnings -whole-module-optimization -emit-module -module-name Lottie -emit-module-path "$out/Lottie.swiftmodule" "${lottie[@]}"
   # 按照依赖顺序生成模块接口，最后通过总库检查示例能否访问所有公开组件。
-  for name in Core Design Presentation Overlay Button Input Toast Navigation Alert Sheet Kit; do
+  for name in Core Design Presentation Overlay Button Input Keyboard Toast Navigation Alert Sheet Kit; do
     module=HYUI$name
     echo "$platform $module"
     checkSwift -enable-testing -emit-module -module-name "$module" -emit-module-path "$out/$module.swiftmodule" "Sources/$module/"*.swift

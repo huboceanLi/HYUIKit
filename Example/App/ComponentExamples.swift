@@ -1,80 +1,6 @@
 import UIKit
 import HYUIKit
 
-final class ButtonGallery: GalleryPage {
-    override func render() {
-        nav.configure(title: "HYButton")
-        let roles: [(String, HYButton.Role)] = [("主要", .primary), ("次要", .secondary), ("危险", .destructive), ("取消", .cancel)]
-        section("按钮角色", roles.map { title, role in
-            HYButton(title, role: role, design: design) { [weak self] in self?.notify("已点击「\(title)」") }
-        }, gap: 12)
-        let loading = HYButton("模拟加载", design: design) {}
-        loading.addAction(UIAction { [weak loading] _ in
-            loading?.loading = true
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak loading] in loading?.loading = false }
-        }, for: .touchUpInside)
-        let disabled = HYButton("不可用", role: .secondary, design: design) {}
-        disabled.isEnabled = false
-        section("交互状态", [hint("加载期间禁止重复点击，1.5 秒后恢复。"), loading, disabled], gap: 12)
-    }
-}
-
-final class InputGallery: GalleryPage {
-    override func render() {
-        nav.configure(title: "HYInput")
-        let field = HYInput.make(placeholder: "输入一段文字", design: design)
-        field.accessibilityLabel = "示例文案"
-        field.returnKeyType = .done
-        let submit = { [weak self, weak field] in
-            guard let self, let field, field.markedTextRange == nil else { return }
-            let text = (field.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            if text.isEmpty {
-                field.becomeFirstResponder()
-                HYToast.warning("请先输入文字", in: view, design: design)
-            } else {
-                field.resignFirstResponder()
-                HYToast.show(text, in: view, design: design, policy: .replace)
-            }
-        }
-        field.addAction(UIAction { _ in submit() }, for: .editingDidEndOnExit)
-        section("输入与校验", [
-            field, HYButton("提交", design: design, action: submit),
-            HYButton("清空并继续输入", role: .secondary, design: design) { [weak field] in
-                field?.text = nil
-                field?.becomeFirstResponder()
-            }
-        ], gap: 12)
-    }
-}
-
-final class NavigationGallery: GalleryPage {
-    override func render() {
-        nav.configure(title: "HYNavigation", trailing: [
-            .init("detail", symbol: "rectangle.stack", label: "查看详情") { [weak self] in self?.open($0) }
-        ], scroll: .fixed)
-        section("页面导航", [
-            row("从页面按钮进入", icon: "arrow.right.circle") { [weak self] in self?.open(.anchor($0)) },
-            row("使用默认转场进入", icon: "rectangle.stack") { [weak self] _ in self?.open(nil) },
-            hint("也可点击右上角图标，再从屏幕边缘滑动返回。")
-        ])
-    }
-
-    private func open(_ source: HYPresentationSource?) {
-        nav.push(Detail(settings: settings), source: source)
-    }
-
-    private final class Detail: GalleryPage {
-        override func render() {
-            nav.configure(title: "二级页面")
-            section("返回", [
-                HYButton("返回上一页", design: design) { [weak self] in
-                    self?.navigationController?.popViewController(animated: true)
-                }
-            ])
-        }
-    }
-}
-
 final class PresentationGallery: GalleryPage {
     override func render() {
         nav.configure(title: "HYPresentation", trailing: [
@@ -82,7 +8,7 @@ final class PresentationGallery: GalleryPage {
         ])
         section("转场来源", [
             row("从页面按钮展示", icon: "arrow.up.square") { [weak self] in self?.showPanel(.anchor($0)) },
-            hint("对比页面按钮和右上角图标。在宽窗口中观察弹出框是否对准对应来源。")
+            hint("对比页面按钮和导航栏图标。在宽窗口中观察弹出框是否对准对应来源。")
         ])
     }
 

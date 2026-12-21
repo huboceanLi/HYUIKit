@@ -297,6 +297,8 @@ final class SheetTests: XCTestCase {
         XCTAssertEqual(first.modalPresentationStyle, .popover)
         XCTAssertTrue(first.popoverPresentationController?.sourceView === anchor)
         XCTAssertEqual(first.preferredContentSize.width, 420)
+        let popover = try XCTUnwrap(first.popoverPresentationController)
+        XCTAssertNil(popover.adaptiveSheetPresentationController.preferredCornerRadius)
         anchor.isHidden = true
         let next = UIViewController()
         XCTAssertTrue(HYSheet.show(from: page, controller: next, source: .anchor(anchor)))
@@ -367,6 +369,23 @@ final class SheetTests: XCTestCase {
     }
 
     @MainActor
+    func testSystemSheetRadiusFollowsWindowUnlessOverridden() throws {
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 466, height: 678))
+        let page = host(window)
+        let base = try HYDesign.defaults()
+        let fixed = try base.applying(overrides: Data(#"{"components":{"sheet":{"cornerRadius":32}}}"#.utf8))
+        let automatic = try fixed.applying(overrides: Data(#"{"components":{"sheet":{"cornerRadius":-1}}}"#.utf8))
+        let square = try base.applying(overrides: Data(#"{"components":{"sheet":{"cornerRadius":0}}}"#.utf8))
+        let cases: [(HYDesign, CGFloat?)] = [(base, nil), (fixed, 32), (automatic, nil), (square, 0)]
+        for (design, expected) in cases {
+            XCTAssertTrue(HYSheet.show(from: page, design: design, content: UILabel()))
+            let sheet = try XCTUnwrap(page.captured?.sheetPresentationController)
+            XCTAssertEqual(sheet.preferredCornerRadius, expected)
+            XCTAssertEqual(design.components.sheet.panelCornerRadius, 38)
+        }
+    }
+
+    @MainActor
     func testMissingAnchorFallsBackToSystemSheet() throws {
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 1024, height: 800))
         let page = host(window)
@@ -380,6 +399,6 @@ final class SheetTests: XCTestCase {
             XCTAssertEqual(sheet.detents.map(\.identifier), [.medium, .large])
         }
         XCTAssertTrue(sheet.prefersGrabberVisible)
-        XCTAssertEqual(sheet.preferredCornerRadius, 32)
+        XCTAssertNil(sheet.preferredCornerRadius)
     }
 }

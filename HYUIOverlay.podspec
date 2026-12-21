@@ -12,7 +12,7 @@ Pod::Spec.new do |s|
   s.pod_target_xcconfig = { 'SUPPORTS_MACCATALYST' => 'YES', 'DEFINES_MODULE' => 'YES' }
   s.source_files = 'Sources/HYUIOverlay/**/*.swift'
   s.frameworks = 'UIKit'
-  s.resource_bundles = { 'HYUIOverlayResources' => ['Sources/HYUIOverlay/Resources/*.png'] }
   s.dependency 'HYUIDesign', s.version.to_s
+  s.dependency 'HYUIDesign/ButtonLoading', s.version.to_s
   s.dependency 'HYUICore', s.version.to_s
 end

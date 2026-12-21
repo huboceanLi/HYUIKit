@@ -32,7 +32,7 @@ assert required == names, (required, names)
 assert len({s['version'] for s in specs}) == 1
 has_toast = 'HYUIToast' in names
 owners = {s['name'] for s in specs if s.get('resource_bundles')}
-assert owners == names & {'HYUIDesign', 'HYUIToast', 'HYUIAlert', 'HYUIOverlay'}
+assert owners == names & {'HYUIDesign', 'HYUIToast', 'HYUIAlert', 'HYUIInput', 'HYUINavigation'}
 has_alert = 'HYUIAlert' in names
 # 公共模块仍只交付一份 Design 默认文件，动画和 Lottie 仅随 Toast 安装。
 lock = (folder/'Podfile.lock').read_text().split('DEPENDENCIES:')[0]
@@ -48,11 +48,22 @@ for icon in ('Success', 'Warning', 'Error'):
     assert project.count(f'HYToast{icon}.json in Resources */ =') == int(has_toast)
 assert ('HYUIToastResources.bundle' in project) == has_toast
 assert ('HYUIAlertResources.bundle' in project) == has_alert
-has_overlay = 'HYUIOverlay' in names
-assert ('HYUIOverlayResources.bundle' in project) == has_overlay
+has_navigation = 'HYUINavigation' in names
+assert ('HYUINavigationResources.bundle' in project) == has_navigation
+for icon in ('Back', 'Close', 'Done'):
+    for scale in (2, 3):
+        name = f'HYNavigation{icon}@{scale}x.png'
+        assert project.count(name + ' in Resources */ =') == int(has_navigation), name
+has_input = 'HYUIInput' in names
+assert ('HYUIInputResources.bundle' in project) == has_input
 for scale in (2, 3):
-    name = f'HYOverlayLoading@{scale}x.png'
-    assert project.count(name + ' in Resources */ =') == int(has_overlay), name
+    name = f'HYInputClear@{scale}x.png'
+    assert project.count(name + ' in Resources */ =') == int(has_input), name
+has_loading = bool(names & {'HYUIButton', 'HYUIOverlay'})
+assert ('HYUIButtonLoadingResources.bundle' in project) == has_loading
+for scale in (2, 3):
+    name = f'HYButtonLoading@{scale}x.png'
+    assert project.count(name + ' in Resources */ =') == int(has_loading), name
 for state in ('Checked', 'Unchecked'):
     for scale in (2, 3):
         name = f'HYAlert{state}@{scale}x.png'
@@ -78,14 +89,19 @@ verify ListView ''
 verify Kit/ListView ListView
 verify Kit/Core Core
 verify Kit/Button 'Button Core Design'
+verify Kit/Input 'Input Core Design'
+verify Kit/Keyboard 'Keyboard Core Design'
 verify Toast 'Core Design'
 verify Button 'Core Design'
 verify Input 'Core Design'
+verify Keyboard 'Core Design'
+verify 'Keyboard Input Button' 'Core Design'
 verify Navigation 'Core Design Presentation'
+verify Kit/Navigation 'Navigation Core Design Presentation'
 verify Alert 'Core Design Overlay'
 verify Sheet 'Core Design Overlay Presentation'
 verify 'Toast Button' 'Core Design'
-defaults='Core Design Toast Button Input Navigation Alert Sheet Overlay Presentation'
+defaults='Core Design Toast Button Input Keyboard Navigation Alert Sheet Overlay Presentation'
 verify Kit "$defaults"
 verify 'Kit Kit/ListView' "$defaults ListView"
 (cd Example && pod install --deployment --silent)

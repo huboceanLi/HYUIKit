@@ -13,4 +13,5 @@ Pod::Spec.new do |s|
   s.source_files = 'Sources/HYUIButton/**/*.swift'
   s.frameworks = 'UIKit'
   s.dependency 'HYUIDesign', s.version.to_s
+  s.dependency 'HYUIDesign/ButtonLoading', s.version.to_s
 end

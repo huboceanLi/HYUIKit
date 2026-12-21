@@ -11,8 +11,8 @@ Pod::Spec.new do |s|
   s.static_framework = true
   s.pod_target_xcconfig = { 'SUPPORTS_MACCATALYST' => 'YES', 'DEFINES_MODULE' => 'YES' }
   # 只在默认安装时引入标准组件。选装列表不继承这些依赖。
-  s.default_subspecs = 'Design', 'Button', 'Input', 'Toast', 'Navigation', 'Alert', 'Sheet'
-  %w[Core Design Button Input Toast Navigation Alert Sheet ListView].each do |component|
+  s.default_subspecs = 'Design', 'Button', 'Input', 'Keyboard', 'Toast', 'Navigation', 'Alert', 'Sheet'
+  %w[Core Design Button Input Keyboard Toast Navigation Alert Sheet ListView].each do |component|
     s.subspec component do |part|
       part.source_files = "Sources/HYUIKit/Subspecs/Export#{component}.swift"
       part.dependency "HYUI#{component}", s.version.to_s

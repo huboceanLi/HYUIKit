@@ -4,18 +4,20 @@
 
 ## 模块边界
 
-仓库维护 12 个模块，包含可选的 [ListView](ListView.md)，每个模块由独立的 podspec 描述依赖和资源。Overlay 和 Presentation 是内部共享模块，通常由组件引入。
+仓库维护 13 个模块，包含可选的 [ListView](ListView.md)，每个模块由独立的 podspec 描述依赖和资源。Overlay 和 Presentation 是内部共享模块，通常由组件引入。
 
 | 模块 | 直接依赖 | 职责 |
 |---|---|---|
-| HYUIKit | 默认导出 Design 和六个 UI 子库 | CocoaPods 按 [Subspec](../Sources/HYUIKit/Subspecs) 编译导出文件 |
+| HYUIKit | 默认导出 Design 和七个 UI 子库 | CocoaPods 按 [Subspec](../Sources/HYUIKit/Subspecs) 编译导出文件 |
 | HYUIListView | HYAsyncDisplayKit、HYSwiftSignalKit、HYUIKitRuntimeUtils | 按需创建行视图、增量更新、滚动与节点布局 |
-| HYUIButton、HYUIInput | Design | 原生按钮和输入框 |
+| HYUIButton | Design | 原生按钮、图文排列和加载 |
+| HYUIInput | Design | 原生输入框、单行与多行表单、清除图标 |
+| HYUIKeyboard | Design | 键盘避让、交互式收起与底部操作区定位 |
 | HYUIToast | Design、Lottie | 按容器排队的提示及独立动画资源包 |
 | HYUIAlert | Design、Overlay | 居中弹窗、勾选控件、勾选图标 |
 | HYUISheet | Design、Overlay、Presentation | 系统面板、宽窗口锚定、贴底操作和选择面板 |
-| HYUINavigation | Design、Presentation | 系统导航栏、入栈和分栏详情 |
-| HYUIOverlay | Design、Core | 操作按钮、弹层生命周期、异步提交和共享圆环资源 |
+| HYUINavigation | Design、Presentation | 系统导航栏、原生操作项、菜单、返回、入栈和分栏详情 |
+| HYUIOverlay | Design、Core | 操作按钮、弹层生命周期和异步提交 |
 | HYUIPresentation | Design | 视图与栏按钮来源、关联转场 |
 | HYUIDesign | Core | 设计快照、布局计算、UIKit 样式和唯一默认资源 |
 | HYUICore | 无 | Foundation 配置合并和操作状态 |
@@ -33,15 +35,41 @@
 
 示例中的琥珀、森林主题各自保存在子目录，实际宿主只需按需提供一份增量文件。字体注册、主题模式应用和文案本地化由宿主负责。
 
+## Button 的展示与加载
+
+[HYButton](../Sources/HYUIButton/Button.swift) 通过原生按钮配置排列图文，使用页面设计快照决定字体、颜色和材质。高亮状态由 UIKit 跟踪。进入加载状态时，原有图文保留布局，居中圆环接替显示。按钮单独记录宿主设定的可用状态，退出加载后恢复最近一次设置。
+
+独立按钮和 Overlay 分别声明 `HYUIDesign` 与 `HYUIDesign/ButtonLoading` 依赖。前者交付设计配置，后者按需打包 `HYUIButtonLoadingResources.bundle` 中的两张倍率图。组合安装时只交付一套圆环，单装输入框、导航或提示不会引入圆环。
+
+## Input 的编辑状态
+
+[HYInput](../Sources/HYUIInput/Input.swift) 保留原生 UITextField 工厂。单行与多行表单共用 [HYInputView](../Sources/HYUIInput/InputView.swift)，内部分别使用 UITextField 与不滚动的 UITextView。标题为 14 pt 中等字重，计数和说明为 13 pt，正文为 17 pt。标题下方留 8 pt，输入区到下划线留 16 pt。下划线失焦为 0.5 pt、聚焦为 2 pt，超限时错误色优先。清除图标仅随输入组件的 `HYUIInputResources.bundle` 交付。
+
+[HYInputState](../Sources/HYUIInput/InputState.swift) 分开记录已确认文本和输入法组词内容。用户确认后才执行单行过滤，按过滤后的 UTF-16 前缀恢复光标，长度限制按 Swift Character 计算。组件提供状态、文本和 Return 回调。焦点跳转、跨字段校验、页面滚动与提交由宿主负责。
+
+## Navigation 的操作与返回
+
+[HYNavigation](../Sources/HYUINavigation/Navigation.swift) 在当前页面的 UINavigationItem 上设置标题与左右操作。系统导航控制器负责布局、滚动和转场。默认保留系统返回入口，只有显式设置左侧操作才接管返回。页面传入的闭包可先确认再调用 `back()`。组件不修改全局导航外观或返回手势代理。
+
+[操作描述](../Sources/HYUINavigation/NavigationItem.swift) 使用页面内唯一的标识。同侧同标识操作复用 [NavigationAction](../Sources/HYUINavigation/NavigationAction.swift)，它继承 UIBarButtonItem。文字和图标使用原生 target/action，菜单直接绑定 UIMenu。点击时核对当前操作项，转场时按标识重新查找锚点。0.5 秒点击间隔按操作独立记录。仅加载期间临时设置 UIActivityIndicatorView，退出时清空 customView，并恢复最近设置的可用状态。
+
+返回、关闭和完成图标随 `HYUINavigationResources.bundle` 交付，缺失时使用系统图标。导航栏的常规标题、背景、分组、尺寸和触摸范围交给 UIKit。iOS 27.1 及以上支持侧栏时，图标使用 `verticalPreferred`，文字使用 `automatic`。同一操作从图标变成文字时同步更新布局偏好。
+
+## Keyboard 的布局和手势
+
+[HYKeyboard](../Sources/HYUIKeyboard/Keyboard.swift) 通过 HYContentArea 跟随当前页面的键盘上沿和安全区。表单与底部操作区分别使用系统滚动手势。按钮锚定在操作区的 frameLayoutGuide 上，表单滚动时按钮位置保持不变。开始拖动时允许取消按钮跟踪，避免松手触发提交。键盘的位移与回弹由 UIKit 驱动。
+
+[手机号示例](../Example/App/KeyboardGallery.swift) 在可用区域内居中排列内容。空间不足时让表单滚动。聚焦、区号选择和提交规则都由示例管理。
+
 ## Alert 的展示流程
 
-[HYAlert](../Sources/HYUIAlert/Alert.swift) 从当前控制器展示卡片。[勾选控件](../Sources/HYUIAlert/AlertCheckbox.swift) 通过弱引用绑定指定操作，选中状态先于动画更新。勾选图标只随 Alert 安装，通过 `HYUIAlertResources.bundle` 读取。Alert 与 Sheet 共用 `HYUIOverlayResources.bundle` 中的加载圆环。提交时保留标题尺寸和读屏名称，资源缺失时回退系统指示器。
+[HYAlert](../Sources/HYUIAlert/Alert.swift) 从当前控制器展示卡片。[勾选控件](../Sources/HYUIAlert/AlertCheckbox.swift) 通过弱引用绑定指定操作，选中状态先于动画更新。勾选图标只随 Alert 安装，通过 `HYUIAlertResources.bundle` 读取。Alert 与 Sheet 通过 Overlay 获取与独立按钮相同的加载圆环。提交时保留标题尺寸和读屏名称，资源缺失时回退系统指示器。
 
 居中弹窗由一个 UIVisualEffectView 承载内容和操作区，遮罩作为同级视图单独渐变。入场只缩放卡片，退出时淡出所属窗口的临时快照，保持玻璃层及其祖先的透明度为 1。禁用动画和减弱动态效果时跳过自定义转场。
 
 ## Sheet 的展示流程
 
-[HYSheet](../Sources/HYUISheet/Sheet.swift) 将视图和控制器入口交给系统面板。宽窗口且来源有效时使用 popover，窗口收窄后沿用系统面板的高度档位和拖动指示条设置。
+[HYSheet](../Sources/HYUISheet/Sheet.swift) 将视图和控制器入口交给系统面板。宽窗口且来源有效时使用 popover，窗口收窄后沿用系统面板的高度档位、拖动指示条和圆角设置。默认将 `components.sheet.cornerRadius` 的 `-1` 转为 `preferredCornerRadius = nil`，让 UIKit 按当前窗口确定圆角。显式指定的 0 至 64 pt 只影响系统面板。
 
 自定义内容、贴底操作和选择面板由 [Overlay](../Sources/HYUIOverlay/Overlay.swift) 展示。操作列表保留原始按钮数组，仅改变取消项的布局位置。选择面板复用同一个提交状态，将关闭和确认按钮固定在内容上方。可用高度不足时先滚动内容，再退回整卡滚动。贴底卡片将材质底板与滚动内容分层，避免按钮玻璃嵌入底板玻璃。底板和内容一起滑入滑出，遮罩单独淡入淡出。
 

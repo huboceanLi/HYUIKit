@@ -120,20 +120,10 @@ public final class HYOverlayHandle: UIViewController {
     public typealias SubmitIndicator = (image: UIImage, size: CGFloat, fadeDuration: TimeInterval)
     private var submitIndicator: SubmitIndicator?
 
-    /// 共享圆环资源由 Overlay 独立交付。紧凑样式用于勾选弹窗和选择面板的顶栏。
+    /// 紧凑样式用于勾选弹窗和选择面板的顶栏。
     public static func loadingIndicator(compact: Bool) -> SubmitIndicator? {
-        for host in [Bundle(for: HYOverlayHandle.self), Bundle.main] {
-            guard let url = host.url(forResource: "HYUIOverlayResources", withExtension: "bundle"),
-                  let bundle = Bundle(url: url) else { continue }
-            // 资源包只有独立 PNG，按显示倍率直接读取，避免查找不存在的资源目录。
-            let scales = UITraitCollection.current.displayScale >= 3 ? [3, 2] : [2, 3]
-            for scale in scales {
-                guard let path = bundle.path(forResource: "HYOverlayLoading@\(scale)x", ofType: "png"),
-                      let image = UIImage(contentsOfFile: path) else { continue }
-                return (image, compact ? 18 : 24, compact ? 0.45 : 0)
-            }
-        }
-        return nil
+        guard let image = HYDesign.buttonLoadingImage() else { return nil }
+        return (image, compact ? 18 : 24, compact ? 0.45 : 0)
     }
 
     /// 操作列表将取消项固定在列表下方。选择面板将关闭和确认放到内容上方。

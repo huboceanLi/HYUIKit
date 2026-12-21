@@ -12,5 +12,6 @@ Pod::Spec.new do |s|
   s.pod_target_xcconfig = { 'SUPPORTS_MACCATALYST' => 'YES', 'DEFINES_MODULE' => 'YES' }
   s.source_files = 'Sources/HYUIInput/**/*.swift'
   s.frameworks = 'UIKit'
+  s.resource_bundles = { 'HYUIInputResources' => ['Sources/HYUIInput/Resources/*.png'] }
   s.dependency 'HYUIDesign', s.version.to_s
 end

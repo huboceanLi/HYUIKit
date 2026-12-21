@@ -80,7 +80,7 @@
     },
     "sheet": {
       "maxWidth": 420,
-      "cornerRadius": 32,
+      "cornerRadius": -1,
       "panelCornerRadius": 38,
       "actions": {
         "height": 54,

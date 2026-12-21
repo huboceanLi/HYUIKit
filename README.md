@@ -22,6 +22,14 @@ HYGallery 可独立运行。首页按反馈组件、列表组件、基础组件�
 
 在 CocoaPods 示例中，进入「列表组件 → HYListView」打开阅读清单，或选「分组列表」直接体验组头吸顶、折叠和筛选。点右上角「样式」可切换标准、紧凑、卡片和分组布局，并在分组模式下开关「组头吸顶」。「左右侧滑」示例提供已读、静音和删除操作，可在样式中分别切换全滑、同一行双指与多行同时侧滑。阅读清单和样式控制器都使用 [HYListView](Docs/ListView.md)。
 
+进入「基础组件 → HYInput」打开[输入框示例](Example/App/InputGallery.swift)，体验单行清除、多行增长、中文组词、超限计数和粘贴过滤。
+
+进入「导航与转场 → HYNavigation」打开[导航栏示例](Example/App/NavigationGallery.swift)。切换长标题、双图标、图文混排和仅文字，在 Duo 上观察系统侧栏，再进入编辑页测试加载、重试与返回。
+
+进入「基础组件 → HYKeyboard」打开[手机号登录示例](Example/App/KeyboardGallery.swift)。从灰色 Continue 向下拖过键盘上沿，再向上拉回。输入数字后可用同样的手势检查是否误触提交。
+
+进入「基础组件 → HYButton」打开[按钮示例](Example/App/ButtonGallery.swift)。按住按钮查看高光，连点提交并切换「允许提交」，确认加载结束后仍遵循开关状态。
+
 进入「反馈组件 → HYAlert」可体验 [13 个弹窗示例](Example/App/AlertGallery.swift)。在页面顶部切换材质、双按钮排列和遮罩行为，再测试长文、勾选、输入、提交和关闭。
 
 进入「反馈组件 → HYSheet」可体验 [12 个面板示例](Example/App/SheetGallery.swift)，包括自定义详情、长列表、时间选择、输入校验、失败重试和宽窗口锚定。
@@ -109,6 +117,106 @@ let input = HYInput.make(placeholder: "姓名")
 
 只装提示子库时使用 `import HYUIToast`，调用方式保持一致。CocoaPods 通过 [Subspecs](Sources/HYUIKit/Subspecs) 分别导出所选模块。ListView 目前仅支持 CocoaPods。这里使用 Swift 的 `@_exported import`，升级编译器时需回归导入行为。
 
+## Button 按钮
+
+使用 `import HYUIKit` 或单装 `HYUIButton`。已有的文字按钮调用方式不变。升级 Button、Alert 或 Sheet 后，在宿主工程执行一次 `pod install`，让这三个组件共用新的圆环资源包。
+
+```swift
+let share = HYButton("分享", image: UIImage(systemName: "square.and.arrow.up"),
+                     position: .trailing, spacing: 6, role: .secondary) {
+    // 展示分享面板
+}
+share.onHighlight = { pressed in print(pressed) }
+share.usesCapsuleShape = false
+
+// 发起请求前进入加载状态。成功、失败或取消时都要结束加载。
+share.loading = true
+share.isEnabled = false
+share.loading = false  // 保持禁用，直到宿主再次允许操作
+```
+
+- 支持 `.primary`、`.secondary`、`.destructive` 和 `.cancel`。默认最小高度 48 pt，标题使用 16 pt 中等字重，支持换行和动态字号。
+- `theme.material` 为 `automatic` 或 `glass` 时默认使用胶囊。iOS 26 及以上的主操作和危险操作使用强调玻璃，次要和取消使用普通玻璃。旧系统或开启「降低透明度」时回退到填色。选择 `solid` 或 `blur` 时使用填色和主题圆角。通过 `usesCapsuleShape` 切换胶囊与 `components.button.cornerRadius`。
+- 图片支持 `.leading`、`.trailing`、`.top` 和 `.bottom`，默认间距 8 pt。可调用 `setContentImage(nil)` 移除图片和间距。纯图标使用 `HYButton(image:accessibilityLabel:role:design:action:)`，提供本地化读屏名称。
+- `loading` 期间用 24 pt 圆环替换图文，保留原有尺寸和读屏名称。圆环每秒一圈，关闭动画或开启「减弱动态效果」时静止。请求、重试和结果提示由宿主处理。
+
+## Input 输入框
+
+使用 `import HYUIKit` 或单装 `HYUIInput`。本次新增清除图标资源，已有宿主升级后执行一次 `pod install`。
+
+| 用法 | 返回类型 | 场景 |
+|---|---|---|
+| `HYInput.make(placeholder:)`、`design.input(placeholder:)` | `UITextField` | 原生圆角输入框，可自行设置代理和键盘，最小高度由 `components.input.height` 控制 |
+| `HYInput.singleLine` | `HYInputView` | 带标题、下划线和清除按钮，失焦时长文本尾部省略 |
+| `HYInput.multiline` | `HYInputView` | 支持换行，按内容和占位文案增长，默认最小输入区高度为 24 pt |
+
+```swift
+let name = HYInput.singleLine(title: "名称", placeholder: "请输入名称",
+                              maximumLength: 12, returnKeyType: .next)
+let notes = HYInput.multiline(title: "备注", placeholder: "可以换行",
+                              maximumLength: 80, minimumHeight: 72)
+let save = HYButton("保存") { /* 由页面负责提交 */ }
+name.onSubmit = { [weak notes] _ in notes?.becomeFirstResponder() }
+let update = { [weak name, weak notes, weak save] (_: HYInputState) in
+    guard let name, let notes else { return }
+    let ready = [name.state, notes.state].allSatisfy { !$0.isComposing && $0.isWithinLimit }
+    save?.isEnabled = ready && !name.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+}
+name.onStateChange = update
+notes.onStateChange = update
+```
+
+- `onStateChange` 绑定后立即返回当前状态。组词期间，`state.displayedText` 包含候选输入，`text` 和计数保留已确认值。仅确认文本改变时触发 `onTextChange`。单行 Return 在组词、超限时不触发 `onSubmit`。
+- `maximumLength` 按 Swift `Character` 计数，组合表情算一个字符。未设置上限时不计数。上限超过 50 且剩余不超过 20 时显示剩余数。任意上限超出后显示红色负数，失焦保留提示，文本完整保留。
+- `setText` 保留首尾空格，单行换行转为空格。可用 `allowedCharacters` 过滤单行用户输入，回填不受过滤。相同值回填和 `setPlaceholder` 不重置光标。多语言页面可传入本地化的 `clearButtonLabel`。
+- 表单按外层宽度排版，避免给多行组件设置固定高度。页面负责键盘避让，可把 `caretRect` 从输入框坐标转换到滚动容器，保持光标可见。
+
+## Navigation 导航栏
+
+使用 `import HYUIKit` 或单装 `HYUINavigation`。升级后执行一次 `pod install`，安装导航图标资源包。原有的 `configure(title:trailing:scroll:)` 调用可继续使用。
+
+```swift
+let nav = HYNavigation(self, design: design)
+nav.configure(title: "编辑资料", leading: [
+    .init("cancel", icon: .close, label: "关闭") { [weak self] _ in
+        guard let self else { return }
+        HYNavigation(self).back()
+    }
+], trailing: [
+    .init("save", icon: .done, label: "完成") { [weak self] _ in
+        self?.save()
+    }
+], scroll: .fixed)
+
+// 在 save() 开始和完成时分别调用。实际请求、校验和重试由页面处理。
+nav.setLoading(true, for: "save")
+nav.setLoading(false, for: "save")
+```
+
+- 两侧从外向内排列，标识在同一页内应唯一。省略 `leading` 时保留系统返回或宿主原有的左侧按钮。使用自定义左侧操作时，返回行为由调用方决定。默认使用系统标题，传入 `titleView` 可自定义标题。
+- 支持内置的 `.back`、`.close`、`.done`，还可传入 `symbol:`、`image:` 或 `title:`。按钮使用原生 `UIBarButtonItem`，由系统处理玻璃背景、分组和间距。`prominent` 使用系统强调样式和主题色。
+- 在支持侧栏的 Duo 上，图标优先纵向排列，文字按系统规则选择位置。切换外屏、内屏和方向时无需重新创建导航栏。
+- 同一按钮默认在 0.5 秒内只响应一次。允许连点时设 `allowsRapidTaps = true`。使用 `Item("more", symbol: "ellipsis", label: "更多", menu: menu)` 可直接打开系统菜单。
+- 通过 `nav.item("save")?.isEnabled` 设置可用状态。加载中临时显示系统指示器并锁定点击，结束后恢复原生按钮和最近设置的可用状态。更新同侧同标识按钮会保留加载和禁用状态。
+- `back()` 返回上一级，模态根页面会关闭自身。普通根页面保持不动。`push(_:source:)` 和 `showDetail(_:)` 继续支持来源转场及分栏展示。
+
+## Keyboard 键盘联动
+
+使用 `import HYUIKit` 或单装 `HYUIKeyboard`。在页面的 `viewDidLoad` 中安装一次，组件负责将表单和操作区加入页面并设置外部约束。
+
+```swift
+let scroll = UIScrollView()
+let proceed = HYButton("继续") { /* 由页面处理 */ }
+HYKeyboard.attach(to: self, scrollView: scroll, bottomView: proceed,
+                  spacing: 24, horizontalInset: 24, maximumWidth: 382,
+                  interactive: true, dismissOnTap: true)
+// 将表单放入 scroll，使用 contentLayoutGuide 和 frameLayoutGuide 布局。
+```
+
+- `bottomView` 可传入有固有高度或内部高度约束的按钮、工具栏。单装时可直接用 UIButton。默认底部间距 24 pt，横向铺满可用宽度。
+- `interactive` 默认开启。手指从表单或操作区向下滑过键盘上沿时，系统控制跟手、收起和回弹。设为 `false` 仍会避让键盘。
+- `dismissOnTap` 默认关闭。开启后可点空白处结束编辑，输入框和按钮仍可正常点击。
+
 ## Alert 居中弹窗
 
 使用 `import HYUIKit` 或单装后使用 `import HYUIAlert`。从当前可见的控制器展示，操作下标从 0 开始，顺序与传入的数组一致。普通弹窗可以继续省略 `options`。
@@ -134,7 +242,7 @@ choice.bind(to: handle, actionAt: 0)
 
 ## Sheet 底部面板
 
-使用 `import HYUIKit` 或单装 `HYUISheet`。本次将 Alert 和 Sheet 共用的加载圆环移入 `HYUIOverlayResources.bundle`，已有宿主升级后执行一次 `pod install`。
+使用 `import HYUIKit` 或单装 `HYUISheet`。加载圆环与 Button、Alert 共用，随 Pod 自动安装。
 
 | 场景 | 入口 | 展示方式 |
 |---|---|---|
@@ -193,7 +301,8 @@ HYSheet.picker(from: self, title: "提醒时间", content: time,
 ```
 
 - 选择面板确认下标为 0，关闭下标为 1。内容需要有可计算的高度且尚未加入其他父视图。关闭后面板会移除内容，再通知调用方。
-- `components.sheet.maxWidth` 只限制宽窗口锚定弹出框，默认为 420 pt。系统面板首选圆角 `cornerRadius` 为 32 pt。操作行的 `actions.height` 和 `actions.spacing` 默认为 54 和 8 pt。
+- `components.sheet.maxWidth` 只限制宽窗口锚定弹出框，默认为 420 pt。操作行的 `actions.height` 和 `actions.spacing` 默认为 54 和 8 pt。
+- `HYSheet.show` 的系统面板默认由 UIKit 根据当前设备和窗口决定圆角，宽屏弹出框收窄为面板时也遵循此设置。`components.sheet.cornerRadius` 默认为 `-1`，可按页面覆盖为 0 至 64 pt。已有项目若显式写了 `32`，删除该项或改为 `-1` 即可恢复自动圆角。
 - 贴底卡片左右各留 10 pt，距窗口底部 8 pt，底部安全区留在卡片内部。键盘和折痕占用空间时以剩余区域为准。普通自定义面板使用可用宽度，`.selection`、`picker` 和操作列表在 iPad 上额外居中限宽 653 pt。
 - 普通面板顶角 `panelCornerRadius` 默认 38 pt，底角根据所在屏幕的逻辑尺寸估算，最小 22 pt。iPad 选择类面板在 iOS 26 及以上优先跟随窗口底角。折叠屏的已知尺寸规则见 [SheetGeometry](Sources/HYUIOverlay/SheetGeometry.swift)。
 - 贴底面板跟随 `theme.material`。默认在支持的 iOS 26 及以上系统使用玻璃。主操作使用品牌色强调玻璃，其他操作和选择器顶栏使用原生玻璃按钮。旧系统或指定模糊时使用填色胶囊，降低透明度时面板回退到实色。系统面板由 UIKit 管理。
@@ -251,9 +360,9 @@ Toast 的唯一外部依赖是 Lottie。由 [HYUIToast.podspec](HYUIToast.podspe
 
 | 模块 | 职责 |
 |---|---|
-| HYUIKit | 聚合并导出六个 UI 子库与 Design |
+| HYUIKit | 聚合并导出七个 UI 子库与 Design |
 | HYUIToast | 图文提示、操作和容器队列，依赖 Design 和 Lottie |
-| HYUIButton、HYUIInput | 按钮、输入框，各自只依赖 Design |
+| HYUIButton、HYUIInput、HYUIKeyboard | 按钮、输入框、键盘联动，各自只依赖 Design |
 | HYUIAlert、HYUISheet | 公用 HYUIOverlay 的卡片、原生操作按钮和提交状态。单装弹窗不引入按钮子库 |
 | HYUINavigation、HYUISheet | 公用 HYUIPresentation 的视图与导航按钮来源，互不依赖 |
 | HYUIDesign | 强类型配置、默认资源、字体、颜色、原生按钮样式和动画参数 |
@@ -311,4 +420,4 @@ HYToast.show("完成", in: view, design: page, duration: 5)
 - `./Scripts/check-pods.sh` 使用本地 CocoaPods 检查单装、组合、总库依赖和资源归属，并复核示例锁文件。
 - `./Scripts/typecheck.sh` 按示例锁文件安装依赖，检查默认组件在 iOS 和 Mac Catalyst 上的模块及示例，以及相应的 iOS 测试源码。选装的列表组件及其测试通过 HYGallery 工作区验证。
 
-在 HYGallery 工作区选择 iOS 模拟器并按 `⌘U`，即可运行 `HYUIKitTests` 中的[设计测试](Tests/HYDesignTests/DesignTests.swift)、[Alert 测试](Tests/HYUIAlertTests/AlertTests.swift)、[Sheet 测试](Tests/HYUISheetTests/SheetTests.swift)、[列表测试](Tests/HYUIListViewTests) 和 [Toast 测试](Tests/HYUIToastTests/ToastTests.swift)。最终仍需在运行环境确认资源查找、转场、辅助功能、横竖屏和多窗口效果。
+在 HYGallery 工作区选择 iOS 模拟器并按 `⌘U`，即可运行 `HYUIKitTests` 中的[设计测试](Tests/HYDesignTests/DesignTests.swift)、[Button 测试](Tests/HYUIButtonTests/ButtonTests.swift)、[Input 测试](Tests/HYUIInputTests/InputTests.swift)、[Navigation 测试](Tests/HYUINavigationTests/NavigationTests.swift)、[Keyboard 测试](Tests/HYUIKeyboardTests/KeyboardTests.swift)、[Alert 测试](Tests/HYUIAlertTests/AlertTests.swift)、[Sheet 测试](Tests/HYUISheetTests/SheetTests.swift)、[列表测试](Tests/HYUIListViewTests) 和 [Toast 测试](Tests/HYUIToastTests/ToastTests.swift)。最终仍需在运行环境确认资源查找、转场、辅助功能、横竖屏和多窗口效果。

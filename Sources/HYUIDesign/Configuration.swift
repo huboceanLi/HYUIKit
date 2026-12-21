@@ -2,7 +2,7 @@ import Foundation
 import HYUICore
 
 // 通过本模块的类型定位框架或宿主 Bundle，再查找 Design 独立资源包。
-private final class ResourceToken {}
+final class ResourceToken {}
 
 public extension HYDesign {
     /// 不传 design 的组件使用主 Bundle 的可选增量配置。只读快照在首次使用时初始化。
@@ -139,6 +139,7 @@ private extension HYDesign {
         try check((44...96).contains(a.actions.height), "components.alert.actions.height")
         try check((0...40).contains(a.actions.spacing), "components.alert.actions.spacing")
         try check((200...1200).contains(s.maxWidth), "components.sheet.maxWidth")
+        try check(s.cornerRadius == -1 || (0...64).contains(s.cornerRadius), "components.sheet.cornerRadius")
         try check((0...64).contains(s.panelCornerRadius), "components.sheet.panelCornerRadius")
         try check((44...96).contains(s.actions.height), "components.sheet.actions.height")
         try check((0...40).contains(s.actions.spacing), "components.sheet.actions.spacing")
@@ -147,8 +148,7 @@ private extension HYDesign {
         try check((44...96).contains(b.height), "components.button.height")
         try check(palette[b.backgroundColor] != nil, "components.button.backgroundColor")
         try check((44...96).contains(components.input.height), "components.input.height")
-        for (name, radius) in [("alert", a.cornerRadius), ("sheet", s.cornerRadius),
-                               ("toast", t.cornerRadius), ("button", b.cornerRadius)] {
+        for (name, radius) in [("alert", a.cornerRadius), ("toast", t.cornerRadius), ("button", b.cornerRadius)] {
             try check((0...64).contains(radius), "components.\(name).cornerRadius")
         }
     }

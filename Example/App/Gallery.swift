@@ -62,6 +62,7 @@ final class Gallery: GalleryPage {
         header.spacing = 16
         header.alignment = .center
         let share = HYButton("分享名片", design: d) { [weak self] in self?.share() }
+        share.usesCapsuleShape = false
         sections.arrangedSubviews.forEach { $0.removeFromSuperview() }
         sections.addArrangedSubview(group([header, share], gap: 20))
         column.addArrangedSubview(sections)
