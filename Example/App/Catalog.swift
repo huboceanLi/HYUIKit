@@ -1,0 +1,46 @@
+import UIKit
+import HYUIKit
+
+final class Catalog: GalleryPage {
+    override func render() {
+        nav.configure(title: "HYUIKit", scroll: .fixed)
+        navigationItem.backButtonDisplayMode = .minimal
+        addThemeControls()
+        section("反馈组件", [
+            link(ToastGallery.self, "HYToast", "消息提示 · 样式、布局、队列、交互与避让", "text.bubble"),
+            link(AlertGallery.self, "HYAlert", "确认、图文、输入校验与提交重试", "exclamationmark.bubble"),
+            link(SheetGallery.self, "HYSheet", "自定义内容、底部操作、选择器与系统面板", "rectangle.bottomthird.inset.filled")
+        ], gap: 2)
+        section("基础组件", [
+            link(ButtonGallery.self, "HYButton", "按钮角色、禁用与加载", "hand.tap"),
+            link(InputGallery.self, "HYInput", "文本输入、清除与提交", "character.cursor.ibeam")
+        ], gap: 2)
+        section("导航与转场", [
+            link(NavigationGallery.self, "HYNavigation", "导航栏操作与页面返回", "rectangle.stack"),
+            link(PresentationGallery.self, "HYPresentation", "按钮与导航栏锚点", "arrow.up.left.and.arrow.down.right")
+        ], gap: 2)
+        section("设计系统", [
+            link(DesignGallery.self, "HYUIDesign", "主题、语义颜色与字体", "paintpalette")
+        ])
+        section("综合示例", [
+            link(Gallery.self, "名片示例", "编辑、分享与页面配置覆盖", "person.crop.rectangle")
+        ])
+    }
+
+    private func link(_ page: GalleryPage.Type, _ name: String, _ detail: String, _ icon: String) -> UIView {
+        let button = row(name, icon: icon, subtitle: detail) { [weak self] source in
+            guard let self else { return }
+            nav.push(page.init(settings: settings), source: .anchor(source))
+        }
+        button.accessibilityIdentifier = "gallery." + name
+        button.configuration?.imageColorTransformer = UIConfigurationColorTransformer { [color = design.color(.primary)] _ in color }
+        let arrow = UIImageView(image: UIImage(systemName: "chevron.forward"))
+        arrow.tintColor = .tertiaryLabel
+        arrow.setContentHuggingPriority(.required, for: .horizontal)
+        arrow.setContentCompressionResistancePriority(.required, for: .horizontal)
+        let line = UIStackView(arrangedSubviews: [button, arrow])
+        line.alignment = .center
+        line.spacing = 6
+        return line
+    }
+}

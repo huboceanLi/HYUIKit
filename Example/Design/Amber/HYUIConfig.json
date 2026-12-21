@@ -1,0 +1,12 @@
+{
+  "theme": { "material": "solid" },
+  "colors": {
+    "Brand_1": { "light": "#A0440B", "dark": "#FFB878" },
+    "Bg_1": { "light": "#FFF7ED" }
+  },
+  "components": {
+    "button": { "cornerRadius": 6 },
+    "alert": { "buttonLayout": "horizontal" },
+    "toast": { "duration": 2 }
+  }
+}

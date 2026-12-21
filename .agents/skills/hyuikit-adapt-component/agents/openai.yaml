@@ -1,0 +1,4 @@
+interface:
+  display_name: "HYUIKit 组件适配"
+  short_description: "从参考项目提取样式与交互，保留组件原有能力，并在 HYGallery 验收"
+  default_prompt: "使用 $hyuikit-adapt-component 参考指定项目适配 HYUIKit 组件，说明哪些细节复用、哪些功能保留，以及在 HYGallery 里怎么验证。"

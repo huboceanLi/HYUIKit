@@ -1,16 +1,94 @@
 PODS:
-  - HYUIKit (0.1.0)
+  - HYUIAlert (0.2.0):
+    - HYUIDesign (= 0.2.0)
+    - HYUIOverlay (= 0.2.0)
+  - HYUIButton (0.2.0):
+    - HYUIDesign (= 0.2.0)
+  - HYUICore (0.2.0)
+  - HYUIDesign (0.2.0):
+    - HYUICore (= 0.2.0)
+  - HYUIInput (0.2.0):
+    - HYUIDesign (= 0.2.0)
+  - HYUIKit (0.2.0):
+    - HYUIAlert (= 0.2.0)
+    - HYUIButton (= 0.2.0)
+    - HYUIDesign (= 0.2.0)
+    - HYUIInput (= 0.2.0)
+    - HYUINavigation (= 0.2.0)
+    - HYUISheet (= 0.2.0)
+    - HYUIToast (= 0.2.0)
+  - HYUINavigation (0.2.0):
+    - HYUIDesign (= 0.2.0)
+    - HYUIPresentation (= 0.2.0)
+  - HYUIOverlay (0.2.0):
+    - HYUICore (= 0.2.0)
+    - HYUIDesign (= 0.2.0)
+  - HYUIPresentation (0.2.0):
+    - HYUIDesign (= 0.2.0)
+  - HYUISheet (0.2.0):
+    - HYUIDesign (= 0.2.0)
+    - HYUIOverlay (= 0.2.0)
+    - HYUIPresentation (= 0.2.0)
+  - HYUIToast (0.2.0):
+    - HYUIDesign (= 0.2.0)
+    - lottie-ios (~> 4.6.1)
+  - lottie-ios (4.6.1)
 
 DEPENDENCIES:
-  - HYUIKit (from `../`)
+  - HYUIAlert (from `..`)
+  - HYUIButton (from `..`)
+  - HYUICore (from `..`)
+  - HYUIDesign (from `..`)
+  - HYUIInput (from `..`)
+  - HYUIKit (from `..`)
+  - HYUINavigation (from `..`)
+  - HYUIOverlay (from `..`)
+  - HYUIPresentation (from `..`)
+  - HYUISheet (from `..`)
+  - HYUIToast (from `..`)
+
+SPEC REPOS:
+  trunk:
+    - lottie-ios
 
 EXTERNAL SOURCES:
+  HYUIAlert:
+    :path: ".."
+  HYUIButton:
+    :path: ".."
+  HYUICore:
+    :path: ".."
+  HYUIDesign:
+    :path: ".."
+  HYUIInput:
+    :path: ".."
   HYUIKit:
-    :path: "../"
+    :path: ".."
+  HYUINavigation:
+    :path: ".."
+  HYUIOverlay:
+    :path: ".."
+  HYUIPresentation:
+    :path: ".."
+  HYUISheet:
+    :path: ".."
+  HYUIToast:
+    :path: ".."
 
 SPEC CHECKSUMS:
-  HYUIKit: eda01ac8c9f115febdb7a49e8c3a955e9cd5c135
+  HYUIAlert: e37b748b03c69c8424d1876330c26370217cba2b
+  HYUIButton: e1fec233bd9849659b613c2acd10d9d066acc9fa
+  HYUICore: 2f09db99ffebd96269846755f1438988ae9409bc
+  HYUIDesign: 0561e55e4bbd34babed448b025735ea4399455dd
+  HYUIInput: 27522b6e996055287db332a051d30f58efbf5286
+  HYUIKit: c8442fcf84a86ad5ac2d163fc9b1430d86ec3d76
+  HYUINavigation: 70d42e5b4fa1ff8cea876d3b8aaaa408a662084d
+  HYUIOverlay: 87af4f9237397d89d546d295cda95b7b755fa086
+  HYUIPresentation: c5f69769bfc0734413206a38e1752ca93871c85a
+  HYUISheet: 0cc9d9b9db4f99378bf2ae24f103bdedf35a1b0b
+  HYUIToast: 7ab42f8d964686ace63b950a7c4c1b4f3f64e23d
+  lottie-ios: 6467ca7035120c5b0e0acee58bb679cf15875686
 
-PODFILE CHECKSUM: 461fefb2d33936136ca77f2ae2bd3e8bb2eb6e6f
+PODFILE CHECKSUM: 8f87fd3dc14ea4b1301bc3c16f2cd340a09d86e1
 
 COCOAPODS: 1.17.0
