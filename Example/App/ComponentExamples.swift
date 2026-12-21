@@ -47,32 +47,6 @@ final class InputGallery: GalleryPage {
     }
 }
 
-final class SheetGallery: GalleryPage {
-    override func render() {
-        nav.configure(title: "HYSheet")
-        section("面板类型", [
-            row("底部操作列表", icon: "list.bullet") { [weak self] _ in self?.actions() },
-            row("带输入框的系统面板", icon: "keyboard") { [weak self] _ in
-                guard let self else { return }
-                let field = design.input(placeholder: "点此检查键盘避让")
-                field.returnKeyType = .done
-                field.addAction(UIAction { [weak field] _ in field?.resignFirstResponder() }, for: .editingDidEndOnExit)
-                HYSheet.show(from: self, design: design, content: group([
-                    design.label("输入示例", HYFont.f17.semibold), field
-                ], gap: 12), anchorWhenWide: false)
-            }
-        ])
-    }
-
-    private func actions() {
-        HYSheet.actions(from: self, design: design, title: "模拟操作", actions: [
-            HYAction("收藏", role: .primary, behavior: .dismiss { [weak self] in self?.notify("模拟收藏成功") }),
-            HYAction("删除", role: .destructive, behavior: .dismiss { [weak self] in self?.notify("未删除任何数据") }),
-            HYAction("取消", role: .cancel)
-        ])
-    }
-}
-
 final class NavigationGallery: GalleryPage {
     override func render() {
         nav.configure(title: "HYNavigation", trailing: [

@@ -16,6 +16,8 @@ HYGallery 可独立运行。首页按反馈组件、基础组件、导航与转�
 
 进入「反馈组件 → HYAlert」可体验 [13 个弹窗示例](Example/App/AlertGallery.swift)。在页面顶部切换材质、双按钮排列和遮罩行为，再测试长文、勾选、输入、提交和关闭。
 
+进入「反馈组件 → HYSheet」可体验 [12 个面板示例](Example/App/SheetGallery.swift)，包括自定义详情、长列表、时间选择、输入校验、失败重试和宽窗口锚定。
+
 进入「反馈组件 → HYToast」可使用 35 个测试入口。修改顶部输入框里的文案后，可直接显示或到「布局」组合预览。右上角可清空当前提示与等待队列。
 
 | 分类 | 测试内容 |
@@ -119,6 +121,72 @@ choice.bind(to: handle, actionAt: 0)
 - 提交时，按钮标题切换为同色的居中圆环，每秒旋转一圈。普通弹窗使用 24 pt 圆环，直接传入 `HYAlertCheckbox` 作为 `content` 时使用 18 pt 圆环和 0.45 秒淡入淡出。关闭动画或开启「减弱动态效果」时显示静态圆环。
 - 默认点击遮罩不会退出。开启 `dismissOnBackdrop` 后点击遮罩只通知 `onClose(.backdrop)`，提交期间忽略遮罩和取消操作。调用 `handle?.close()` 可主动关闭并取消提交任务。回调中引用页面或句柄时使用弱引用。
 - 默认宽度上限从 320 pt 调整到 300 pt，圆角从 24 pt 调整到 34 pt。需要保留原尺寸的宿主可在 `components.alert` 中覆盖 `maxWidth` 和 `cornerRadius`。长正文优先在按钮上方滚动，空间紧张时整卡滚动。
+
+## Sheet 底部面板
+
+使用 `import HYUIKit` 或单装 `HYUISheet`。本次将 Alert 和 Sheet 共用的加载圆环移入 `HYUIOverlayResources.bundle`，已有宿主升级后执行一次 `pod install`。
+
+| 场景 | 入口 | 展示方式 |
+|---|---|---|
+| 整块自定义内容 | `HYSheet.custom` | 始终贴底，由调用方排版，包括标题、按钮和内边距 |
+| 展示操作列表 | `HYSheet.actions` | 始终贴底，第一项取消操作独立置底 |
+| 选择时间、输入并确认 | `HYSheet.picker` | 贴底，顶栏有关闭和确认按钮，内容由调用方提供 |
+| 展示视图或完整页面 | `HYSheet.show` | 系统半屏和全屏两档。宽窗口中有有效来源时使用锚定弹出框 |
+
+自定义内容可以是已有的视图或纵向栈。视图需要能通过固有尺寸或约束算出高度，展开内容后面板会重新布局。超高时整卡滚动。传入的视图应尚未挂载，关闭后可以复用。
+
+```swift
+let title = UILabel()
+title.text = "设备详情"
+let close = UIButton(type: .system)
+close.setTitle("关闭", for: .normal)
+let content = UIStackView(arrangedSubviews: [title, close])
+content.axis = .vertical
+content.spacing = 16
+content.isLayoutMarginsRelativeArrangement = true
+content.directionalLayoutMargins = .init(top: 24, leading: 24, bottom: 16, trailing: 24)
+let sheet = HYSheet.custom(from: self, content: content, style: .standard)
+close.addAction(UIAction { [weak sheet] _ in sheet?.close() }, for: .touchUpInside)
+```
+
+默认可点击遮罩关闭，也可按 Escape 或使用读屏退出手势。自定义面板设置 `dismissOnBackdrop: false` 后会禁用这三种关闭方式，需要在内容里提供关闭入口。
+
+```swift
+let handle = HYSheet.actions(
+    from: self, title: "管理草稿", message: "选择一项操作",
+    actions: [
+        HYAction("继续编辑", role: .primary),
+        HYAction("删除", role: .destructive),
+        HYAction("取消", role: .cancel)
+    ],
+    onClose: { reason in
+        if case .action(let index) = reason { print("操作下标", index) }
+    }
+)
+handle?.setActionEnabled(false, at: 1)
+```
+
+- 操作下标始终对应传入的数组。提交期间锁定交互，失败时显示错误并恢复原有可用状态。列表滚动时保留取消项，空间过小时整卡可滚动。
+- 有可用取消项时，Escape 和读屏退出手势触发取消。点遮罩仅通知 `.backdrop`，可传 `dismissOnBackdrop: false` 关闭此行为。主动关闭用 `handle?.close()`。
+
+```swift
+let time = UIDatePicker()
+time.datePickerMode = .time
+time.preferredDatePickerStyle = .wheels
+HYSheet.picker(from: self, title: "提醒时间", content: time,
+               cancelTitle: "关闭", confirmTitle: "保存", submit: {
+    // 在这里校验或异步保存 time.date。返回错误文案可保留选择并重试。
+    return nil
+}, onClose: { reason in
+    if case .action(0) = reason { print(time.date) }
+})
+```
+
+- 选择面板确认下标为 0，关闭下标为 1。内容需要有可计算的高度且尚未加入其他父视图。关闭后面板会移除内容，再通知调用方。
+- `components.sheet.maxWidth` 只限制宽窗口锚定弹出框，默认为 420 pt。系统面板首选圆角 `cornerRadius` 为 32 pt。操作行的 `actions.height` 和 `actions.spacing` 默认为 54 和 8 pt。
+- 贴底卡片左右各留 10 pt，距窗口底部 8 pt，底部安全区留在卡片内部。键盘和折痕占用空间时以剩余区域为准。普通自定义面板使用可用宽度，`.selection`、`picker` 和操作列表在 iPad 上额外居中限宽 653 pt。
+- 普通面板顶角 `panelCornerRadius` 默认 38 pt，底角根据所在屏幕的逻辑尺寸估算，最小 22 pt。iPad 选择类面板在 iOS 26 及以上优先跟随窗口底角。折叠屏的已知尺寸规则见 [SheetGeometry](Sources/HYUIOverlay/SheetGeometry.swift)。
+- 贴底面板跟随 `theme.material`。默认在支持的 iOS 26 及以上系统使用玻璃。主操作使用品牌色强调玻璃，其他操作和选择器顶栏使用原生玻璃按钮。旧系统或指定模糊时使用填色胶囊，降低透明度时面板回退到实色。系统面板由 UIKit 管理。
 
 ## Toast 提示
 
@@ -233,4 +301,4 @@ HYToast.show("完成", in: view, design: page, duration: 5)
 - `./Scripts/check-pods.sh` 使用本地 CocoaPods 检查单装、组合、总库依赖和资源归属，并复核示例锁文件。
 - `./Scripts/typecheck.sh` 按示例锁文件安装依赖，检查 iOS 和 Mac Catalyst 模块及示例，并检查 iOS 测试源码。
 
-在 HYGalleryPods 工作区选择 iOS 模拟器并按 `⌘U`，即可运行 `HYUIKitTests` 中的[设计测试](Tests/HYDesignTests/DesignTests.swift)、[Alert 测试](Tests/HYUIAlertTests/AlertTests.swift) 和 [Toast 测试](Tests/HYUIToastTests/ToastTests.swift)。最终仍需在运行环境确认资源查找、转场、辅助功能、横竖屏和多窗口效果。
+在 HYGalleryPods 工作区选择 iOS 模拟器并按 `⌘U`，即可运行 `HYUIKitTests` 中的[设计测试](Tests/HYDesignTests/DesignTests.swift)、[Alert 测试](Tests/HYUIAlertTests/AlertTests.swift)、[Sheet 测试](Tests/HYUISheetTests/SheetTests.swift) 和 [Toast 测试](Tests/HYUIToastTests/ToastTests.swift)。最终仍需在运行环境确认资源查找、转场、辅助功能、横竖屏和多窗口效果。

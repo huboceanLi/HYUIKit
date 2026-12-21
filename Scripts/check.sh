@@ -72,6 +72,12 @@ precondition(b.components.alert.buttonLayout == .vertical && b.components.button
 precondition(base.components.alert.buttonLayout == .automatic && base.components.button.cornerRadius == 12)
 precondition(base.components.alert.maxWidth == 300 && base.components.alert.cornerRadius == 34)
 precondition(base.components.alert.maxHeightRatio == 0.7 && base.components.alert.actions.height == 48)
+let sheet = base.components.sheet
+precondition(sheet.cornerRadius == 32 && sheet.panelCornerRadius == 38)
+precondition(sheet.actions.height == 54 && sheet.actions.spacing == 8)
+let customSheet = try base.applying(overrides: Data(#"{"components":{"sheet":{"actions":{"height":60}}}}"#.utf8))
+precondition(customSheet.components.sheet.actions.height == 60 && customSheet.components.sheet.actions.spacing == 8)
+precondition(customSheet.components.alert.actions.height == 48)
 precondition(a.components.toast.duration == 2 && b.components.toast.duration == 4)
 precondition(a.palette["primary"]?.dark != b.palette["primary"]?.dark)
 let valid = ##"{"colors":{"Brand_1":{"light":"#102030"}},"components":{"toast":{"duration":2}}}"##
@@ -85,7 +91,8 @@ precondition(local.components.toast.duration == a.components.toast.duration)
 for invalid in [##"{"semantic":{"primary":"missing"}}"##, ##"{"schemaVersion":2}"##,
                 ##"{"components":{"toast":{"maxCount":0}}}"##, ##"{"colors":{"Brand_1":{"light":"#123"}}}"##,
                 ##"{"components":{"toast":{"duration":null}}}"##, ##"{"components":{"button":{"cornerRadiu":9}}}"##,
-                ##"{"components":{"alert":{"buttonLayout":"bad"}}}"##, ##"{"theme":{"mode":true}}"##] {
+                ##"{"components":{"sheet":{"actions":{"height":32}}}}"##, ##"{"components":{"sheet":{"actions":{"spacing":-1}}}}"##,
+                ##"{"components":{"sheet":{"panelCornerRadius":70}}}"##, ##"{"components":{"alert":{"buttonLayout":"bad"}}}"##, ##"{"theme":{"mode":true}}"##] {
     precondition((try? HYDesign.load(overrides: Data(invalid.utf8))) == nil, invalid)
 }
 // 用合成窗口尺寸验证几何策略，不绑定具体设备分辨率或模拟器。
