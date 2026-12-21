@@ -219,6 +219,12 @@ HYToast.show("完成", in: view, design: page, duration: 5)
 | Components.alert.actions.layout | components.alert.buttonLayout |
 | Components 其他字段 | components 下的同名字段 |
 
+## 用 Codex 适配组件
+
+仓库内置 [HYUIKit 组件适配 Skill](.agents/skills/hyuikit-adapt-component/SKILL.md)。拉取代码后，在 Codex 中打开 HYUIKit 项目，输入 `$hyuikit-adapt-component` 即可调用，无需单独安装。需要对照其他项目时，请说明参考源码的位置。
+
+> 使用 $hyuikit-adapt-component，参考 UU 的底部操作面板，分析 HYSheet 的样式和交互差异。保留 iPad 锚点和取消逻辑，先给方案，暂时不改代码。
+
 ## 验证
 
 在 HYUIKit 目录运行以下独立检查。均不链接完整 App，不启动模拟器。
