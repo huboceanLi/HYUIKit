@@ -47,6 +47,12 @@ if ! awk '
   /UIApplication[.]shared[.]keyWindow/ { print FILENAME ":" FNR, $0; failed = 1 }
   /^[[:space:]]*(@_exported[[:space:]]+)?import[[:space:]]/ {
     module = ($1 == "@_exported" ? $3 : $2)
+    if (FILENAME ~ /^Sources\/HYUIListView\//) {
+      if (module ~ /^(Foundation|UIKit|HYAsyncDisplayKit|HYSwiftSignalKit|HYUIKitRuntimeUtils)$/) next
+      print FILENAME ":" FNR, $0
+      failed = 1
+      next
+    }
     if (module == "Lottie" && FILENAME ~ /^Sources\/HYUIToast\//) next
     if (module !~ /^(Foundation|CoreGraphics|UIKit|HYUI[A-Za-z0-9_]+)$/) {
       print FILENAME ":" FNR, $0
@@ -54,7 +60,7 @@ if ! awk '
     }
   }
   END { exit failed }
-' Sources/*/*.swift; then
+' Sources/*/*.swift Sources/HYUIListView/*/*.swift Sources/HYUIKit/Subspecs/*.swift; then
   echo '请检查公共库新增的模块依赖或全局窗口访问' >&2
   exit 1
 fi

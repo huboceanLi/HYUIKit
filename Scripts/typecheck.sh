@@ -41,6 +41,11 @@ for platform in ios catalyst; do
   checkSwift -typecheck -module-name HYGallery Example/App/*.swift
   if [[ $platform == ios ]]; then
     dev=$(xcrun --sdk iphoneos --show-sdk-platform-path)/Developer
-    checkSwift -typecheck -module-name HYUIKitTests -F "$dev/Library/Frameworks" -I "$dev/usr/lib" Tests/*/*.swift
+    # 临时接口仅覆盖默认组件。列表测试依赖工作区中由 CocoaPods 集成的第三方模块。
+    tests=()
+    for source in Tests/*/*.swift; do
+      [[ $source == Tests/HYUIListViewTests/* ]] || tests+=("$source")
+    done
+    checkSwift -typecheck -module-name HYUIKitTests -F "$dev/Library/Frameworks" -I "$dev/usr/lib" "${tests[@]}"
   fi
 done

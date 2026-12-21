@@ -11,6 +11,19 @@ final class Catalog: GalleryPage {
             link(AlertGallery.self, "HYAlert", "确认、图文、输入校验与提交重试", "exclamationmark.bubble"),
             link(SheetGallery.self, "HYSheet", "自定义内容、底部操作、选择器与系统面板", "rectangle.bottomthird.inset.filled")
         ], gap: 2)
+        #if canImport(HYUIListView)
+        let listPage = row("HYListView", icon: "list.bullet.rectangle", subtitle: "阅读清单 · 样式切换、增量更新与定位") { [weak self] source in
+            guard let self else { return }
+            nav.push(ListViewGallery(design: design), source: .anchor(source))
+        }
+        listPage.accessibilityIdentifier = "gallery.HYListView"
+        let groupedPage = row("分组列表", icon: "rectangle.grid.1x2", subtitle: "按辑阅读 · 折叠分组、筛选与计数") { [weak self] source in
+            guard let self else { return }
+            nav.push(ListViewGallery(design: design, layout: .grouped), source: .anchor(source))
+        }
+        groupedPage.accessibilityIdentifier = "gallery.HYListView.grouped"
+        section("列表组件", [listPage, groupedPage], gap: 2)
+        #endif
         section("基础组件", [
             link(ButtonGallery.self, "HYButton", "按钮角色、禁用与加载", "hand.tap"),
             link(InputGallery.self, "HYInput", "文本输入、清除与提交", "character.cursor.ibeam")
