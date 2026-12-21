@@ -35,17 +35,17 @@ PODS:
   - lottie-ios (4.6.1)
 
 DEPENDENCIES:
-  - HYUIAlert (from `../..`)
-  - HYUIButton (from `../..`)
-  - HYUICore (from `../..`)
-  - HYUIDesign (from `../..`)
-  - HYUIInput (from `../..`)
-  - HYUIKit (from `../..`)
-  - HYUINavigation (from `../..`)
-  - HYUIOverlay (from `../..`)
-  - HYUIPresentation (from `../..`)
-  - HYUISheet (from `../..`)
-  - HYUIToast (from `../..`)
+  - HYUIAlert (from `..`)
+  - HYUIButton (from `..`)
+  - HYUICore (from `..`)
+  - HYUIDesign (from `..`)
+  - HYUIInput (from `..`)
+  - HYUIKit (from `..`)
+  - HYUINavigation (from `..`)
+  - HYUIOverlay (from `..`)
+  - HYUIPresentation (from `..`)
+  - HYUISheet (from `..`)
+  - HYUIToast (from `..`)
 
 SPEC REPOS:
   trunk:
@@ -53,27 +53,27 @@ SPEC REPOS:
 
 EXTERNAL SOURCES:
   HYUIAlert:
-    :path: "../.."
+    :path: ".."
   HYUIButton:
-    :path: "../.."
+    :path: ".."
   HYUICore:
-    :path: "../.."
+    :path: ".."
   HYUIDesign:
-    :path: "../.."
+    :path: ".."
   HYUIInput:
-    :path: "../.."
+    :path: ".."
   HYUIKit:
-    :path: "../.."
+    :path: ".."
   HYUINavigation:
-    :path: "../.."
+    :path: ".."
   HYUIOverlay:
-    :path: "../.."
+    :path: ".."
   HYUIPresentation:
-    :path: "../.."
+    :path: ".."
   HYUISheet:
-    :path: "../.."
+    :path: ".."
   HYUIToast:
-    :path: "../.."
+    :path: ".."
 
 SPEC CHECKSUMS:
   HYUIAlert: e37b748b03c69c8424d1876330c26370217cba2b
@@ -89,6 +89,6 @@ SPEC CHECKSUMS:
   HYUIToast: 7ab42f8d964686ace63b950a7c4c1b4f3f64e23d
   lottie-ios: 6467ca7035120c5b0e0acee58bb679cf15875686
 
-PODFILE CHECKSUM: 86464c29ffa77b70e03860b2442f6ab5f7ea2b7a
+PODFILE CHECKSUM: 8f87fd3dc14ea4b1301bc3c16f2cd340a09d86e1
 
 COCOAPODS: 1.17.0

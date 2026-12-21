@@ -19,7 +19,7 @@
 		B6FD7F2B9AD8664F586CC69C /* Catalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9ADFB0AB916CE8787D236600 /* Catalog.swift */; };
 		C92CE47FA2DC72AA5BA3C384 /* GalleryPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40C95A5722EF93280FDD1DDD /* GalleryPage.swift */; };
 		D5487A77D80EA2E82777C9F6 /* AlertGallery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 502ECFF13DED064E470A54D0 /* AlertGallery.swift */; };
-		EB0259C06B1766608677EF72 /* Pods_HYGalleryPods.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 9726EFFE16B3579CBD42D533 /* Pods_HYGalleryPods.framework */; };
+		EB0259C06B1766608677EF72 /* Pods_HYGallery.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 9726EFFE16B3579CBD42D533 /* Pods_HYGallery.framework */; };
 		F3C586BE88B8CDD1F57E52D9 /* DesignTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B34B9D1DC54BFE8DE3336E3 /* DesignTests.swift */; };
 		F5319B13D2B46C60C771E73B /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27AB50BB653E9EEF749C6504 /* App.swift */; };
 /* End PBXBuildFile section */
@@ -30,7 +30,7 @@
 			containerPortal = 8C69CDB86CE53B4AF05B32BC /* Project object */;
 			proxyType = 1;
 			remoteGlobalIDString = 64F863B88EE7CCB669DDDC53;
-			remoteInfo = HYGalleryPods;
+			remoteInfo = HYGallery;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -40,21 +40,21 @@
 		1513E5A357F4B1730DBC2B47 /* toast_mute.json */ = {isa = PBXFileReference; includeInIndex = 1; path = toast_mute.json; sourceTree = "<group>"; };
 		27AB50BB653E9EEF749C6504 /* App.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
 		297449E24FCCEB95737B2EA9 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
-		2A8F9D680A5AF606E7A4BDED /* Pods-HYGalleryPods.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-HYGalleryPods.debug.xcconfig"; path = "Target Support Files/Pods-HYGalleryPods/Pods-HYGalleryPods.debug.xcconfig"; sourceTree = "<group>"; };
+		2A8F9D680A5AF606E7A4BDED /* Pods-HYGallery.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-HYGallery.debug.xcconfig"; path = "Target Support Files/Pods-HYGallery/Pods-HYGallery.debug.xcconfig"; sourceTree = "<group>"; };
 		40C95A5722EF93280FDD1DDD /* GalleryPage.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GalleryPage.swift; sourceTree = "<group>"; };
 		502ECFF13DED064E470A54D0 /* AlertGallery.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AlertGallery.swift; sourceTree = "<group>"; };
 		5BB0ACF26E10A272960C85A1 /* ComponentExamples.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ComponentExamples.swift; sourceTree = "<group>"; };
-		5C876FCB89F251D65E42D7D4 /* Pods-HYGalleryPods.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-HYGalleryPods.release.xcconfig"; path = "Target Support Files/Pods-HYGalleryPods/Pods-HYGalleryPods.release.xcconfig"; sourceTree = "<group>"; };
+		5C876FCB89F251D65E42D7D4 /* Pods-HYGallery.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-HYGallery.release.xcconfig"; path = "Target Support Files/Pods-HYGallery/Pods-HYGallery.release.xcconfig"; sourceTree = "<group>"; };
 		6B34B9D1DC54BFE8DE3336E3 /* DesignTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DesignTests.swift; sourceTree = "<group>"; };
 		83DC665B3704C6F4C023388B /* HYUIKitTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = HYUIKitTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-		8D06068A7669D1DDBD75F606 /* HYGalleryPods.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HYGalleryPods.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		8D06068A7669D1DDBD75F606 /* HYGallery.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HYGallery.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		8FE3B206EF81E49D967E9231 /* AlertTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AlertTests.swift; sourceTree = "<group>"; };
 		9550B2AD847142D10C956CCB /* Pods-HYUIKitTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-HYUIKitTests.release.xcconfig"; path = "Target Support Files/Pods-HYUIKitTests/Pods-HYUIKitTests.release.xcconfig"; sourceTree = "<group>"; };
-		9726EFFE16B3579CBD42D533 /* Pods_HYGalleryPods.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_HYGalleryPods.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		9726EFFE16B3579CBD42D533 /* Pods_HYGallery.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_HYGallery.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		992234C70A1BC9B2FAB3B3FA /* Pods-HYUIKitTests.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-HYUIKitTests.debug.xcconfig"; path = "Target Support Files/Pods-HYUIKitTests/Pods-HYUIKitTests.debug.xcconfig"; sourceTree = "<group>"; };
 		9ADFB0AB916CE8787D236600 /* Catalog.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Catalog.swift; sourceTree = "<group>"; };
 		D55F239204F4EE26348D5ECB /* ToastGallery.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ToastGallery.swift; sourceTree = "<group>"; };
-		E32083DCAA537963B1409718 /* Design */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder; name = Design; path = ../Design; sourceTree = "<group>"; };
+		E32083DCAA537963B1409718 /* Design */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder; name = Design; path = Design; sourceTree = "<group>"; };
 		E828F04C2C06B663EA10524F /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		F84B78ACDF00CB1452F58DC9 /* Pods_HYUIKitTests.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_HYUIKitTests.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -73,7 +73,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				EB0259C06B1766608677EF72 /* Pods_HYGalleryPods.framework in Frameworks */,
+				EB0259C06B1766608677EF72 /* Pods_HYGallery.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -92,7 +92,7 @@
 		8022AFF1A45405DC8AA8A7D9 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				8D06068A7669D1DDBD75F606 /* HYGalleryPods.app */,
+				8D06068A7669D1DDBD75F606 /* HYGallery.app */,
 				83DC665B3704C6F4C023388B /* HYUIKitTests.xctest */,
 			);
 			name = Products;
@@ -135,14 +135,14 @@
 				2D501025A229C89B3F0D74C0 /* HYUIToastTests */,
 			);
 			name = Tests;
-			path = ../../Tests;
+			path = ../Tests;
 			sourceTree = "<group>";
 		};
 		CCB7CD62F43E3D0AA5AE7C81 /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
 				AF5AAA2F94673A345C8799A9 /* iOS */,
-				9726EFFE16B3579CBD42D533 /* Pods_HYGalleryPods.framework */,
+				9726EFFE16B3579CBD42D533 /* Pods_HYGallery.framework */,
 				F84B78ACDF00CB1452F58DC9 /* Pods_HYUIKitTests.framework */,
 			);
 			name = Frameworks;
@@ -160,8 +160,8 @@
 		D3F01E393E53D5A644AFC63E /* Pods */ = {
 			isa = PBXGroup;
 			children = (
-				5C876FCB89F251D65E42D7D4 /* Pods-HYGalleryPods.release.xcconfig */,
-				2A8F9D680A5AF606E7A4BDED /* Pods-HYGalleryPods.debug.xcconfig */,
+				5C876FCB89F251D65E42D7D4 /* Pods-HYGallery.release.xcconfig */,
+				2A8F9D680A5AF606E7A4BDED /* Pods-HYGallery.debug.xcconfig */,
 				9550B2AD847142D10C956CCB /* Pods-HYUIKitTests.release.xcconfig */,
 				992234C70A1BC9B2FAB3B3FA /* Pods-HYUIKitTests.debug.xcconfig */,
 			);
@@ -183,7 +183,7 @@
 				502ECFF13DED064E470A54D0 /* AlertGallery.swift */,
 			);
 			name = App;
-			path = ../App;
+			path = App;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -208,9 +208,9 @@
 			productReference = 83DC665B3704C6F4C023388B /* HYUIKitTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
-		64F863B88EE7CCB669DDDC53 /* HYGalleryPods */ = {
+		64F863B88EE7CCB669DDDC53 /* HYGallery */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = D736DB16A5BEF4800441005A /* Build configuration list for PBXNativeTarget "HYGalleryPods" */;
+			buildConfigurationList = D736DB16A5BEF4800441005A /* Build configuration list for PBXNativeTarget "HYGallery" */;
 			buildPhases = (
 				BC570002C2D329838C33D20A /* [CP] Check Pods Manifest.lock */,
 				248DF3FCD946171F8C7C1763 /* Sources */,
@@ -223,9 +223,9 @@
 			);
 			dependencies = (
 			);
-			name = HYGalleryPods;
-			productName = HYGalleryPods;
-			productReference = 8D06068A7669D1DDBD75F606 /* HYGalleryPods.app */;
+			name = HYGallery;
+			productName = HYGallery;
+			productReference = 8D06068A7669D1DDBD75F606 /* HYGallery.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -242,7 +242,7 @@
 					};
 				};
 			};
-			buildConfigurationList = 97047B33674C20C0BEA4E3EF /* Build configuration list for PBXProject "HYGalleryPods" */;
+			buildConfigurationList = 97047B33674C20C0BEA4E3EF /* Build configuration list for PBXProject "HYGallery" */;
 			compatibilityVersion = "Xcode 14.0";
 			developmentRegion = "zh-Hans";
 			hasScannedForEncodings = 0;
@@ -258,7 +258,7 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				64F863B88EE7CCB669DDDC53 /* HYGalleryPods */,
+				64F863B88EE7CCB669DDDC53 /* HYGallery */,
 				288870E288B5DF5CF3CD7681 /* HYUIKitTests */,
 			);
 		};
@@ -290,15 +290,15 @@
 			files = (
 			);
 			inputFileListPaths = (
-				"${PODS_ROOT}/Target Support Files/Pods-HYGalleryPods/Pods-HYGalleryPods-frameworks-${CONFIGURATION}-input-files.xcfilelist",
+				"${PODS_ROOT}/Target Support Files/Pods-HYGallery/Pods-HYGallery-frameworks-${CONFIGURATION}-input-files.xcfilelist",
 			);
 			name = "[CP] Embed Pods Frameworks";
 			outputFileListPaths = (
-				"${PODS_ROOT}/Target Support Files/Pods-HYGalleryPods/Pods-HYGalleryPods-frameworks-${CONFIGURATION}-output-files.xcfilelist",
+				"${PODS_ROOT}/Target Support Files/Pods-HYGallery/Pods-HYGallery-frameworks-${CONFIGURATION}-output-files.xcfilelist",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-HYGalleryPods/Pods-HYGalleryPods-frameworks.sh\"\n";
+			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-HYGallery/Pods-HYGallery-frameworks.sh\"\n";
 			showEnvVarsInLog = 0;
 		};
 		5FD6528C6876D470963D374F /* [CP] Check Pods Manifest.lock */ = {
@@ -329,15 +329,15 @@
 			files = (
 			);
 			inputFileListPaths = (
-				"${PODS_ROOT}/Target Support Files/Pods-HYGalleryPods/Pods-HYGalleryPods-resources-${CONFIGURATION}-input-files.xcfilelist",
+				"${PODS_ROOT}/Target Support Files/Pods-HYGallery/Pods-HYGallery-resources-${CONFIGURATION}-input-files.xcfilelist",
 			);
 			name = "[CP] Copy Pods Resources";
 			outputFileListPaths = (
-				"${PODS_ROOT}/Target Support Files/Pods-HYGalleryPods/Pods-HYGalleryPods-resources-${CONFIGURATION}-output-files.xcfilelist",
+				"${PODS_ROOT}/Target Support Files/Pods-HYGallery/Pods-HYGallery-resources-${CONFIGURATION}-output-files.xcfilelist",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-HYGalleryPods/Pods-HYGalleryPods-resources.sh\"\n";
+			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-HYGallery/Pods-HYGallery-resources.sh\"\n";
 			showEnvVarsInLog = 0;
 		};
 		BC570002C2D329838C33D20A /* [CP] Check Pods Manifest.lock */ = {
@@ -355,7 +355,7 @@
 			outputFileListPaths = (
 			);
 			outputPaths = (
-				"$(DERIVED_FILE_DIR)/Pods-HYGalleryPods-checkManifestLockResult.txt",
+				"$(DERIVED_FILE_DIR)/Pods-HYGallery-checkManifestLockResult.txt",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
@@ -394,8 +394,8 @@
 /* Begin PBXTargetDependency section */
 		8384BEB11EA9214113315D0C /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			name = HYGalleryPods;
-			target = 64F863B88EE7CCB669DDDC53 /* HYGalleryPods */;
+			name = HYGallery;
+			target = 64F863B88EE7CCB669DDDC53 /* HYGallery */;
 			targetProxy = FF3FDA274CDCE157DF3CE52F /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
@@ -457,11 +457,11 @@
 		};
 		07257DE35BC0C984A50CC118 /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = 5C876FCB89F251D65E42D7D4 /* Pods-HYGalleryPods.release.xcconfig */;
+			baseConfigurationReference = 5C876FCB89F251D65E42D7D4 /* Pods-HYGallery.release.xcconfig */;
 			buildSettings = {
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_STYLE = Automatic;
-				INFOPLIST_FILE = ../App/Info.plist;
+				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -479,11 +479,11 @@
 		};
 		69EBC0B13A0AD8E8AB02CACA /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = 2A8F9D680A5AF606E7A4BDED /* Pods-HYGalleryPods.debug.xcconfig */;
+			baseConfigurationReference = 2A8F9D680A5AF606E7A4BDED /* Pods-HYGallery.debug.xcconfig */;
 			buildSettings = {
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_STYLE = Automatic;
-				INFOPLIST_FILE = ../App/Info.plist;
+				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -573,7 +573,7 @@
 				SUPPORTS_MACCATALYST = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/HYGalleryPods.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/HYGalleryPods";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/HYGallery.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/HYGallery";
 			};
 			name = Debug;
 		};
@@ -591,7 +591,7 @@
 				SUPPORTS_MACCATALYST = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/HYGalleryPods.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/HYGalleryPods";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/HYGallery.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/HYGallery";
 				VALIDATE_PRODUCT = YES;
 			};
 			name = Release;
@@ -599,7 +599,7 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		97047B33674C20C0BEA4E3EF /* Build configuration list for PBXProject "HYGalleryPods" */ = {
+		97047B33674C20C0BEA4E3EF /* Build configuration list for PBXProject "HYGallery" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				8E8496719FE9E592C3C3B03D /* Debug */,
@@ -617,7 +617,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		D736DB16A5BEF4800441005A /* Build configuration list for PBXNativeTarget "HYGalleryPods" */ = {
+		D736DB16A5BEF4800441005A /* Build configuration list for PBXNativeTarget "HYGallery" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				07257DE35BC0C984A50CC118 /* Release */,

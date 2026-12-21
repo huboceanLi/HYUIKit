@@ -6,11 +6,11 @@ mkdir -p .build
 work=$(mktemp -d .build/types.XXXXXX)
 # 与示例使用同一份锁文件，直接从 Pod 源码生成 Lottie 模块接口。
 export COCOAPODS_DISABLE_STATS=true
-(cd Example/CocoaPods && pod install --deployment --silent)
+(cd Example && pod install --deployment --silent)
 lottie=()
 while IFS= read -r -d '' source; do
   lottie+=("$source")
-done < <(find Example/CocoaPods/Pods/lottie-ios/Sources -type f -name '*.swift' -print0)
+done < <(find Example/Pods/lottie-ios/Sources -type f -name '*.swift' -print0)
 if [[ ${#lottie[@]} -eq 0 ]]; then
   echo '未找到 lottie-ios 的 Pod 源码' >&2
   exit 1
@@ -38,7 +38,7 @@ for platform in ios catalyst; do
     echo "$platform $module"
     checkSwift -enable-testing -emit-module -module-name "$module" -emit-module-path "$out/$module.swiftmodule" "Sources/$module/"*.swift
   done
-  checkSwift -typecheck -module-name HYGalleryPods Example/App/*.swift
+  checkSwift -typecheck -module-name HYGallery Example/App/*.swift
   if [[ $platform == ios ]]; then
     dev=$(xcrun --sdk iphoneos --show-sdk-platform-path)/Developer
     checkSwift -typecheck -module-name HYUIKitTests -F "$dev/Library/Frameworks" -I "$dev/usr/lib" Tests/*/*.swift

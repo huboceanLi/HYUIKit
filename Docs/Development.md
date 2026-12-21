@@ -4,14 +4,14 @@
 
 ## 本地预览
 
-在 `Example/CocoaPods` 执行 `pod install`，打开 [HYGalleryPods.xcworkspace](../Example/CocoaPods/HYGalleryPods.xcworkspace)，选择 `HYGalleryPods` Scheme。
+在仓库根目录执行 `pod install --project-directory=Example --deployment`，打开 [HYGallery.xcworkspace](../Example/HYGallery.xcworkspace)，选择 `HYGallery` Scheme。该工作区同时加载示例工程和 Pods 工程。
 
 示例包含 [App.swift](../Example/App/App.swift)、[组件目录](../Example/App/Catalog.swift)、[页面与窗口设置](../Example/App/GalleryPage.swift) 和两份增量配置。
 
 - [Toast 专页](../Example/App/ToastGallery.swift) 使用主 Bundle 的 `toast_mute.json` 演示自定义动画。该文件只打包进示例 App，内置动画仍由组件资源包提供。
 - [Alert 专页](../Example/App/AlertGallery.swift) 提供 13 个弹窗示例，可切换主题、外观、材质、双按钮排列和遮罩行为。
 - [其他组件页](../Example/App/ComponentExamples.swift) 提供独立操作入口。[名片示例](../Example/App/Gallery.swift) 保留完整交互流程。
-- 新增示例时在目录注册页面，将源码和资源加入 `HYGalleryPods` 的编译和资源阶段。新增测试文件时，将其加入 `HYUIKitTests` 的编译阶段。
+- 新增示例时在目录注册页面，将源码和资源加入 `HYGallery` 的编译和资源阶段。新增测试文件时，将其加入 `HYUIKitTests` 的编译阶段。
 
 Podfile、Podfile.lock、工作区、工程及共享 Scheme 纳入版本管理。Pods、.build 和个人工程状态由本机生成。新增或移除源码、资源、修改规格后，在示例目录重新运行 `pod install` 并核对锁文件。
 

@@ -31,4 +31,3 @@ Carthage/Build
 
 # CocoaPods 示例保留 Podfile、锁文件及工作区，依赖由 pod install 生成。
 /Example/Pods/
-/Example/CocoaPods/Pods/

@@ -57,12 +57,12 @@ description: 参考 UU 或团队指定的 iOS 项目，为 HYUIKit 对比、迁�
 
 - 先查 `Docs/Architecture.md` 确认改动归属。可调样式沿用 `HYUIDesign` 和当前窗口的 `design`。新增配置时同步更新默认 JSON、模型、校验、回退值和测试。
 - 资源放入对应子库的 `Resources/`，由该子库的 podspec 打进独立资源包。要求原样复用时，用 `cmp` 逐个比对原文件和目标文件。新增依赖只声明在真正使用它的子库，验证单装其他组件不会带入。
-- 项目统一用 CocoaPods。仅改已有 Swift 文件通常直接编译即可。增删源码、资源或修改 podspec 后，在 `Example/CocoaPods` 执行 `pod install`，核对锁文件。示例页面和测试文件分别加入 `HYGalleryPods` 和 `HYUIKitTests`。
+- 项目统一用 CocoaPods。仅改已有 Swift 文件通常直接编译即可。增删源码、资源或修改 podspec 后，在 `Example` 执行 `pod install`，核对锁文件。示例页面和测试文件分别加入 `HYGallery` 和 `HYUIKitTests`。
 - 在 `Example/App/` 补可直接操作的示例，写清点哪里、看什么、怎样算通过。用 `Tests/` 覆盖容易退化的状态变化。新组件还要核对总库 podspec、`Sources/HYUIKit/Exports.swift`、组件目录和检查脚本。
 
 ## 第五步　让别人也能验收
 
-打开 `Example/CocoaPods/HYGalleryPods.xcworkspace`，选择 `HYGalleryPods`，从「反馈组件」进入对应页面。根据改动选择场景。涉及布局时加测长文、大字号、键盘和窄窗口。涉及动效或材质时加测深色模式、减弱动态效果和降低透明度。
+打开 `Example/HYGallery.xcworkspace`，选择 `HYGallery`，从「反馈组件」进入对应页面。根据改动选择场景。涉及布局时加测长文、大字号、键盘和窄窗口。涉及动效或材质时加测深色模式、减弱动态效果和降低透明度。
 
 | 在哪里操作 | 怎样算通过 |
 |---|---|

@@ -8,9 +8,15 @@ HYUIKit 采用 [Proprietary 专有许可](LICENSE)，仅限公司内部使用。
 
 ## 先看效果
 
-1. 在 `Example/CocoaPods` 目录执行 `pod install`。
-2. 打开 [HYGalleryPods.xcworkspace](Example/CocoaPods/HYGalleryPods.xcworkspace)，选择 `HYGalleryPods` Scheme。
-3. 选择 iPhone、iPad 或 My Mac（Mac Catalyst）。需要签名时使用自己的开发团队。
+首次运行时，在仓库根目录安装示例依赖并打开 [HYGallery.xcworkspace](Example/HYGallery.xcworkspace)。
+
+```sh
+pod install --project-directory=Example --deployment
+open Example/HYGallery.xcworkspace
+```
+
+在 Xcode 中选择 `HYGallery` Scheme，选中 iPhone、iPad 模拟器或 My Mac（Mac Catalyst），按 `⌘R` 运行。需要签名时使用自己的开发团队。
+从旧版更新后，请关闭旧窗口，重新安装依赖并打开上述工作区。
 
 HYGallery 可独立运行。首页按反馈组件、基础组件、导航与转场、设计系统、综合示例分组。在顶部切换「库默认」「琥珀」「森林」和明暗模式，当前窗口内的页面共享选择。
 
@@ -68,7 +74,7 @@ viewport.arrange(sections)
 
 ### CocoaPods
 
-当宿主与 HYUIKit 同级时，在宿主 Podfile 顶部加载本地脚本，在需要的 target 内选择一种组合。实际示例见 [Podfile](Example/CocoaPods/Podfile)。
+当宿主与 HYUIKit 同级时，在宿主 Podfile 顶部加载本地脚本，在需要的 target 内选择一种组合。实际示例见 [Podfile](Example/Podfile)。
 
 ```ruby
 require_relative '../HYUIKit/Scripts/local_pods'
@@ -233,4 +239,4 @@ HYToast.show("完成", in: view, design: page, duration: 5)
 - `./Scripts/check-pods.sh` 使用本地 CocoaPods 检查单装、组合、总库依赖和资源归属，并复核示例锁文件。
 - `./Scripts/typecheck.sh` 按示例锁文件安装依赖，检查 iOS 和 Mac Catalyst 模块及示例，并检查 iOS 测试源码。
 
-在 HYGalleryPods 工作区选择 iOS 模拟器并按 `⌘U`，即可运行 `HYUIKitTests` 中的[设计测试](Tests/HYDesignTests/DesignTests.swift)、[Alert 测试](Tests/HYUIAlertTests/AlertTests.swift) 和 [Toast 测试](Tests/HYUIToastTests/ToastTests.swift)。最终仍需在运行环境确认资源查找、转场、辅助功能、横竖屏和多窗口效果。
+在 HYGallery 工作区选择 iOS 模拟器并按 `⌘U`，即可运行 `HYUIKitTests` 中的[设计测试](Tests/HYDesignTests/DesignTests.swift)、[Alert 测试](Tests/HYUIAlertTests/AlertTests.swift) 和 [Toast 测试](Tests/HYUIToastTests/ToastTests.swift)。最终仍需在运行环境确认资源查找、转场、辅助功能、横竖屏和多窗口效果。

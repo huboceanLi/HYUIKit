@@ -2,14 +2,20 @@
 # 只检查纯 Swift 状态与配置、资源及工程格式，不触发 Xcode 或模拟器。
 set -euo pipefail
 cd "$(dirname "$0")/.."
-plutil -lint Example/App/Info.plist Example/CocoaPods/HYGalleryPods.xcodeproj/project.pbxproj
-# 核对示例、测试的实际编译成员，以及共享 Scheme 的测试入口。
+plutil -lint Example/App/Info.plist Example/HYGallery.xcodeproj/project.pbxproj
+# 核对示例工作区、编译成员和共享 Scheme 的运行及测试入口。
 python3 - <<'PY'
 import json, subprocess
 from pathlib import Path
 from xml.etree import ElementTree
 
-project = Path("Example/CocoaPods/HYGalleryPods.xcodeproj")
+project = Path("Example/HYGallery.xcodeproj")
+workspace = Path("Example/HYGallery.xcworkspace")
+workspaces = list(workspace.parent.glob("*.xcworkspace/contents.xcworkspacedata"))
+assert workspaces == [workspace / "contents.xcworkspacedata"], workspaces
+refs = ElementTree.parse(workspace / "contents.xcworkspacedata").findall("./FileRef")
+locations = {ref.get("location") for ref in refs}
+assert locations == {"group:HYGallery.xcodeproj", "group:Pods/Pods.xcodeproj"}, locations
 data = subprocess.check_output(["plutil", "-convert", "json", "-o", "-", project / "project.pbxproj"])
 objects = json.loads(data)["objects"]
 targets = {o["name"]: key for key, o in objects.items() if o["isa"] == "PBXNativeTarget"}
@@ -22,15 +28,19 @@ def filenames(target, phase):
 app = Path("Example/App")
 animation = json.loads((app / "toast_mute.json").read_text())
 assert animation["layers"] and animation["op"] > animation["ip"]
-assert filenames("HYGalleryPods", "PBXSourcesBuildPhase") == sorted(p.name for p in app.glob("*.swift"))
-resources = filenames("HYGalleryPods", "PBXResourcesBuildPhase")
+assert filenames("HYGallery", "PBXSourcesBuildPhase") == sorted(p.name for p in app.glob("*.swift"))
+resources = filenames("HYGallery", "PBXResourcesBuildPhase")
 assert resources.count("Design") == resources.count("toast_mute.json") == 1
 tests = sorted(p.name for p in Path("Tests").glob("*/*.swift"))
 assert tests and filenames("HYUIKitTests", "PBXSourcesBuildPhase") == tests
-scheme = ElementTree.parse(project / "xcshareddata/xcschemes/HYGalleryPods.xcscheme")
+scheme = ElementTree.parse(project / "xcshareddata/xcschemes/HYGallery.xcscheme")
+launch = scheme.find("./LaunchAction/BuildableProductRunnable/BuildableReference")
+assert launch is not None and launch.get("BlueprintIdentifier") == targets["HYGallery"]
+assert launch.get("ReferencedContainer") == "container:" + project.name
+assert launch.get("BuildableName") == "HYGallery.app"
 refs = scheme.findall("./TestAction/Testables/TestableReference[@skipped='NO']/BuildableReference")
 assert any(ref.get("BlueprintIdentifier") == targets["HYUIKitTests"] for ref in refs)
-print("HYGalleryPods 示例源码、资源及测试入口检查通过")
+print("HYGallery 工作区、运行入口、示例源码、资源及测试入口检查通过")
 PY
 # 校验模块边界，无需在库内维护宿主项目和第三方 SDK 名单。
 if ! awk '

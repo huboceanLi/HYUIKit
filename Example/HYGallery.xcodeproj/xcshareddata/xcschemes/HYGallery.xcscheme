@@ -15,9 +15,9 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "64F863B88EE7CCB669DDDC53"
-               BuildableName = "HYGalleryPods.app"
-               BlueprintName = "HYGalleryPods"
-               ReferencedContainer = "container:HYGalleryPods.xcodeproj">
+               BuildableName = "HYGallery.app"
+               BlueprintName = "HYGallery"
+               ReferencedContainer = "container:HYGallery.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
          <BuildActionEntry
@@ -31,7 +31,7 @@
                BlueprintIdentifier = "288870E288B5DF5CF3CD7681"
                BuildableName = "HYUIKitTests.xctest"
                BlueprintName = "HYUIKitTests"
-               ReferencedContainer = "container:HYGalleryPods.xcodeproj">
+               ReferencedContainer = "container:HYGallery.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -45,9 +45,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "64F863B88EE7CCB669DDDC53"
-            BuildableName = "HYGalleryPods.app"
-            BlueprintName = "HYGalleryPods"
-            ReferencedContainer = "container:HYGalleryPods.xcodeproj">
+            BuildableName = "HYGallery.app"
+            BlueprintName = "HYGallery"
+            ReferencedContainer = "container:HYGallery.xcodeproj">
          </BuildableReference>
       </MacroExpansion>
       <Testables>
@@ -58,7 +58,7 @@
                BlueprintIdentifier = "288870E288B5DF5CF3CD7681"
                BuildableName = "HYUIKitTests.xctest"
                BlueprintName = "HYUIKitTests"
-               ReferencedContainer = "container:HYGalleryPods.xcodeproj">
+               ReferencedContainer = "container:HYGallery.xcodeproj">
             </BuildableReference>
          </TestableReference>
       </Testables>
@@ -78,9 +78,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "64F863B88EE7CCB669DDDC53"
-            BuildableName = "HYGalleryPods.app"
-            BlueprintName = "HYGalleryPods"
-            ReferencedContainer = "container:HYGalleryPods.xcodeproj">
+            BuildableName = "HYGallery.app"
+            BlueprintName = "HYGallery"
+            ReferencedContainer = "container:HYGallery.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </LaunchAction>
@@ -95,9 +95,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "64F863B88EE7CCB669DDDC53"
-            BuildableName = "HYGalleryPods.app"
-            BlueprintName = "HYGalleryPods"
-            ReferencedContainer = "container:HYGalleryPods.xcodeproj">
+            BuildableName = "HYGallery.app"
+            BlueprintName = "HYGallery"
+            ReferencedContainer = "container:HYGallery.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </ProfileAction>

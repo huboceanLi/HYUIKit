@@ -65,4 +65,4 @@ verify Alert Overlay
 verify Sheet 'Overlay Presentation'
 verify 'Toast Button' ''
 verify Kit 'Toast Button Input Navigation Alert Sheet Overlay Presentation'
-(cd Example/CocoaPods && pod install --deployment --silent)
+(cd Example && pod install --deployment --silent)

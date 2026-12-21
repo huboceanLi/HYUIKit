@@ -1,8 +1,8 @@
-require_relative '../../Scripts/local_pods'
+require_relative '../Scripts/local_pods'
 minimum_ios = '15.0'
 platform :ios, minimum_ios
 
-target 'HYGalleryPods' do
+target 'HYGallery' do
   use_frameworks!
   hyui_pods 'HYUIKit'
 
