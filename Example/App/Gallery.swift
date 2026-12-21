@@ -1,105 +1,38 @@
 import UIKit
 import HYUIKit
 
-// 同一个示例页面仅替换配置快照，保留用户输入和模拟状态。
-final class Gallery: UIViewController {
-    private let designs: [HYDesign]
-    private let themePicker = UISegmentedControl(items: ["库默认", "琥珀", "森林"])
+/// 综合示例保留名片编辑、页面级样式覆盖和提交重试。
+final class Gallery: GalleryPage {
     private let retry = UISwitch()
     private let local = UISwitch()
-    private let localDesigns: [HYDesign]
     private var includeStatus = true
-    private let scroll = UIScrollView()
-    private let column = UIStackView()
     private let sections = UIStackView()
-    private lazy var readingWidth = column.widthAnchor.constraint(lessThanOrEqualToConstant: 540)
     private var name = "林也"
     private var status = "在线"
-    private var design: HYDesign {
-        (local.isOn ? localDesigns : designs)[themePicker.selectedSegmentIndex]
+    override var design: HYDesign {
+        local.isOn ? settings.rounded[settings.theme] : super.design
     }
-    private var nav: HYNavigation { HYNavigation(self) }
-
-    /// 预先从三份快照派生页面圆角覆盖，切换开关时复用结果，便于检查主题原值是否被保留。
-    init(_ designs: [HYDesign]) throws {
-        let patch = Data(#"{"components":{"button":{"cornerRadius":24}}}"#.utf8)
-        localDesigns = try designs.map { try $0.applying(overrides: patch) }
-        self.designs = designs
-        super.init(nibName: nil, bundle: nil)
-        themePicker.selectedSegmentIndex = 0
-    }
-    @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
     override func viewDidLoad() {
-        super.viewDidLoad()
-        view.addSubview(scroll)
-        scroll.addSubview(column)
-        scroll.alwaysBounceVertical = true
-        scroll.keyboardDismissMode = .interactive
-        scroll.translatesAutoresizingMaskIntoConstraints = false
-        column.translatesAutoresizingMaskIntoConstraints = false
-        column.axis = .vertical
-        // 外屏和折叠态优先保留单列可读空间，键盘、侧边系统栏及活动折痕由参考区域避让。
-        let area = HYContentArea(in: view)
+        local.accessibilityLabel = "本页使用 24 点按钮圆角"
+        local.addAction(UIAction { [weak self] _ in self?.refresh() }, for: .valueChanged)
         sections.axis = .vertical
         sections.spacing = 12
-        let frame = scroll.frameLayoutGuide, content = scroll.contentLayoutGuide
-        let width = column.widthAnchor.constraint(equalTo: frame.widthAnchor, constant: -32)
-        width.priority = .defaultHigh
-        NSLayoutConstraint.activate([
-            scroll.topAnchor.constraint(equalTo: area.topAnchor),
-            scroll.leadingAnchor.constraint(equalTo: area.leadingAnchor),
-            scroll.trailingAnchor.constraint(equalTo: area.trailingAnchor),
-            scroll.bottomAnchor.constraint(equalTo: area.bottomAnchor),
-            column.topAnchor.constraint(equalTo: content.topAnchor, constant: 12),
-            column.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -32),
-            content.widthAnchor.constraint(equalTo: frame.widthAnchor),
-            column.centerXAnchor.constraint(equalTo: frame.centerXAnchor),
-            readingWidth, width
-        ])
-        local.accessibilityLabel = "本页使用 24 点按钮圆角"
-        local.addAction(UIAction { [weak self] _ in self?.render() }, for: .valueChanged)
-        themePicker.addAction(UIAction { [weak self] _ in self?.applyTheme() }, for: .valueChanged)
-        applyTheme()
+        super.viewDidLoad()
     }
 
-    // 折叠、旋转、分屏时只调整可读宽度和卡片排列，避免重建页面丢失用户输入。
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        let viewport = HYViewport.resolve(in: view)
-        guard !viewport.frame.isEmpty else { return }
-        if readingWidth.constant != viewport.readingWidth { readingWidth.constant = viewport.readingWidth }
-        viewport.arrange(sections)
+        HYViewport.resolve(in: view).arrange(sections)
     }
 
-    // 只设置本窗口的导航控制器，其他场景可以继续预览不同的主题。
-    private func applyTheme() {
-        switch design.theme.mode {
-        case .system: navigationController?.overrideUserInterfaceStyle = .unspecified
-        case .light: navigationController?.overrideUserInterfaceStyle = .light
-        case .dark: navigationController?.overrideUserInterfaceStyle = .dark
-        }
-        render()
-    }
-
-    // 主题或演示数据变化时刷新组件，布局变化由 viewDidLayoutSubviews 单独处理。
-    private func render() {
+    override func render() {
         let d = design
-        view.backgroundColor = d.color(.canvas)
-        navigationController?.navigationBar.tintColor = d.color(.primary)
-        nav.configure(title: "HYUIKit", trailing: [
-            .init("edit", symbol: "square.and.pencil", label: "编辑名片") { [weak self] in self?.edit($0) },
-            .init("theme", symbol: "circle.lefthalf.filled", label: "切换明暗") { [weak self] _ in
-                guard let self else { return }
-                self.navigationController?.overrideUserInterfaceStyle = self.traitCollection.userInterfaceStyle == .dark ? .light : .dark
-            }
+        nav.configure(title: "名片示例", trailing: [
+            .init("edit", symbol: "square.and.pencil", label: "编辑名片") { [weak self] in self?.edit($0) }
         ], scroll: .fixed)
-        column.arrangedSubviews.forEach { $0.removeFromSuperview() }
-        column.spacing = d.metrics.spacing
-        themePicker.selectedSegmentTintColor = d.color(.primary)
-        themePicker.setTitleTextAttributes([.foregroundColor: d.color(.onPrimary)], for: .selected)
-        column.addArrangedSubview(themePicker)
-        let source = themePicker.selectedSegmentIndex == 0 ? "Design 默认配置" : "示例主题配置"
+        addThemeControls()
+        let source = settings.theme == 0 ? "Design 默认配置" : "示例主题配置"
         let token = d.palette["primary"]
         let keys = [token?.light, token?.dark].compactMap { $0 }.joined(separator: " / ")
         let caption = d.label(source + "  ·  " + keys, HYFont.f13.medium, color: .textSecondary)
@@ -140,9 +73,9 @@ final class Gallery: UIViewController {
         case .horizontal: layout = "优先横排"
         }
         let metrics = UIStackView(arrangedSubviews: [
-            sample("按钮圆角", "\(Int(configs.button.cornerRadius)) pt", same: configs.button.cornerRadius == designs[0].components.button.cornerRadius),
-            sample("弹窗按钮", layout, same: configs.alert.buttonLayout == designs[0].components.alert.buttonLayout),
-            sample("提示时长", "\(configs.toast.duration) s", same: configs.toast.duration == designs[0].components.toast.duration)
+            sample("按钮圆角", "\(Int(configs.button.cornerRadius)) pt", same: configs.button.cornerRadius == settings.designs[0].components.button.cornerRadius),
+            sample("弹窗按钮", layout, same: configs.alert.buttonLayout == settings.designs[0].components.alert.buttonLayout),
+            sample("提示时长", "\(configs.toast.duration) s", same: configs.toast.duration == settings.designs[0].components.toast.duration)
         ])
         metrics.distribution = .fillEqually
         metrics.spacing = 8
@@ -216,37 +149,6 @@ final class Gallery: UIViewController {
         return stack
     }
 
-    private func group(_ children: [UIView], gap: CGFloat) -> UIView {
-        let stack = UIStackView(arrangedSubviews: children)
-        stack.axis = .vertical
-        stack.spacing = gap
-        stack.backgroundColor = design.color(.background)
-        stack.isLayoutMarginsRelativeArrangement = true
-        let margin = design.metrics.margin
-        stack.directionalLayoutMargins = .init(top: gap > 10 ? margin : 8, leading: margin,
-                                               bottom: gap > 10 ? margin : 8, trailing: margin)
-        stack.layer.cornerRadius = design.metrics.radius
-        stack.layer.cornerCurve = .continuous
-        return stack
-    }
-
-    private func row(_ title: String, icon: String, action: @escaping (UIButton) -> Void) -> UIButton {
-        let button = UIButton(type: .system)
-        var config = UIButton.Configuration.plain()
-        config.image = UIImage(systemName: icon)
-        config.imagePadding = 14
-        config.title = title
-        config.baseForegroundColor = design.color(.textPrimary)
-        config.contentInsets = .init(top: 10, leading: 0, bottom: 10, trailing: 0)
-        button.configuration = config
-        button.contentHorizontalAlignment = .leading
-        button.heightAnchor.constraint(greaterThanOrEqualToConstant: 48).isActive = true
-        button.addAction(UIAction { [weak button] _ in
-            if let button { action(button) }
-        }, for: .touchUpInside)
-        return button
-    }
-
     private func toast(_ text: String) { HYToast.success(text, in: view, design: design) }
 
     // 本地模拟提交和重试。只有确认成功后才写回开关状态，不触发真实分享。
@@ -279,7 +181,7 @@ final class Gallery: UIViewController {
     private func edit(_ source: HYPresentationSource) {
         let editor = Editor(design: design, name: name) { [weak self] updated in
             self?.name = updated
-            self?.render()
+            self?.refresh()
             self?.toast("名片已更新")
         }
         HYSheet.show(from: self, design: design, controller: editor, source: source)
@@ -290,7 +192,7 @@ final class Gallery: UIViewController {
         var items = ["在线", "专注中", "暂时离开"].map { value in
             HYAction(value, role: value == status ? .primary : .secondary, behavior: .dismiss { [weak self] in
                 self?.status = value
-                self?.render()
+                self?.refresh()
             })
         }
         items.append(HYAction("取消", role: .cancel))

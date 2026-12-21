@@ -4,6 +4,27 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 plutil -lint Example/App/Info.plist Example/HYGallery.xcodeproj/project.pbxproj \
   Example/CocoaPods/HYGalleryPods.xcodeproj/project.pbxproj
+# 两个 App 共用示例目录。类型检查按通配符读取源码，另外核对实际 target 是否漏加文件。
+python3 - <<'PY'
+import json, subprocess
+from pathlib import Path
+
+app = Path("Example/App")
+sources = sorted(p.name for p in app.glob("*.swift"))
+animation = json.loads((app / "toast_mute.json").read_text())
+assert animation["layers"] and animation["op"] > animation["ip"]
+for project in ("Example/HYGallery.xcodeproj", "Example/CocoaPods/HYGalleryPods.xcodeproj"):
+    data = subprocess.check_output(["plutil", "-convert", "json", "-o", "-", project + "/project.pbxproj"])
+    objects = json.loads(data)["objects"]
+    target = next(o for o in objects.values() if o["isa"] == "PBXNativeTarget" and o["name"] == Path(project).stem)
+    phases = {objects[key]["isa"]: objects[key] for key in target["buildPhases"]}
+    def filenames(phase):
+        return [Path(objects[objects[key]["fileRef"]]["path"]).name for key in phases[phase]["files"]]
+    assert sorted(filenames("PBXSourcesBuildPhase")) == sources, project
+    resources = filenames("PBXResourcesBuildPhase")
+    assert resources.count("Design") == resources.count("toast_mute.json") == 1, project
+    print(target["name"], "示例源码和资源检查通过")
+PY
 # 校验模块边界，无需在库内维护宿主项目和第三方 SDK 名单。
 if ! awk '
   /UIApplication[.]shared[.]keyWindow/ { print FILENAME ":" FNR, $0; failed = 1 }

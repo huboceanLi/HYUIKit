@@ -25,7 +25,8 @@ final class GalleryScene: UIResponder, UIWindowSceneDelegate {
             let designs = try [HYDesign.defaults()] + ["Amber", "Forest"].map {
                 try HYDesign.load(from: directory.appendingPathComponent($0))
             }
-            window.rootViewController = UINavigationController(rootViewController: try Gallery(designs))
+            let settings = try GallerySettings(designs)
+            window.rootViewController = UINavigationController(rootViewController: Catalog(settings: settings))
         } catch {
             // 示例显式报告资源错误，避免打包失败时误把回退样式当成项目配置。
             let errorPage = UIViewController()
