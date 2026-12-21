@@ -24,6 +24,8 @@ HYGallery 可独立运行。首页按反馈组件、列表组件、基础组件�
 
 进入「基础组件 → HYInput」打开[输入框示例](Example/App/InputGallery.swift)，体验单行清除、多行增长、中文组词、超限计数和粘贴过滤。
 
+进入「基础组件 → HYKeyboard」打开[手机号登录示例](Example/App/KeyboardGallery.swift)。从灰色 Continue 向下拖过键盘上沿，再向上拉回。输入数字后可用同样的手势检查是否误触提交。
+
 进入「基础组件 → HYButton」打开[按钮示例](Example/App/ButtonGallery.swift)。按住按钮查看高光，连点提交并切换「允许提交」，确认加载结束后仍遵循开关状态。
 
 进入「反馈组件 → HYAlert」可体验 [13 个弹窗示例](Example/App/AlertGallery.swift)。在页面顶部切换材质、双按钮排列和遮罩行为，再测试长文、勾选、输入、提交和关闭。
@@ -167,6 +169,23 @@ notes.onStateChange = update
 - `setText` 保留首尾空格，单行换行转为空格。可用 `allowedCharacters` 过滤单行用户输入，回填不受过滤。相同值回填和 `setPlaceholder` 不重置光标。多语言页面可传入本地化的 `clearButtonLabel`。
 - 表单按外层宽度排版，避免给多行组件设置固定高度。页面负责键盘避让，可把 `caretRect` 从输入框坐标转换到滚动容器，保持光标可见。
 
+## Keyboard 键盘联动
+
+使用 `import HYUIKit` 或单装 `HYUIKeyboard`。在页面的 `viewDidLoad` 中安装一次，组件负责将表单和操作区加入页面并设置外部约束。
+
+```swift
+let scroll = UIScrollView()
+let proceed = HYButton("继续") { /* 由页面处理 */ }
+HYKeyboard.attach(to: self, scrollView: scroll, bottomView: proceed,
+                  spacing: 24, horizontalInset: 24, maximumWidth: 382,
+                  interactive: true, dismissOnTap: true)
+// 将表单放入 scroll，使用 contentLayoutGuide 和 frameLayoutGuide 布局。
+```
+
+- `bottomView` 可传入有固有高度或内部高度约束的按钮、工具栏。单装时可直接用 UIButton。默认底部间距 24 pt，横向铺满可用宽度。
+- `interactive` 默认开启。手指从表单或操作区向下滑过键盘上沿时，系统控制跟手、收起和回弹。设为 `false` 仍会避让键盘。
+- `dismissOnTap` 默认关闭。开启后可点空白处结束编辑，输入框和按钮仍可正常点击。
+
 ## Alert 居中弹窗
 
 使用 `import HYUIKit` 或单装后使用 `import HYUIAlert`。从当前可见的控制器展示，操作下标从 0 开始，顺序与传入的数组一致。普通弹窗可以继续省略 `options`。
@@ -309,9 +328,9 @@ Toast 的唯一外部依赖是 Lottie。由 [HYUIToast.podspec](HYUIToast.podspe
 
 | 模块 | 职责 |
 |---|---|
-| HYUIKit | 聚合并导出六个 UI 子库与 Design |
+| HYUIKit | 聚合并导出七个 UI 子库与 Design |
 | HYUIToast | 图文提示、操作和容器队列，依赖 Design 和 Lottie |
-| HYUIButton、HYUIInput | 按钮、输入框，各自只依赖 Design |
+| HYUIButton、HYUIInput、HYUIKeyboard | 按钮、输入框、键盘联动，各自只依赖 Design |
 | HYUIAlert、HYUISheet | 公用 HYUIOverlay 的卡片、原生操作按钮和提交状态。单装弹窗不引入按钮子库 |
 | HYUINavigation、HYUISheet | 公用 HYUIPresentation 的视图与导航按钮来源，互不依赖 |
 | HYUIDesign | 强类型配置、默认资源、字体、颜色、原生按钮样式和动画参数 |
@@ -369,4 +388,4 @@ HYToast.show("完成", in: view, design: page, duration: 5)
 - `./Scripts/check-pods.sh` 使用本地 CocoaPods 检查单装、组合、总库依赖和资源归属，并复核示例锁文件。
 - `./Scripts/typecheck.sh` 按示例锁文件安装依赖，检查默认组件在 iOS 和 Mac Catalyst 上的模块及示例，以及相应的 iOS 测试源码。选装的列表组件及其测试通过 HYGallery 工作区验证。
 
-在 HYGallery 工作区选择 iOS 模拟器并按 `⌘U`，即可运行 `HYUIKitTests` 中的[设计测试](Tests/HYDesignTests/DesignTests.swift)、[Button 测试](Tests/HYUIButtonTests/ButtonTests.swift)、[Input 测试](Tests/HYUIInputTests/InputTests.swift)、[Alert 测试](Tests/HYUIAlertTests/AlertTests.swift)、[Sheet 测试](Tests/HYUISheetTests/SheetTests.swift)、[列表测试](Tests/HYUIListViewTests) 和 [Toast 测试](Tests/HYUIToastTests/ToastTests.swift)。最终仍需在运行环境确认资源查找、转场、辅助功能、横竖屏和多窗口效果。
+在 HYGallery 工作区选择 iOS 模拟器并按 `⌘U`，即可运行 `HYUIKitTests` 中的[设计测试](Tests/HYDesignTests/DesignTests.swift)、[Button 测试](Tests/HYUIButtonTests/ButtonTests.swift)、[Input 测试](Tests/HYUIInputTests/InputTests.swift)、[Keyboard 测试](Tests/HYUIKeyboardTests/KeyboardTests.swift)、[Alert 测试](Tests/HYUIAlertTests/AlertTests.swift)、[Sheet 测试](Tests/HYUISheetTests/SheetTests.swift)、[列表测试](Tests/HYUIListViewTests) 和 [Toast 测试](Tests/HYUIToastTests/ToastTests.swift)。最终仍需在运行环境确认资源查找、转场、辅助功能、横竖屏和多窗口效果。

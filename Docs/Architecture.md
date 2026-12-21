@@ -4,14 +4,15 @@
 
 ## 模块边界
 
-仓库维护 12 个模块，包含可选的 [ListView](ListView.md)，每个模块由独立的 podspec 描述依赖和资源。Overlay 和 Presentation 是内部共享模块，通常由组件引入。
+仓库维护 13 个模块，包含可选的 [ListView](ListView.md)，每个模块由独立的 podspec 描述依赖和资源。Overlay 和 Presentation 是内部共享模块，通常由组件引入。
 
 | 模块 | 直接依赖 | 职责 |
 |---|---|---|
-| HYUIKit | 默认导出 Design 和六个 UI 子库 | CocoaPods 按 [Subspec](../Sources/HYUIKit/Subspecs) 编译导出文件 |
+| HYUIKit | 默认导出 Design 和七个 UI 子库 | CocoaPods 按 [Subspec](../Sources/HYUIKit/Subspecs) 编译导出文件 |
 | HYUIListView | HYAsyncDisplayKit、HYSwiftSignalKit、HYUIKitRuntimeUtils | 按需创建行视图、增量更新、滚动与节点布局 |
 | HYUIButton | Design | 原生按钮、图文排列和加载 |
 | HYUIInput | Design | 原生输入框、单行与多行表单、清除图标 |
+| HYUIKeyboard | Design | 键盘避让、交互式收起与底部操作区定位 |
 | HYUIToast | Design、Lottie | 按容器排队的提示及独立动画资源包 |
 | HYUIAlert | Design、Overlay | 居中弹窗、勾选控件、勾选图标 |
 | HYUISheet | Design、Overlay、Presentation | 系统面板、宽窗口锚定、贴底操作和选择面板 |
@@ -45,6 +46,12 @@
 [HYInput](../Sources/HYUIInput/Input.swift) 保留原生 UITextField 工厂。单行与多行表单共用 [HYInputView](../Sources/HYUIInput/InputView.swift)，内部分别使用 UITextField 与不滚动的 UITextView。标题为 14 pt 中等字重，计数和说明为 13 pt，正文为 17 pt。标题下方留 8 pt，输入区到下划线留 16 pt。下划线失焦为 0.5 pt、聚焦为 2 pt，超限时错误色优先。清除图标仅随输入组件的 `HYUIInputResources.bundle` 交付。
 
 [HYInputState](../Sources/HYUIInput/InputState.swift) 分开记录已确认文本和输入法组词内容。用户确认后才执行单行过滤，按过滤后的 UTF-16 前缀恢复光标，长度限制按 Swift Character 计算。组件提供状态、文本和 Return 回调。焦点跳转、跨字段校验、页面滚动与提交由宿主负责。
+
+## Keyboard 的布局和手势
+
+[HYKeyboard](../Sources/HYUIKeyboard/Keyboard.swift) 通过 HYContentArea 跟随当前页面的键盘上沿和安全区。表单与底部操作区分别使用系统滚动手势。按钮锚定在操作区的 frameLayoutGuide 上，表单滚动时按钮位置保持不变。开始拖动时允许取消按钮跟踪，避免松手触发提交。键盘的位移与回弹由 UIKit 驱动。
+
+[手机号示例](../Example/App/KeyboardGallery.swift) 在可用区域内居中排列内容。空间不足时让表单滚动。聚焦、区号选择和提交规则都由示例管理。
 
 ## Alert 的展示流程
 

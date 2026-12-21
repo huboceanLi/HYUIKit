@@ -26,7 +26,11 @@ final class Catalog: GalleryPage {
         #endif
         section("基础组件", [
             link(ButtonGallery.self, "HYButton", "玻璃按钮、图文排列、按压与加载", "hand.tap"),
-            link(InputGallery.self, "HYInput", "单行、多行、组词与字数校验", "character.cursor.ibeam")
+            link(InputGallery.self, "HYInput", "单行、多行、组词与字数校验", "character.cursor.ibeam"),
+            // 使用普通入栈，避免缩放转场的下拖返回和交互式收键盘争抢手势。
+            link("HYKeyboard", "手机号登录 · 从 Continue 下滑收起键盘", "keyboard", zoom: false) {
+                KeyboardGallery(design: $0.designs[$0.theme])
+            }
         ], gap: 2)
         section("导航与转场", [
             link(NavigationGallery.self, "HYNavigation", "导航栏操作与页面返回", "rectangle.stack"),
@@ -41,9 +45,14 @@ final class Catalog: GalleryPage {
     }
 
     private func link(_ page: GalleryPage.Type, _ name: String, _ detail: String, _ icon: String) -> UIView {
+        link(name, detail, icon) { page.init(settings: $0) }
+    }
+
+    private func link(_ name: String, _ detail: String, _ icon: String, zoom: Bool = true,
+                      makePage: @escaping (GallerySettings) -> UIViewController) -> UIView {
         let button = row(name, icon: icon, subtitle: detail) { [weak self] source in
             guard let self else { return }
-            nav.push(page.init(settings: settings), source: .anchor(source))
+            nav.push(makePage(settings), source: zoom ? .anchor(source) : nil)
         }
         button.accessibilityIdentifier = "gallery." + name
         button.configuration?.imageColorTransformer = UIConfigurationColorTransformer { [color = design.color(.primary)] _ in color }

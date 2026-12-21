@@ -84,14 +84,17 @@ verify Kit/ListView ListView
 verify Kit/Core Core
 verify Kit/Button 'Button Core Design'
 verify Kit/Input 'Input Core Design'
+verify Kit/Keyboard 'Keyboard Core Design'
 verify Toast 'Core Design'
 verify Button 'Core Design'
 verify Input 'Core Design'
+verify Keyboard 'Core Design'
+verify 'Keyboard Input Button' 'Core Design'
 verify Navigation 'Core Design Presentation'
 verify Alert 'Core Design Overlay'
 verify Sheet 'Core Design Overlay Presentation'
 verify 'Toast Button' 'Core Design'
-defaults='Core Design Toast Button Input Navigation Alert Sheet Overlay Presentation'
+defaults='Core Design Toast Button Input Keyboard Navigation Alert Sheet Overlay Presentation'
 verify Kit "$defaults"
 verify 'Kit Kit/ListView' "$defaults ListView"
 (cd Example && pod install --deployment --silent)

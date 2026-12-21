@@ -3,6 +3,7 @@
 @_exported import HYUIDesign
 @_exported import HYUIButton
 @_exported import HYUIInput
+@_exported import HYUIKeyboard
 @_exported import HYUIToast
 @_exported import HYUINavigation
 @_exported import HYUIAlert
