@@ -1,6 +1,6 @@
 # HYUIKit 0.2.0 · 总库、独立组件及统一设计配置
 
-iPhone、iPad 和 Mac Catalyst 共用一份 UIKit 源码。部署基线为 iOS / Catalyst 15。CocoaPods 和 Swift Package 共用相同的模块名、默认配置与示例页面。本地开发时将 HYUIKit 与宿主项目放在同级目录。
+iPhone、iPad 和 Mac Catalyst 共用一份 UIKit 源码。部署基线为 iOS / Catalyst 15。组件库与 HYGallery 统一使用 CocoaPods。本地开发时将 HYUIKit 与宿主项目放在同级目录。
 
 HYUIKit 采用 [Proprietary 专有许可](LICENSE)，仅限公司内部使用。
 
@@ -8,9 +8,9 @@ HYUIKit 采用 [Proprietary 专有许可](LICENSE)，仅限公司内部使用。
 
 ## 先看效果
 
-- **CocoaPods**　进入 `Example/CocoaPods`，首次接入执行 `pod install`，打开 [HYGalleryPods.xcworkspace](Example/CocoaPods/HYGalleryPods.xcworkspace)，选择 HYGalleryPods。
-- **Swift Package**　直接打开 [HYGallery.xcodeproj](Example/HYGallery.xcodeproj)，选择 HYGallery。
-- 选择 iPhone、iPad 或 My Mac（Mac Catalyst）。需要签名时使用自己的开发团队。
+1. 在 `Example/CocoaPods` 目录执行 `pod install`。
+2. 打开 [HYGalleryPods.xcworkspace](Example/CocoaPods/HYGalleryPods.xcworkspace)，选择 `HYGalleryPods` Scheme。
+3. 选择 iPhone、iPad 或 My Mac（Mac Catalyst）。需要签名时使用自己的开发团队。
 
 HYGallery 可独立运行。首页按反馈组件、基础组件、导航与转场、设计系统、综合示例分组。在顶部切换「库默认」「琥珀」「森林」和明暗模式，当前窗口内的页面共享选择。
 
@@ -82,10 +82,6 @@ hyui_pods 'HYUIKit'
 [本地脚本](Scripts/local_pods.rb) 读取各 podspec，将所需的传递依赖指向同一工作副本。每个 target 用一次调用列出所需模块。宿主 target 的最低部署版本应为 iOS 15 或更高。使用 `use_frameworks!` 时各 Pod 生成静态 framework。
 
 执行 `pod install` 后打开宿主工作区。原先使用模板中 `pod 'HYUIKit', :path => '../'` 的工程，请改用上述脚本，并按 Podfile 所在目录调整相对路径。仅声明总库的本地路径无法指定全部独立 Pod 的本地来源。远端依赖规格和版本标签尚未发布。
-
-### Swift Package
-
-添加本地 [Package.swift](Package.swift)，选择 `HYUIKit` 产品或分别选择需要的子库。不要在同一 target 中重复接入两种包管理方式。
 
 ### Swift 调用
 
@@ -171,7 +167,7 @@ HYToast.hide(in: view)
 
 通过 `components.toast` 调整时长、同时显示数量和圆角，通过 `semantic.toastTint`、`semantic.toastText` 选择叠加色和文字色。降低透明度时采用实色背景，减弱动态效果时显示动画终帧。
 
-Toast 的唯一外部依赖是 Lottie。CocoaPods 使用 `lottie-ios ~> 4.6.1`，Swift Package 使用 `lottie-spm 4.6.1`（需 Swift 6 工具链）。从旧版升级时请在接入总库或 Toast 的宿主重新执行 `pod install`，确保包含新增源码及 `HYUIToastResources.bundle`。
+Toast 的唯一外部依赖是 Lottie。由 [HYUIToast.podspec](HYUIToast.podspec) 声明 `lottie-ios ~> 4.6.1`。从旧版升级时请在接入总库或 Toast 的宿主重新执行 `pod install`，确保包含新增源码及 `HYUIToastResources.bundle`。
 
 ## 模块边界
 
@@ -185,11 +181,11 @@ Toast 的唯一外部依赖是 Lottie。CocoaPods 使用 `lottie-ios ~> 4.6.1`�
 | HYUIDesign | 强类型配置、默认资源、字体、颜色、原生按钮样式和动画参数 |
 | HYUICore | Foundation 层的增量合并和单次提交状态 |
 
-公共模块禁止引用宿主、示例、业务 SDK 和具体项目名称。新增 UI 子库须声明对 Design 的依赖，更新 Package.swift、聚合入口和独立安装检查。品牌字体文件、注册、本地化文案和业务回调归宿主管理。
+公共模块禁止引用宿主、示例、业务 SDK 和具体项目名称。新增 UI 子库须声明对 Design 的依赖，更新对应的 podspec、总库规格、聚合入口和独立安装检查。品牌字体文件、注册、本地化文案和业务回调归宿主管理。
 
 ## 宿主可选的 HYUIConfig.json
 
-默认文件只由 [HYUIDesign](HYUIDesign.podspec) 交付。Pods 使用 `HYUIDesignResources.bundle`，SwiftPM 使用模块资源。宿主无需复制默认文件。若只想改变显示时长和品牌浅色值，新建下方文件并加入 App Target 的 Copy Bundle Resources，确保输出到主 Bundle 资源根目录。
+默认文件只由 [HYUIDesign](HYUIDesign.podspec) 交付。CocoaPods 将它打包到 `HYUIDesignResources.bundle`。宿主无需复制默认文件。若只想改变显示时长和品牌浅色值，新建下方文件并加入 App Target 的 Copy Bundle Resources，确保输出到主 Bundle 资源根目录。
 
 ```json
 {
@@ -212,7 +208,7 @@ HYToast.show("完成", in: view, design: page, duration: 5)
 
 ### 早期五文件配置的迁移对照
 
-本节仅适用于使用过旧版 subspec 或五文件配置的宿主。原 `HYUIKit/Core`、`HYUIKit/UI` subspec 已改为独立 Pod。Swift Package 原 `HYCore`、`HYUI` 导入可按用途改为 `HYUICore`、`HYUIDesign` 或总库 `HYUIKit`。旧五文件加载格式已由单文件替代。
+本节仅适用于使用过旧版 subspec 或五文件配置的宿主。原 `HYUIKit/Core`、`HYUIKit/UI` subspec 已改为独立 Pod。原 `HYCore`、`HYUI` 导入可按用途改为 `HYUICore`、`HYUIDesign` 或总库 `HYUIKit`。旧五文件加载格式已由单文件替代。
 
 | 旧字段 | 新文件中的位置 |
 |---|---|
@@ -229,5 +225,6 @@ HYToast.show("完成", in: view, design: page, duration: 5)
 
 - `./Scripts/check.sh` 检查工程格式、配置合并、字段错误、主题隔离、折叠布局和提交状态。
 - `./Scripts/check-pods.sh` 使用本地 CocoaPods 检查单装、组合、总库依赖和资源归属，并复核示例锁文件。
-- `./Scripts/typecheck.sh` 使用本机 SDK 对 iOS 和 Mac Catalyst 的模块、示例及测试源码做 Swift 类型检查。
-- [设计测试](Tests/HYDesignTests/DesignTests.swift)、[Alert 测试](Tests/HYUIAlertTests/AlertTests.swift) 和 [Toast 测试](Tests/HYUIToastTests/ToastTests.swift) 另行执行。最终仍需在运行环境确认资源查找、转场、辅助功能、横竖屏和多窗口效果。
+- `./Scripts/typecheck.sh` 按示例锁文件安装依赖，检查 iOS 和 Mac Catalyst 模块及示例，并检查 iOS 测试源码。
+
+在 HYGalleryPods 工作区选择 iOS 模拟器并按 `⌘U`，即可运行 `HYUIKitTests` 中的[设计测试](Tests/HYDesignTests/DesignTests.swift)、[Alert 测试](Tests/HYUIAlertTests/AlertTests.swift) 和 [Toast 测试](Tests/HYUIToastTests/ToastTests.swift)。最终仍需在运行环境确认资源查找、转场、辅助功能、横竖屏和多窗口效果。

@@ -5,15 +5,11 @@ import UIKit
 @MainActor
 public enum HYAlert {
     static let resources: Bundle? = {
-        #if SWIFT_PACKAGE
-        return .module
-        #else
         for host in [Bundle(for: HYAlertCheckbox.self), Bundle.main] {
             if let url = host.url(forResource: "HYUIAlertResources", withExtension: "bundle"),
                let bundle = Bundle(url: url) { return bundle }
         }
         return nil
-        #endif
     }()
 
     /// 在当前窗口展示弹窗。

@@ -20,6 +20,20 @@
                ReferencedContainer = "container:HYGalleryPods.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "NO"
+            buildForProfiling = "NO"
+            buildForArchiving = "NO"
+            buildForAnalyzing = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "288870E288B5DF5CF3CD7681"
+               BuildableName = "HYUIKitTests.xctest"
+               BlueprintName = "HYUIKitTests"
+               ReferencedContainer = "container:HYGalleryPods.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
       </BuildActionEntries>
    </BuildAction>
    <TestAction
@@ -37,6 +51,16 @@
          </BuildableReference>
       </MacroExpansion>
       <Testables>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "288870E288B5DF5CF3CD7681"
+               BuildableName = "HYUIKitTests.xctest"
+               BlueprintName = "HYUIKitTests"
+               ReferencedContainer = "container:HYGalleryPods.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
    </TestAction>
    <LaunchAction

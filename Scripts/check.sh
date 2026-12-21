@@ -2,28 +2,35 @@
 # 只检查纯 Swift 状态与配置、资源及工程格式，不触发 Xcode 或模拟器。
 set -euo pipefail
 cd "$(dirname "$0")/.."
-plutil -lint Example/App/Info.plist Example/HYGallery.xcodeproj/project.pbxproj \
-  Example/CocoaPods/HYGalleryPods.xcodeproj/project.pbxproj
-# 两个 App 共用示例目录。类型检查按通配符读取源码，另外核对实际 target 是否漏加文件。
+plutil -lint Example/App/Info.plist Example/CocoaPods/HYGalleryPods.xcodeproj/project.pbxproj
+# 核对示例、测试的实际编译成员，以及共享 Scheme 的测试入口。
 python3 - <<'PY'
 import json, subprocess
 from pathlib import Path
+from xml.etree import ElementTree
+
+project = Path("Example/CocoaPods/HYGalleryPods.xcodeproj")
+data = subprocess.check_output(["plutil", "-convert", "json", "-o", "-", project / "project.pbxproj"])
+objects = json.loads(data)["objects"]
+targets = {o["name"]: key for key, o in objects.items() if o["isa"] == "PBXNativeTarget"}
+
+def filenames(target, phase):
+    phases = (objects[key] for key in objects[targets[target]]["buildPhases"])
+    files = next(o["files"] for o in phases if o["isa"] == phase)
+    return sorted(Path(objects[objects[key]["fileRef"]]["path"]).name for key in files)
 
 app = Path("Example/App")
-sources = sorted(p.name for p in app.glob("*.swift"))
 animation = json.loads((app / "toast_mute.json").read_text())
 assert animation["layers"] and animation["op"] > animation["ip"]
-for project in ("Example/HYGallery.xcodeproj", "Example/CocoaPods/HYGalleryPods.xcodeproj"):
-    data = subprocess.check_output(["plutil", "-convert", "json", "-o", "-", project + "/project.pbxproj"])
-    objects = json.loads(data)["objects"]
-    target = next(o for o in objects.values() if o["isa"] == "PBXNativeTarget" and o["name"] == Path(project).stem)
-    phases = {objects[key]["isa"]: objects[key] for key in target["buildPhases"]}
-    def filenames(phase):
-        return [Path(objects[objects[key]["fileRef"]]["path"]).name for key in phases[phase]["files"]]
-    assert sorted(filenames("PBXSourcesBuildPhase")) == sources, project
-    resources = filenames("PBXResourcesBuildPhase")
-    assert resources.count("Design") == resources.count("toast_mute.json") == 1, project
-    print(target["name"], "示例源码和资源检查通过")
+assert filenames("HYGalleryPods", "PBXSourcesBuildPhase") == sorted(p.name for p in app.glob("*.swift"))
+resources = filenames("HYGalleryPods", "PBXResourcesBuildPhase")
+assert resources.count("Design") == resources.count("toast_mute.json") == 1
+tests = sorted(p.name for p in Path("Tests").glob("*/*.swift"))
+assert tests and filenames("HYUIKitTests", "PBXSourcesBuildPhase") == tests
+scheme = ElementTree.parse(project / "xcshareddata/xcschemes/HYGalleryPods.xcscheme")
+refs = scheme.findall("./TestAction/Testables/TestableReference[@skipped='NO']/BuildableReference")
+assert any(ref.get("BlueprintIdentifier") == targets["HYUIKitTests"] for ref in refs)
+print("HYGalleryPods 示例源码、资源及测试入口检查通过")
 PY
 # 校验模块边界，无需在库内维护宿主项目和第三方 SDK 名单。
 if ! awk '
@@ -41,14 +48,15 @@ if ! awk '
   echo '请检查公共库新增的模块依赖或全局窗口访问' >&2
   exit 1
 fi
-# 用解释器直接执行 Foundation 层，模拟 SwiftPM 为资源目录生成的 Bundle.module。
+# 将默认配置放入临时命名资源包，执行与宿主一致的 Bundle 查找逻辑。
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+mkdir "$work/HYUIDesignResources.bundle"
+cp Sources/HYUIDesign/Resources/HYUIConfig.json "$work/HYUIDesignResources.bundle/"
 {
   cat Sources/HYUICore/*.swift Sources/HYUIDesign/Design.swift Sources/HYUIToast/ToastLayout.swift
   sed '/^import HYUICore$/d' Sources/HYUIDesign/Configuration.swift
   cat <<'SWIFT'
-extension Bundle {
-    static let module = Bundle(path: FileManager.default.currentDirectoryPath + "/Sources/HYUIDesign/Resources")!
-}
 let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
 let base = try HYDesign.defaults()
 let a = try HYDesign.load(from: root.appendingPathComponent("Example/Design/Amber"))
@@ -133,4 +141,5 @@ state.retry()
 precondition(!state.begin() && !state.close() && state.finish() && !state.finish())
 print("默认值、主题隔离、嵌套合并、非法输入、连点、重试和关闭检查通过")
 SWIFT
-} | swift -D SWIFT_PACKAGE -
+} | swiftc -o "$work/check" -
+"$work/check"

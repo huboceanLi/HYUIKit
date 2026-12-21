@@ -5,15 +5,11 @@ import Lottie
 @MainActor
 enum ToastIcon {
     private static let resources: Bundle? = {
-        #if SWIFT_PACKAGE
-        return .module
-        #else
         for host in [Bundle(for: ToastCard.self), Bundle.main] {
             if let url = host.url(forResource: "HYUIToastResources", withExtension: "bundle"),
                let bundle = Bundle(url: url) { return bundle }
         }
         return nil
-        #endif
     }()
 
     static func make(_ icon: HYToast.Icon) -> UIView {

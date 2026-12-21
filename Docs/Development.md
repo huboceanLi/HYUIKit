@@ -4,23 +4,20 @@
 
 ## 本地预览
 
-两套工程共用 [App.swift](../Example/App/App.swift)、[组件目录](../Example/App/Catalog.swift)、[页面与窗口设置](../Example/App/GalleryPage.swift) 和两份增量配置。选择一种方式预览，同一 target 只接入一种包管理方式。
+在 `Example/CocoaPods` 执行 `pod install`，打开 [HYGalleryPods.xcworkspace](../Example/CocoaPods/HYGalleryPods.xcworkspace)，选择 `HYGalleryPods` Scheme。
+
+示例包含 [App.swift](../Example/App/App.swift)、[组件目录](../Example/App/Catalog.swift)、[页面与窗口设置](../Example/App/GalleryPage.swift) 和两份增量配置。
 
 - [Toast 专页](../Example/App/ToastGallery.swift) 使用主 Bundle 的 `toast_mute.json` 演示自定义动画。该文件只打包进示例 App，内置动画仍由组件资源包提供。
 - [Alert 专页](../Example/App/AlertGallery.swift) 提供 13 个弹窗示例，可切换主题、外观、材质、双按钮排列和遮罩行为。
 - [其他组件页](../Example/App/ComponentExamples.swift) 提供独立操作入口。[名片示例](../Example/App/Gallery.swift) 保留完整交互流程。
-- 新增示例时在目录注册页面，将源码和资源分别加入两个 App target 的编译和资源阶段。
-
-| 方式 | 工程及准备工作 | Scheme |
-|---|---|---|
-| Swift Package | 直接打开 [HYGallery.xcodeproj](../Example/HYGallery.xcodeproj)，引用仓库根目录 | HYGallery |
-| CocoaPods | 在 Example/CocoaPods 执行 `pod install`，打开 [HYGalleryPods.xcworkspace](../Example/CocoaPods/HYGalleryPods.xcworkspace) | HYGalleryPods |
+- 新增示例时在目录注册页面，将源码和资源加入 `HYGalleryPods` 的编译和资源阶段。新增测试文件时，将其加入 `HYUIKitTests` 的编译阶段。
 
 Podfile、Podfile.lock、工作区、工程及共享 Scheme 纳入版本管理。Pods、.build 和个人工程状态由本机生成。新增或移除源码、资源、修改规格后，在示例目录重新运行 `pod install` 并核对锁文件。
 
 ## 修改范围
 
-- 新增组件时同步更新 [Package.swift](../Package.swift)、独立 podspec、[总库规格](../HYUIKit.podspec)、[导出入口](../Sources/HYUIKit/Exports.swift)、两份模块检查脚本及示例。覆盖单装、组合和总库安装。
+- 新增组件时同步更新独立 podspec、[总库规格](../HYUIKit.podspec)、[导出入口](../Sources/HYUIKit/Exports.swift)、两份模块检查脚本及示例。覆盖单装、组合和总库安装。
 - 新增配置键时同步更新默认 JSON、强类型模型、校验、应急样式、测试和说明。检查未指定字段能否继承以及不同窗口间是否隔离。
 - 公开 API 用 Swift 文档注释说明参数、回调时机、失败条件和回退行为。变更既有调用或部署版本时提供迁移说明。
 - 使用库内示例验证公共行为。宿主联调单独安排，避免在公共库引入具体项目的业务逻辑。
@@ -30,16 +27,15 @@ Podfile、Podfile.lock、工作区、工程及共享 Scheme 纳入版本管理�
 在仓库根目录执行。需要 macOS、可用的 iOS 和 Mac Catalyst SDK、Swift 6 工具链、CocoaPods 及 Python 3。
 
 ```bash
-swift package dump-package > /dev/null
 ./Scripts/check.sh
 ./Scripts/typecheck.sh
 ./Scripts/check-pods.sh
 git diff --check
 ```
 
-[基础检查](../Scripts/check.sh) 使用合成几何和模拟资源路径验证配置、布局与状态。[类型检查](../Scripts/typecheck.sh) 首次运行时由 SwiftPM 下载 Lottie，随后检查两个平台的模块、示例以及 iOS 测试源码。[Pod 检查](../Scripts/check-pods.sh) 在 .build 内安装不同依赖组合，并对示例执行 `pod install --deployment`。后两项会写入本地生成文件。
+[基础检查](../Scripts/check.sh) 使用合成几何和临时命名资源包验证配置、布局与状态。[类型检查](../Scripts/typecheck.sh) 按示例锁文件执行 `pod install --deployment`，使用 lottie-ios 的源码生成临时模块接口，检查两个平台的模块、示例以及 iOS 测试源码。[Pod 检查](../Scripts/check-pods.sh) 在 .build 内安装不同依赖组合，并对示例执行 `pod install --deployment`。后两项会写入本地生成文件。
 
-完整 App 链接、运行时资源查找、[设计测试](../Tests/HYDesignTests/DesignTests.swift)、[Alert 测试](../Tests/HYUIAlertTests/AlertTests.swift)、[Toast 测试](../Tests/HYUIToastTests/ToastTests.swift) 和设备交互需要另行验证。
+完整 App 链接、运行时资源查找、[设计测试](../Tests/HYDesignTests/DesignTests.swift)、[Alert 测试](../Tests/HYUIAlertTests/AlertTests.swift)、[Toast 测试](../Tests/HYUIToastTests/ToastTests.swift)。完整 App 链接和设备交互需要另行验证。
 
 ## 界面回归场景
 
@@ -70,4 +66,4 @@ git diff --check
 
 - HYUIKit 采用 [Proprietary 专有许可](../LICENSE)，仅限公司内部使用。确认源码仓库和 Pod 规格源均为私有，且所有 podspec 的许可声明与根目录一致。
 - 确认版本标签对应完整源码，所有独立 Pod 及其传递依赖均能从目标规格源解析。仅在仓库中放置 podspec 无法完成远端分发。
-- 从干净目录分别验证 Swift Package 和 CocoaPods 的总库、单组件接入，以及默认资源的实际加载。
+- 从干净目录使用 CocoaPods 分别验证总库、单组件接入和默认资源的实际加载。

@@ -26,9 +26,8 @@ DerivedData
 
 Carthage/Build
 
-# Swift Package Manager
+# 本地检查生成的临时文件
 .build/
-.swiftpm/
 
 # CocoaPods 示例保留 Podfile、锁文件及工作区，依赖由 pod install 生成。
 /Example/Pods/

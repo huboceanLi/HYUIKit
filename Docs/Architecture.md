@@ -4,7 +4,7 @@
 
 ## 模块边界
 
-一个仓库维护 11 个模块。Swift Package 提供 9 个产品，CocoaPods 使用 11 个独立规格描述相同的依赖图。Overlay 和 Presentation 是内部共享模块，通常由组件引入。
+仓库维护 11 个模块，每个模块由独立的 podspec 描述依赖和资源。Overlay 和 Presentation 是内部共享模块，通常由组件引入。
 
 | 模块 | 直接依赖 | 职责 |
 |---|---|---|
@@ -23,7 +23,7 @@
 
 ## 配置如何生效
 
-1. [配置加载器](../Sources/HYUIDesign/Configuration.swift) 从 SwiftPM 的 Bundle.module 或 CocoaPods 的 HYUIDesignResources.bundle 读取[唯一默认文件](../Sources/HYUIDesign/Resources/HYUIConfig.json)。
+1. [配置加载器](../Sources/HYUIDesign/Configuration.swift) 从 CocoaPods 的 `HYUIDesignResources.bundle` 读取[唯一默认文件](../Sources/HYUIDesign/Resources/HYUIConfig.json)。
 2. [HYConfigMerge](../Sources/HYUICore/ConfigMerge.swift) 递归叠加项目差异，加载器再解码并检查版本、引用和数值范围。当前 schemaVersion 为 1。
 3. HYDesign.current 延迟缓存主 Bundle 的加载结果。项目配置无效时记录错误并回退到默认值，默认资源也不可用时使用最小应急样式。定位错误可显式调用 `try HYDesign.load()`。
 4. `HYDesign.load(overrides:)` 从库默认值派生快照。要继承项目配置，使用 `project.applying(overrides:)`。窗口或页面将快照通过 `design:` 传给组件，单次参数优先。
@@ -32,7 +32,7 @@
 
 ## Alert 的展示流程
 
-[HYAlert](../Sources/HYUIAlert/Alert.swift) 从当前控制器展示卡片。[勾选控件](../Sources/HYUIAlert/AlertCheckbox.swift) 通过弱引用绑定指定操作，选中状态先于动画更新。勾选和提交图标只随 Alert 安装，通过 SwiftPM 模块或 CocoaPods 的 HYUIAlertResources.bundle 读取。Alert 提供圆环图片和尺寸，Overlay 在提交按钮上播放旋转动画，标题保留布局和读屏标签。贴底卡片仍用系统指示器。
+[HYAlert](../Sources/HYUIAlert/Alert.swift) 从当前控制器展示卡片。[勾选控件](../Sources/HYUIAlert/AlertCheckbox.swift) 通过弱引用绑定指定操作，选中状态先于动画更新。勾选和提交图标只随 Alert 安装，通过 `HYUIAlertResources.bundle` 读取。Alert 提供圆环图片和尺寸，Overlay 在提交按钮上播放旋转动画，标题保留布局和读屏标签。贴底卡片仍用系统指示器。
 
 居中弹窗由一个 UIVisualEffectView 承载内容和操作区，遮罩作为同级视图单独渐变。入场只缩放卡片，退出时淡出所属窗口的临时快照，保持玻璃层及其祖先的透明度为 1。禁用动画和减弱动态效果时跳过自定义转场。
 
@@ -40,7 +40,7 @@
 
 [HYToast](../Sources/HYUIToast/Toast.swift) 在每个容器中按文案去重，同一队列的消息按入队快照取配置。布局参考区域跟随安全区和键盘，底部操作栏可通过同一视图层级的 UILayoutGuide 提供上沿。宿主决定使用哪一个分栏。
 
-[ToastLayout](../Sources/HYUIToast/ToastLayout.swift) 先尝试并排，再按高度容纳纵排内容。[ToastCard](../Sources/HYUIToast/ToastCard.swift) 负责显示、暂停计时、按钮回调和退场。隐藏等待时保留剩余时长。[ToastIcon](../Sources/HYUIToast/ToastIcon.swift) 通过 SwiftPM 模块资源或 HYUIToastResources.bundle 读取图标，公共接口不暴露 Lottie 类型。
+[ToastLayout](../Sources/HYUIToast/ToastLayout.swift) 先尝试并排，再按高度容纳纵排内容。[ToastCard](../Sources/HYUIToast/ToastCard.swift) 负责显示、暂停计时、按钮回调和退场。隐藏等待时保留剩余时长。[ToastIcon](../Sources/HYUIToast/ToastIcon.swift) 通过 `HYUIToastResources.bundle` 读取图标，公共接口不暴露 Lottie 类型。
 
 ## 布局和交互
 
