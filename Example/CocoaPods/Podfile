@@ -1,7 +1,33 @@
 require_relative '../../Scripts/local_pods'
-platform :ios, '15.0'
+
+minimum_ios = '15.0'
+platform :ios, minimum_ios
 
 target 'HYGalleryPods' do
   use_frameworks!
-  hyui_pods 'HYUIKit'
+  hyui_pods 'HYUIKit', 'HYUIKit/ListView'
+end
+
+# 部分第三方库和资源包保留了较低的部署版本。安装时与示例的最低版本对齐，保留更高的要求。
+post_install do |installer|
+  minimum_version = Gem::Version.new(minimum_ios)
+  installer.pods_project.targets.each do |target|
+    # 只为 HYAsyncDisplayKit 的图层类型判断引入兼容头，避免修改 Pods 源码。
+    if target.name == 'HYAsyncDisplayKit'
+      source = target.source_build_phase.files.find { |file| file.file_ref.path.end_with?('ASDisplayNode.mm') }
+      if source
+        source.settings ||= {}
+        header = '-include "$(PODS_ROOT)/../HYAsyncDisplayKitCatalyst.h"'
+        source.settings['COMPILER_FLAGS'] = [source.settings['COMPILER_FLAGS'], header].compact.join(' ')
+      end
+    end
+
+    target.build_configurations.each do |config|
+      current = config.build_settings['IPHONEOS_DEPLOYMENT_TARGET']
+      next unless current && Gem::Version.correct?(current)
+      next if Gem::Version.new(current) >= minimum_version
+
+      config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = minimum_ios
+    end
+  end
 end

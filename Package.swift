@@ -29,8 +29,8 @@ let package = Package(
         .target(name: "HYUIAlert", dependencies: ["HYUIDesign", "HYUIOverlay"],
                 resources: [.process("Resources")]),
         .target(name: "HYUISheet", dependencies: ["HYUIDesign", "HYUIOverlay", "HYUIPresentation"]),
-        // 总库依赖关系与 HYUIKit.podspec、Exports.swift 保持同步。
-        .target(name: "HYUIKit", dependencies: ["HYUIDesign", "HYUIButton", "HYUIInput", "HYUIToast", "HYUINavigation", "HYUIAlert", "HYUISheet"]),
+        // 与 HYUIKit.podspec 的默认组件保持一致。按需导出的文件只由 CocoaPods 编译。
+        .target(name: "HYUIKit", dependencies: ["HYUIDesign", "HYUIButton", "HYUIInput", "HYUIToast", "HYUINavigation", "HYUIAlert", "HYUISheet"], exclude: ["Subspecs"]),
         .testTarget(name: "HYDesignTests", dependencies: ["HYUIDesign", "HYUICore"]),
         .testTarget(name: "HYUIAlertTests", dependencies: ["HYUIAlert"]),
         .testTarget(name: "HYUIToastTests", dependencies: ["HYUIToast"])

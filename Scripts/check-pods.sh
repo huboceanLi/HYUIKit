@@ -8,7 +8,7 @@ work=$(mktemp -d .build/pods.XXXXXX)
 # 第一个参数给出业务选择的组件，第二个参数列出允许额外引入的共享实现。
 verify() {
   local selection=$1 expected=$2
-  local dir="$work/$selection"
+  local dir="$work/${selection//\//-}"
   mkdir -p "$dir"
   cat >"$dir/Podfile" <<RUBY
 require_relative '../../../Scripts/local_pods'
@@ -27,7 +27,7 @@ folder, selection, expected = Path(sys.argv[1]), *sys.argv[2:]
 pods = folder/'Pods'
 specs = [json.loads(p.read_text()) for p in (pods/'Local Podspecs').glob('*.podspec.json')]
 names = {s['name'] for s in specs}
-required = {'HYUI'+n for n in ('Core Design '+selection+' '+expected).split()}
+required = {'HYUI'+n.split('/')[0] for n in (selection+' '+expected).split()}
 assert required == names, (required, names)
 assert len({s['version'] for s in specs}) == 1
 has_toast = 'HYUIToast' in names
@@ -35,10 +35,14 @@ owners = {s['name'] for s in specs if s.get('resource_bundles')}
 assert owners == names & {'HYUIDesign', 'HYUIToast', 'HYUIAlert'}
 has_alert = 'HYUIAlert' in names
 # 公共模块仍只交付一份 Design 默认文件，动画和 Lottie 仅随 Toast 安装。
-installed = set(re.findall(r'^  - ([\w-]+) \(', (folder/'Podfile.lock').read_text().split('DEPENDENCIES:')[0], re.M))
-assert installed == names | ({'lottie-ios'} if has_toast else set()), installed
+lock = (folder/'Podfile.lock').read_text().split('DEPENDENCIES:')[0]
+installed = set(re.findall(r'^  - ([\w-]+)(?:/[\w/-]+)? \(', lock, re.M))
+external = {'lottie-ios'} if has_toast else set()
+if 'HYUIListView' in names:
+    external.update({'HYAsyncDisplayKit', 'HYSwiftSignalKit', 'HYUIKitRuntimeUtils'})
+assert installed == names | external, installed
 project = (pods/'Pods.xcodeproj/project.pbxproj').read_text()
-assert project.count('HYUIConfig.json in Resources */ =') == 1
+assert project.count('HYUIConfig.json in Resources */ =') == int('HYUIDesign' in names)
 assert 'Gallery.swift in Sources' not in project
 for icon in ('Success', 'Warning', 'Error'):
     assert project.count(f'HYToast{icon}.json in Resources */ =') == int(has_toast)
@@ -49,20 +53,34 @@ for state in ('Checked', 'Unchecked', 'Loading'):
         name = f'HYAlert{state}@{scale}x.png'
         assert project.count(name + ' in Resources */ =') == int(has_alert), name
 for s in specs:
-    for source in Path('Sources',s['name']).glob('*.swift'):
+    if s['name'] == 'HYUIKit':
+        selected = set(re.findall(r'^  - HYUIKit/(\w+) \(', lock, re.M))
+        assert 'Exports.swift in Sources' not in project
+        for part in s['subspecs']:
+            source = Path(part['source_files'])
+            assert (source.name+' in Sources' in project) == (part['name'] in selected)
+            assert set(re.findall(r'import (HY\w+)',source.read_text())) == set(part['dependencies'])
+        continue
+    for source in Path('Sources',s['name']).rglob('*.swift'):
         assert source.name+' in Sources' in project, source
-        for dep in re.findall(r'import (HYUI\w+)',source.read_text()):
+        for dep in re.findall(r'import (HY\w+)',source.read_text()):
             assert dep in s.get('dependencies', {}), (source,dep)
 print(selection, '→', ', '.join(sorted(names)))
 PY
 }
-# 分别覆盖子库独立安装、多个组件组合以及总库全量安装。
-verify Toast ''
-verify Button ''
-verify Input ''
-verify Navigation Presentation
-verify Alert Overlay
-verify Sheet 'Overlay Presentation'
-verify 'Toast Button' ''
-verify Kit 'Toast Button Input Navigation Alert Sheet Overlay Presentation'
+# 确认单装列表、总库按需导入和默认安装之间的依赖边界。
+verify ListView ''
+verify Kit/ListView ListView
+verify Kit/Core Core
+verify Kit/Button 'Button Core Design'
+verify Toast 'Core Design'
+verify Button 'Core Design'
+verify Input 'Core Design'
+verify Navigation 'Core Design Presentation'
+verify Alert 'Core Design Overlay'
+verify Sheet 'Core Design Overlay Presentation'
+verify 'Toast Button' 'Core Design'
+defaults='Core Design Toast Button Input Navigation Alert Sheet Overlay Presentation'
+verify Kit "$defaults"
+verify 'Kit Kit/ListView' "$defaults ListView"
 (cd Example/CocoaPods && pod install --deployment --silent)

@@ -11,8 +11,14 @@ def hyui_pods(*names)
     raise "Circular HYUIKit dependency: #{name}" if installed[name] == :visiting
     next if installed[name] == :done
     installed[name] = :visiting
-    spec = Pod::Specification.from_file(root.join("#{name}.podspec"))
-    spec.dependencies.each { |dep| visit.call(dep.name) if dep.name.start_with?('HYUI') }
+    base = name.split('/').first
+    spec = Pod::Specification.from_file(root.join("#{base}.podspec"))
+    part = spec.subspec_by_name(name)
+    # 本地仅接管仓库内的模块。HYUIKitRuntimeUtils 等依赖由 CocoaPods 解析。
+    parts = [part] + part.subspec_dependencies.map { |dep| spec.subspec_by_name(dep.name) }
+    parts.flat_map(&:dependencies).each do |dep|
+      visit.call(dep.name) if root.join("#{dep.name.split('/').first}.podspec").file?
+    end
     pod name, :path => path
     installed[name] = :done
   end

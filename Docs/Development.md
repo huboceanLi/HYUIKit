@@ -6,6 +6,7 @@
 
 两套工程共用 [App.swift](../Example/App/App.swift)、[组件目录](../Example/App/Catalog.swift)、[页面与窗口设置](../Example/App/GalleryPage.swift) 和两份增量配置。选择一种方式预览，同一 target 只接入一种包管理方式。
 
+- [ListView 专页](ListView.md) 需要 CocoaPods 工程。阅读清单和样式控制器共用列表实现，Swift Package 示例通过 `canImport` 跳过此入口。
 - [Toast 专页](../Example/App/ToastGallery.swift) 使用主 Bundle 的 `toast_mute.json` 演示自定义动画。该文件只打包进示例 App，内置动画仍由组件资源包提供。
 - [Alert 专页](../Example/App/AlertGallery.swift) 提供 13 个弹窗示例，可切换主题、外观、材质、双按钮排列和遮罩行为。
 - [其他组件页](../Example/App/ComponentExamples.swift) 提供独立操作入口。[名片示例](../Example/App/Gallery.swift) 保留完整交互流程。

@@ -1,6 +1,6 @@
 # HYUIKit 0.2.0 · 总库、独立组件及统一设计配置
 
-iPhone、iPad 和 Mac Catalyst 共用一份 UIKit 源码。部署基线为 iOS / Catalyst 15。CocoaPods 和 Swift Package 共用相同的模块名、默认配置与示例页面。本地开发时将 HYUIKit 与宿主项目放在同级目录。
+iPhone、iPad 和 Mac Catalyst 共用一份 UIKit 源码。部署基线为 iOS / Catalyst 15。CocoaPods 和 Swift Package 共用默认组件与示例源码。ListView 目前通过 CocoaPods 选装。本地开发时将 HYUIKit 与宿主项目放在同级目录。
 
 HYUIKit 采用 [Proprietary 专有许可](LICENSE)，仅限公司内部使用。
 
@@ -13,6 +13,8 @@ HYUIKit 采用 [Proprietary 专有许可](LICENSE)，仅限公司内部使用。
 - 选择 iPhone、iPad 或 My Mac（Mac Catalyst）。需要签名时使用自己的开发团队。
 
 HYGallery 可独立运行。首页按反馈组件、基础组件、导航与转场、设计系统、综合示例分组。在顶部切换「库默认」「琥珀」「森林」和明暗模式，当前窗口内的页面共享选择。
+
+在 CocoaPods 示例中，进入「列表组件 → HYListView」打开阅读清单，或选「分组列表」直接体验组头吸顶、折叠和筛选。点右上角「样式」可切换标准、紧凑、卡片和分组布局，并在分组模式下开关「组头吸顶」。阅读清单和样式控制器都使用 [HYListView](Docs/ListView.md)。
 
 进入「反馈组件 → HYAlert」可体验 [13 个弹窗示例](Example/App/AlertGallery.swift)。在页面顶部切换材质、双按钮排列和遮罩行为，再测试长文、勾选、输入、提交和关闭。
 
@@ -73,8 +75,10 @@ viewport.arrange(sections)
 ```ruby
 require_relative '../HYUIKit/Scripts/local_pods'
 
-# 以下调用放在现有 target 内，三种方式任选一种
+# 以下调用放在现有 target 内，按需选择一行
 hyui_pods 'HYUIKit'
+# hyui_pods 'HYUIKit/ListView'         # 仅列表
+# hyui_pods 'HYUIKit', 'HYUIKit/ListView'  # 默认组件和列表
 # hyui_pods 'HYUIToast'
 # hyui_pods 'HYUIButton', 'HYUIAlert'
 ```
@@ -99,7 +103,7 @@ let save = HYButton("保存") { /* 由宿主处理 */ }
 let input = HYInput.make(placeholder: "姓名")
 ```
 
-只装提示子库时使用 `import HYUIToast`，调用方式保持一致。总库通过 [Exports.swift](Sources/HYUIKit/Exports.swift) 导出组件。这里使用 Swift 的 `@_exported import`，升级编译器时需回归导入行为。
+只装提示子库时使用 `import HYUIToast`，调用方式保持一致。Swift Package 通过 [Exports.swift](Sources/HYUIKit/Exports.swift) 导出默认组件，CocoaPods 通过 [Subspecs](Sources/HYUIKit/Subspecs) 分别导出所选模块。ListView 目前仅支持 CocoaPods。这里使用 Swift 的 `@_exported import`，升级编译器时需回归导入行为。
 
 ## Alert 居中弹窗
 
@@ -212,7 +216,7 @@ HYToast.show("完成", in: view, design: page, duration: 5)
 
 ### 早期五文件配置的迁移对照
 
-本节仅适用于使用过旧版 subspec 或五文件配置的宿主。原 `HYUIKit/Core`、`HYUIKit/UI` subspec 已改为独立 Pod。Swift Package 原 `HYCore`、`HYUI` 导入可按用途改为 `HYUICore`、`HYUIDesign` 或总库 `HYUIKit`。旧五文件加载格式已由单文件替代。
+本节仅适用于使用过旧版 subspec 或五文件配置的宿主。`HYUIKit/Core` 现在只导出独立的 `HYUICore`，原 `HYUIKit/UI` 请按所需组件改用独立 Pod 或总库。Swift Package 原 `HYCore`、`HYUI` 导入可按用途改为 `HYUICore`、`HYUIDesign` 或总库 `HYUIKit`。旧五文件加载格式已由单文件替代。
 
 | 旧字段 | 新文件中的位置 |
 |---|---|
