@@ -155,20 +155,51 @@ final class Gallery: UIViewController {
         column.addArrangedSubview(d.label("交互示例", HYFont.f13.semibold, color: .textSecondary))
         let editRow = row("编辑名片", icon: "square.and.pencil") { [weak self] in self?.edit(.anchor($0)) }
         let statusRow = row("切换状态", icon: "list.bullet") { [weak self] _ in self?.chooseStatus() }
-        let toastRow = row("并排提示", icon: "rectangle.on.rectangle") { [weak self] _ in
-            guard let self else { return }
-            self.toast("名片已保存")
-            self.toast("同步完成")
-        }
         let switchRow = UIStackView(arrangedSubviews: [d.label("模拟首次提交失败", HYFont.f15.medium), retry])
         switchRow.alignment = .center
         switchRow.spacing = 10
         switchRow.heightAnchor.constraint(greaterThanOrEqualToConstant: 48).isActive = true
         retry.onTintColor = d.color(.primary)
-        column.addArrangedSubview(group([editRow, statusRow, toastRow, switchRow], gap: 2))
+        column.addArrangedSubview(group([editRow, statusRow, switchRow], gap: 2))
+        column.addArrangedSubview(d.label("Toast 提示", HYFont.f13.semibold, color: .textSecondary))
+        column.addArrangedSubview(toastExamples())
         let note = d.label("彩色数值与库默认值不同。关闭圆角开关即可恢复当前主题配置。", HYFont.f13.regular, color: .textSecondary)
         note.textAlignment = .center
         column.addArrangedSubview(note)
+    }
+
+    // 使用当前窗口的快照，常驻提示可通过按钮、替换或清空结束。
+    private func toastExamples() -> UIView {
+        let success = row("保存成功", icon: "checkmark.circle") { [weak self] _ in
+            guard let self else { return }
+            HYToast.success("名片已保存", in: view, design: design)
+        }
+        let error = row("错误与长文案", icon: "xmark.circle") { [weak self] _ in
+            guard let self else { return }
+            HYToast.error("同步失败，请检查网络连接后重试。本次编辑已保存在设备上。", in: view, design: design)
+        }
+        let warning = row("顶部提醒 · 替换当前提示", icon: "exclamationmark.triangle") { [weak self] _ in
+            guard let self else { return }
+            HYToast.show("还有更改未保存", in: view, design: design, icon: .warning, position: .top, policy: .replace)
+        }
+        let pair = row("并排提示", icon: "rectangle.on.rectangle") { [weak self] _ in
+            guard let self else { return }
+            HYToast.show("已保存", in: view, design: design, icon: .success, policy: .replace)
+            HYToast.show("同步完成", in: view, design: design)
+        }
+        let action = row("常驻提示与撤销", icon: "arrow.uturn.backward.circle") { [weak self] _ in
+            guard let self else { return }
+            HYToast.show("已移至回收站", in: view, design: design, duration: 0, icon: .success,
+                         policy: .replace, action: .init("撤销") { [weak self] in
+                guard let self else { return }
+                HYToast.show("已撤销", in: view, design: design, position: .center, policy: .replace)
+            })
+        }
+        let clear = row("清空提示", icon: "xmark") { [weak self] _ in
+            guard let self else { return }
+            HYToast.hide(in: view)
+        }
+        return group([success, error, warning, pair, action, clear], gap: 2)
     }
 
     // 对比当前快照和库默认值。无障碍标签同步读出差异，避免只依赖颜色。
@@ -216,7 +247,7 @@ final class Gallery: UIViewController {
         return button
     }
 
-    private func toast(_ text: String) { HYToast.show(text, in: view, design: design) }
+    private func toast(_ text: String) { HYToast.success(text, in: view, design: design) }
 
     // 本地模拟提交和重试。只有确认成功后才写回开关状态，不触发真实分享。
     private func share() {

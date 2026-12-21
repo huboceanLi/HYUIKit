@@ -9,7 +9,8 @@
 | 模块 | 直接依赖 | 职责 |
 |---|---|---|
 | HYUIKit | Design 和六个 UI 子库 | 只编译 [Exports.swift](../Sources/HYUIKit/Exports.swift)，统一导出公开入口 |
-| HYUIButton、HYUIInput、HYUIToast | Design | 原生按钮、输入框及按容器排队的提示 |
+| HYUIButton、HYUIInput | Design | 原生按钮和输入框 |
+| HYUIToast | Design、Lottie | 按容器排队的提示及独立动画资源包 |
 | HYUIAlert | Design、Overlay | 居中弹窗和自定义内容 |
 | HYUISheet | Design、Overlay、Presentation | 系统面板、宽窗口锚定面板和贴底操作 |
 | HYUINavigation | Design、Presentation | 系统导航栏、入栈和分栏详情 |
@@ -28,6 +29,12 @@
 4. `HYDesign.load(overrides:)` 从库默认值派生快照。要继承项目配置，使用 `project.applying(overrides:)`。窗口或页面将快照通过 `design:` 传给组件，单次参数优先。
 
 示例中的琥珀、森林主题各自保存在子目录，实际宿主只需按需提供一份增量文件。字体注册、主题模式应用和文案本地化由宿主负责。
+
+## Toast 的展示流程
+
+[HYToast](../Sources/HYUIToast/Toast.swift) 在每个容器中按文案去重，同一队列的消息按入队快照取配置。布局参考区域跟随安全区和键盘，底部操作栏可通过同一视图层级的 UILayoutGuide 提供上沿。宿主决定使用哪一个分栏。
+
+[ToastLayout](../Sources/HYUIToast/ToastLayout.swift) 先尝试并排，再按高度容纳纵排内容。[ToastCard](../Sources/HYUIToast/ToastCard.swift) 负责显示、暂停计时、按钮回调和退场。隐藏等待时保留剩余时长。[ToastIcon](../Sources/HYUIToast/ToastIcon.swift) 通过 SwiftPM 模块资源或 HYUIToastResources.bundle 读取图标，公共接口不暴露 Lottie 类型。
 
 ## 布局和交互
 

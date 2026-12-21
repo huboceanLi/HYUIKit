@@ -22,7 +22,7 @@ HYUIKit 采用 [Proprietary 专有许可](LICENSE)，仅限公司内部使用。
 
 1. 开启「本页按钮圆角 24 pt」，查看「分享名片」按钮，再关闭开关恢复当前主题配置。
 2. 点「分享名片」对比弹窗排列和材质。开启「模拟首次提交失败」后，可在弹窗中原地重试。没有真实分享或网络操作。
-3. 点「并排提示」查看两条消息。点「切换状态」看底部操作列表，点「编辑名片」看 Sheet 或宽窗口锚定面板。点头像看二级页面。
+3. 在「Toast 提示」里点「并排提示」查看两条消息，点「常驻提示与撤销」测试按钮。点「切换状态」看底部操作列表，点「编辑名片」看 Sheet 或宽窗口锚定面板。点头像看二级页面。
 4. 切换深浅色、旋转屏幕、调整窗口和字号。玻璃材质与转场受系统版本、辅助功能和可用空间影响。
 
 ## Duo 与可变窗口布局
@@ -87,12 +87,62 @@ let input = HYInput.make(placeholder: "姓名")
 
 只装提示子库时使用 `import HYUIToast`，调用方式保持一致。总库通过 [Exports.swift](Sources/HYUIKit/Exports.swift) 导出组件。这里使用 Swift 的 `@_exported import`，升级编译器时需回归导入行为。
 
+## Toast 提示
+
+在主线程传入提示所属的页面、分栏或窗口。原有纯文字调用继续按内容收缩，单条图文默认使用宽卡片。多条消息放得下时并排，空间不足或辅助功能大字号时纵排。只显示可容纳的队首消息，其他消息等待。
+
+```swift
+HYToast.success("已保存", in: view)
+HYToast.error("同步失败，请稍后重试", in: view, duration: 5)
+HYToast.warning("还有更改未保存", in: view)
+
+// 在同一个容器连续调用，两条短消息可并排
+HYToast.show("已复制", in: view, icon: .success)
+HYToast.show("同步完成", in: view)
+
+// 贴近输入区上沿。inputGuide 由宿主提供，属于 view 或其子视图
+HYToast.show("发送失败", in: view, icon: .error, bottomSpacing: 12, bottomGuide: inputGuide)
+
+// 常驻提示，点击按钮后关闭。若需立即展示另一条提示，可使用替换策略
+HYToast.show("已移至回收站", in: view, duration: 0, icon: .success,
+             policy: .replace, action: .init("撤销") { [weak self] in
+    self?.undoDeletion()
+})
+
+// 在页面结束操作时按需清空此容器
+HYToast.hide(in: view)
+```
+
+| 参数 | 行为 |
+|---|---|
+| `duration` | 省略时读取快照，默认 3 秒。0.5 至 30 秒按实参停留。本版新增 0 表示常驻，原先传 0 想使用默认时长的调用应改为省略或传 nil。配置文件仍只接受 0.5 至 30 秒 |
+| `position` | 默认 `.bottom`，也支持 `.top` 和 `.center`。不同位置或不同底部参考线按批次排队 |
+| `bottomSpacing` | 默认 20 pt，已避让安全区与键盘。同一批提示采用最大间距 |
+| `width` | `.automatic` 自动选择，`.compact` 按内容收缩，`.full` 独占一行。卡片最大宽度 400 pt |
+| `policy` | 默认 `.enqueue`，同容器内相同文案去重。`.replace` 清除已显示和排队消息后立即显示新内容 |
+| `icon` | 内置 `.success`、`.error`、`.warning`，可传 `.image(image)`、`.lottie("文件名", bundle: .main)` 或 `.custom { MyIconView() }`。内置动画缺失时使用系统符号 |
+| `action` | 点击一次即关闭，超时和主动隐藏不触发回调。长按钮或辅助功能大字号时按钮移至下方 |
+
+成功提示使用勾选动画，错误和警告默认使用相同的提示动画。常驻提示会占用队列名额，建议提供操作按钮或在任务结束时主动清空。
+
+| 默认样式 | 规格 |
+|---|---|
+| 背景 | 深色毛玻璃，浅色模式叠加 `#D9212121`，深色模式叠加 `#33FFFFFF`，色值按 `#AARRGGBB` 解析 |
+| 文字 | 白色系统常规字重，正文固定 14 pt，操作按钮固定 15 pt。正文按词换行 |
+| 图标 | 24 × 24 pt，与正文间距 8 pt。静态图片等比填充，圆角 2 pt |
+| 卡片 | 内边距 12 pt，最小高度 48 pt，圆角为 20 pt 标准圆弧 |
+
+通过 `components.toast` 调整时长、同时显示数量和圆角，通过 `semantic.toastTint`、`semantic.toastText` 选择叠加色和文字色。降低透明度时采用实色背景，减弱动态效果时显示动画终帧。
+
+Toast 的唯一外部依赖是 Lottie。CocoaPods 使用 `lottie-ios ~> 4.6.1`，Swift Package 使用 `lottie-spm 4.6.1`（需 Swift 6 工具链）。从旧版升级时请在接入总库或 Toast 的宿主重新执行 `pod install`，确保包含新增源码及 `HYUIToastResources.bundle`。
+
 ## 模块边界
 
 | 模块 | 职责 |
 |---|---|
 | HYUIKit | 聚合并导出六个 UI 子库与 Design |
-| HYUIToast、HYUIButton、HYUIInput | 提示、按钮、输入框，各自只依赖 Design |
+| HYUIToast | 图文提示、操作和容器队列，依赖 Design 和 Lottie |
+| HYUIButton、HYUIInput | 按钮、输入框，各自只依赖 Design |
 | HYUIAlert、HYUISheet | 公用 HYUIOverlay 的卡片、原生操作按钮和提交状态。单装弹窗不引入按钮子库 |
 | HYUINavigation、HYUISheet | 公用 HYUIPresentation 的视图与导航按钮来源，互不依赖 |
 | HYUIDesign | 强类型配置、默认资源、字体、颜色、原生按钮样式和动画参数 |
@@ -143,4 +193,4 @@ HYToast.show("完成", in: view, design: page, duration: 5)
 - `./Scripts/check.sh` 检查工程格式、配置合并、字段错误、主题隔离、折叠布局和提交状态。
 - `./Scripts/check-pods.sh` 使用本地 CocoaPods 检查单装、组合、总库依赖和资源归属，并复核示例锁文件。
 - `./Scripts/typecheck.sh` 使用本机 SDK 对 iOS 和 Mac Catalyst 的模块、示例及测试源码做 Swift 类型检查。
-- [XCTest 用例](Tests/HYDesignTests/DesignTests.swift) 另行执行。最终仍需在运行环境确认资源查找、转场、辅助功能、横竖屏和多窗口效果。
+- [设计测试](Tests/HYDesignTests/DesignTests.swift) 和 [Toast 测试](Tests/HYUIToastTests/ToastTests.swift) 另行执行。最终仍需在运行环境确认资源查找、转场、辅助功能、横竖屏和多窗口效果。

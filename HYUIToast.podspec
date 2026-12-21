@@ -12,5 +12,7 @@ Pod::Spec.new do |s|
   s.pod_target_xcconfig = { 'SUPPORTS_MACCATALYST' => 'YES', 'DEFINES_MODULE' => 'YES' }
   s.source_files = 'Sources/HYUIToast/**/*.swift'
   s.frameworks = 'UIKit'
+  s.resource_bundles = { 'HYUIToastResources' => ['Sources/HYUIToast/Resources/*.json'] }
+  s.dependency 'lottie-ios', '~> 4.6.1'
   s.dependency 'HYUIDesign', s.version.to_s
 end

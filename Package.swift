@@ -11,6 +11,9 @@ let package = Package(
     name: "HYUIKit",
     platforms: [.iOS(.v15), .macCatalyst(.v15)],
     products: products.map { .library(name: $0, targets: [$0]) },
+    dependencies: [
+        .package(url: "https://github.com/airbnb/lottie-spm.git", exact: "4.6.1")
+    ],
     targets: [
         .target(name: "HYUICore", dependencies: []),
         // 只有 Design 处理默认配置资源，避免每个子库重复交付同一份 JSON。
@@ -19,12 +22,15 @@ let package = Package(
         .target(name: "HYUIOverlay", dependencies: ["HYUIDesign", "HYUICore"]),
         .target(name: "HYUIButton", dependencies: ["HYUIDesign"]),
         .target(name: "HYUIInput", dependencies: ["HYUIDesign"]),
-        .target(name: "HYUIToast", dependencies: ["HYUIDesign"]),
+        .target(name: "HYUIToast", dependencies: [
+            "HYUIDesign", .product(name: "Lottie", package: "lottie-spm")
+        ], resources: [.process("Resources")]),
         .target(name: "HYUINavigation", dependencies: ["HYUIDesign", "HYUIPresentation"]),
         .target(name: "HYUIAlert", dependencies: ["HYUIDesign", "HYUIOverlay"]),
         .target(name: "HYUISheet", dependencies: ["HYUIDesign", "HYUIOverlay", "HYUIPresentation"]),
         // 总库依赖关系与 HYUIKit.podspec、Exports.swift 保持同步。
         .target(name: "HYUIKit", dependencies: ["HYUIDesign", "HYUIButton", "HYUIInput", "HYUIToast", "HYUINavigation", "HYUIAlert", "HYUISheet"]),
-        .testTarget(name: "HYDesignTests", dependencies: ["HYUIDesign", "HYUICore"])
+        .testTarget(name: "HYDesignTests", dependencies: ["HYUIDesign", "HYUICore"]),
+        .testTarget(name: "HYUIToastTests", dependencies: ["HYUIToast"])
     ]
 )

@@ -38,6 +38,14 @@
       "light": "#FFFFFF",
       "dark": "#101C27"
     },
+    "ToastTint": {
+      "light": "#D9212121",
+      "dark": "#33FFFFFF"
+    },
+    "ToastText": {
+      "light": "#FFFFFF",
+      "dark": "#FFFFFF"
+    },
     "Error_1": {
       "light": "#BF3746",
       "dark": "#FF99A2"
@@ -50,7 +58,9 @@
     "background": "White_100",
     "canvas": "Bg_1",
     "onPrimary": "OnBrand",
-    "destructive": "Error_1"
+    "destructive": "Error_1",
+    "toastTint": "ToastTint",
+    "toastText": "ToastText"
   },
   "metrics": {
     "margin": 20,
@@ -76,7 +86,7 @@
     "toast": {
       "duration": 3,
       "maxCount": 3,
-      "cornerRadius": 16
+      "cornerRadius": 20
     },
     "button": {
       "height": 48,

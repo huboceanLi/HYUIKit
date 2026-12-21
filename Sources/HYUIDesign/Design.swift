@@ -202,7 +202,7 @@ public struct HYDesign: Codable {
             alert: .init(buttonLayout: .automatic, maxWidth: 320, maxHeightRatio: 0.7,
                          cornerRadius: 16, actions: .init(height: 48, spacing: 8)),
             sheet: .init(maxWidth: 420, cornerRadius: 16, grabber: true),
-            toast: .init(duration: 3, maxCount: 1, cornerRadius: 12),
+            toast: .init(duration: 3, maxCount: 1, cornerRadius: 20),
             button: .init(height: 48, cornerRadius: 12, backgroundColor: "primary"),
             input: .init(height: 48)))
 }

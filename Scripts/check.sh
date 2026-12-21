@@ -9,6 +9,7 @@ if ! awk '
   /UIApplication[.]shared[.]keyWindow/ { print FILENAME ":" FNR, $0; failed = 1 }
   /^[[:space:]]*(@_exported[[:space:]]+)?import[[:space:]]/ {
     module = ($1 == "@_exported" ? $3 : $2)
+    if (module == "Lottie" && FILENAME ~ /^Sources\/HYUIToast\//) next
     if (module !~ /^(Foundation|CoreGraphics|UIKit|HYUI[A-Za-z0-9_]+)$/) {
       print FILENAME ":" FNR, $0
       failed = 1
@@ -21,7 +22,7 @@ if ! awk '
 fi
 # 用解释器直接执行 Foundation 层，模拟 SwiftPM 为资源目录生成的 Bundle.module。
 {
-  cat Sources/HYUICore/*.swift Sources/HYUIDesign/Design.swift
+  cat Sources/HYUICore/*.swift Sources/HYUIDesign/Design.swift Sources/HYUIToast/ToastLayout.swift
   sed '/^import HYUICore$/d' Sources/HYUIDesign/Configuration.swift
   cat <<'SWIFT'
 extension Bundle {
@@ -78,6 +79,29 @@ let camera = CGRect(x: 0, y: 0, width: 80, height: 25)
 let clear = HYViewport(bounds: wide, available: wide, regularWidth: false, reserved: [camera])
 precondition(clear.frame.minY == 25 && clear.frame.width == wide.width)
 print("外屏紧凑、内屏竖向与横向、横纵折痕、键盘及相机区域检查通过")
+// 宽度刚好时只计入相邻间距，折叠后转为纵排。空间只够一条时，其余消息继续等待。
+let small = ToastLayout.Item(naturalWidth: 100, fillsLine: true, requiresLine: false) { _ in 48 }
+let full = ToastLayout.Item(naturalWidth: 100, fillsLine: true, requiresLine: true) { _ in 48 }
+let long = ToastLayout.Item(naturalWidth: 600, fillsLine: false, requiresLine: false) { _ in 240 }
+func layout(_ width: CGFloat, _ height: CGFloat, _ items: [ToastLayout.Item],
+            row: Bool = true, alignment: CGFloat = 1) -> [CGRect] {
+    ToastLayout.frames(in: CGSize(width: width, height: height), spacing: 20, alignment: alignment,
+                       items: items, allowsRow: row)
+}
+precondition(layout(240, 300, [small, small]) == [
+    CGRect(x: 16, y: 232, width: 100, height: 48), CGRect(x: 124, y: 232, width: 100, height: 48)])
+for frames in [layout(239, 300, [small, small]), layout(500, 300, [small, small], row: false),
+               layout(500, 300, [small, full])] {
+    precondition(frames.count == 2 && frames[0].maxY + 8 == frames[1].minY)
+}
+precondition(layout(800, 300, [small], alignment: 0).first == CGRect(x: 200, y: 20, width: 400, height: 48))
+precondition(layout(390, 300, [small], alignment: 0.5).first?.midY == 150)
+precondition(layout(239, 100, [small, small]).count == 1)
+precondition(layout(390, 100, [long, small]) == [CGRect(x: 16, y: 0, width: 358, height: 80)])
+precondition(layout(390, 40, [small]).isEmpty && layout(30, 80, [small]).isEmpty)
+precondition(layout(390, 200, [small, small, small]).count == 3)
+precondition(base.components.toast.cornerRadius == 20 && base.palette["toastTint"] != nil)
+print("Toast 并排边界、强制整行、辅助字号、位置、限高和等待检查通过")
 var state = HYActionState()
 precondition(state.begin() && !state.begin())
 state.retry()

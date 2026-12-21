@@ -31,6 +31,8 @@ PODS:
     - HYUIPresentation (= 0.2.0)
   - HYUIToast (0.2.0):
     - HYUIDesign (= 0.2.0)
+    - lottie-ios (~> 4.6.1)
+  - lottie-ios (4.6.1)
 
 DEPENDENCIES:
   - HYUIAlert (from `../..`)
@@ -44,6 +46,10 @@ DEPENDENCIES:
   - HYUIPresentation (from `../..`)
   - HYUISheet (from `../..`)
   - HYUIToast (from `../..`)
+
+SPEC REPOS:
+  trunk:
+    - lottie-ios
 
 EXTERNAL SOURCES:
   HYUIAlert:
@@ -80,7 +86,8 @@ SPEC CHECKSUMS:
   HYUIOverlay: 2ac9181b4c6434dac7ceda51a7bd17f18959b659
   HYUIPresentation: c5f69769bfc0734413206a38e1752ca93871c85a
   HYUISheet: 0cc9d9b9db4f99378bf2ae24f103bdedf35a1b0b
-  HYUIToast: b5f1d5d2619421ca602570eb92ccb1c815a2fcdb
+  HYUIToast: 7ab42f8d964686ace63b950a7c4c1b4f3f64e23d
+  lottie-ios: 6467ca7035120c5b0e0acee58bb679cf15875686
 
 PODFILE CHECKSUM: e581f036cb0d96e0a9204166c749cccdd29c9e01
 

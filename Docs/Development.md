@@ -22,7 +22,7 @@ Podfile、Podfile.lock、工作区、工程及共享 Scheme 纳入版本管理�
 
 ## 轻量检查
 
-在仓库根目录执行。需要 macOS、可用的 iOS 和 Mac Catalyst SDK、Swift、CocoaPods 及 Python 3。
+在仓库根目录执行。需要 macOS、可用的 iOS 和 Mac Catalyst SDK、Swift 6 工具链、CocoaPods 及 Python 3。
 
 ```bash
 swift package dump-package > /dev/null
@@ -32,9 +32,9 @@ swift package dump-package > /dev/null
 git diff --check
 ```
 
-[基础检查](../Scripts/check.sh) 使用合成几何和模拟资源路径验证配置、布局与状态。[类型检查](../Scripts/typecheck.sh) 检查两个平台的模块、示例以及 iOS 测试源码。[Pod 检查](../Scripts/check-pods.sh) 在 .build 内安装不同依赖组合，并对示例执行 `pod install --deployment`。后两项会写入本地生成文件。
+[基础检查](../Scripts/check.sh) 使用合成几何和模拟资源路径验证配置、布局与状态。[类型检查](../Scripts/typecheck.sh) 首次运行时由 SwiftPM 下载 Lottie，随后检查两个平台的模块、示例以及 iOS 测试源码。[Pod 检查](../Scripts/check-pods.sh) 在 .build 内安装不同依赖组合，并对示例执行 `pod install --deployment`。后两项会写入本地生成文件。
 
-完整 App 链接、运行时资源查找、[XCTest](../Tests/HYDesignTests/DesignTests.swift) 执行和设备交互需要另行验证。
+完整 App 链接、运行时资源查找、[设计测试](../Tests/HYDesignTests/DesignTests.swift) 和 [Toast 测试](../Tests/HYUIToastTests/ToastTests.swift) 执行和设备交互需要另行验证。
 
 ## 界面回归场景
 
@@ -42,6 +42,9 @@ git diff --check
 |---|---|
 | 两个窗口分别选择不同配置，开关本页 24 pt 圆角 | 品牌色与圆角互不影响，关闭后恢复当前主题的值 |
 | Duo 外屏、内屏竖向、内屏横向之间切换，编辑期间弹出键盘 | 保留输入和开关状态，键盘不改变方向判断 |
+| Gallery 中依次测试成功、错误、顶部提醒，开启减弱动态效果再试 | 图标只播放一次，减弱动态效果时直接显示终帧，顶部提醒替换已有提示 |
+| 显示并排提示后缩小窗口，随后恢复宽度 | 空间允许时并排，窄窗口中纵排或排队，重复文案去重，重新布局不重置计时 |
+| 点击常驻提示的撤销按钮或清空提示 | 撤销只回调一次，清空时不执行撤销 |
 | 半折叠时展示长提示和贴底操作，再改变字号与可用高度 | 主要内容可读，操作可达，检查多处遮挡和极窄空间 |
 | 开启模拟失败，连续点击确认，重试或主动退出 | 提交不重复，失败可重试，退出后无残留遮罩和重复回调 |
 | iPad 分屏或 Catalyst 缩放时打开编辑面板，移除原锚点 | 失效来源可回退，带取消项的自定义卡片可用 Escape 退出 |

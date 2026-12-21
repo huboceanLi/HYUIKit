@@ -104,6 +104,7 @@
 				B6CD372ACAA340E80085E448 /* Frameworks */,
 				EEDA941B07D353670F88F981 /* Resources */,
 				97DEE4C1D77F8B37368BF172 /* [CP] Copy Pods Resources */,
+				037B6B074B8DDCD7DFA77EA6 /* [CP] Embed Pods Frameworks */,
 			);
 			buildRules = (
 			);
@@ -156,6 +157,23 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
+		037B6B074B8DDCD7DFA77EA6 /* [CP] Embed Pods Frameworks */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+				"${PODS_ROOT}/Target Support Files/Pods-HYGalleryPods/Pods-HYGalleryPods-frameworks-${CONFIGURATION}-input-files.xcfilelist",
+			);
+			name = "[CP] Embed Pods Frameworks";
+			outputFileListPaths = (
+				"${PODS_ROOT}/Target Support Files/Pods-HYGalleryPods/Pods-HYGalleryPods-frameworks-${CONFIGURATION}-output-files.xcfilelist",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-HYGalleryPods/Pods-HYGalleryPods-frameworks.sh\"\n";
+			showEnvVarsInLog = 0;
+		};
 		97DEE4C1D77F8B37368BF172 /* [CP] Copy Pods Resources */ = {
 			isa = PBXShellScriptBuildPhase;
 			buildActionMask = 2147483647;
