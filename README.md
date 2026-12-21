@@ -1,29 +1,144 @@
-# HYUIKit
+# HYUIKit 0.2.0 · 总库、独立组件及统一设计配置
 
-[![CI Status](https://img.shields.io/travis/li437277219@gmail.com/HYUIKit.svg?style=flat)](https://travis-ci.org/li437277219@gmail.com/HYUIKit)
-[![Version](https://img.shields.io/cocoapods/v/HYUIKit.svg?style=flat)](https://cocoapods.org/pods/HYUIKit)
-[![License](https://img.shields.io/cocoapods/l/HYUIKit.svg?style=flat)](https://cocoapods.org/pods/HYUIKit)
-[![Platform](https://img.shields.io/cocoapods/p/HYUIKit.svg?style=flat)](https://cocoapods.org/pods/HYUIKit)
+iPhone、iPad 和 Mac Catalyst 共用一份 UIKit 源码。部署基线为 iOS / Catalyst 15。CocoaPods 和 Swift Package 共用相同的模块名、默认配置与示例页面。本地开发时将 HYUIKit 与宿主项目放在同级目录。
 
-## Example
+当前版本用于本地开发。模块依赖与配置流程见[架构说明](Docs/Architecture.md)，工程检查、界面验收及发布前核对事项见[开发指南](Docs/Development.md)。
 
-To run the example project, clone the repo, and run `pod install` from the Example directory first.
+## 先看效果
 
-## Requirements
+- **CocoaPods**　进入 `Example/CocoaPods`，首次接入执行 `pod install`，打开 [HYGalleryPods.xcworkspace](Example/CocoaPods/HYGalleryPods.xcworkspace)，选择 HYGalleryPods。
+- **Swift Package**　直接打开 [HYGallery.xcodeproj](Example/HYGallery.xcodeproj)，选择 HYGallery。
+- 选择 iPhone、iPad 或 My Mac（Mac Catalyst）。需要签名时使用自己的开发团队。
 
-## Installation
+在示例页顶部切换「库默认」「琥珀」「森林」，观察主色、按钮和弹窗如何随当前窗口的主题变化。两套示例主题仅供演示。
 
-HYUIKit is available through [CocoaPods](https://cocoapods.org). To install
-it, simply add the following line to your Podfile:
+| 来源 | 浅色主色 | 按钮圆角 | 弹窗按钮 | 提示时长 |
+|---|---|---:|---|---:|
+| [库默认](Sources/HYUIDesign/Resources/HYUIConfig.json) | `#1664CF` | 12 pt | 自适应 | 3 秒 |
+| [琥珀](Example/Design/Amber/HYUIConfig.json) | `#A0440B` | 6 pt | 优先横排 | 2 秒 |
+| [森林](Example/Design/Forest/HYUIConfig.json) | `#23673E` | 20 pt | 纵排 | 4 秒 |
 
-```ruby
-pod 'HYUIKit'
+1. 开启「本页按钮圆角 24 pt」，查看「分享名片」按钮，再关闭开关恢复当前主题配置。
+2. 点「分享名片」对比弹窗排列和材质。开启「模拟首次提交失败」后，可在弹窗中原地重试。没有真实分享或网络操作。
+3. 点「并排提示」查看两条消息。点「切换状态」看底部操作列表，点「编辑名片」看 Sheet 或宽窗口锚定面板。点头像看二级页面。
+4. 切换深浅色、旋转屏幕、调整窗口和字号。玻璃材质与转场受系统版本、辅助功能和可用空间影响。
+
+## Duo 与可变窗口布局
+
+布局按窗口和当前容器计算，不读取设备型号。主页面、二级页和弹层可以各自持有独立布局。设计依据见 Apple 的 [iPhone Duo 界面指南](https://developer.apple.com/design/human-interface-guidelines/designing-for-iphone-duo) 和 [UIView.ReservedRegion](https://developer.apple.com/documentation/uikit/uiview/reservedregion)。
+
+| 预览场景 | 应观察到的效果 |
+|---|---|
+| 外屏或紧凑分栏 | 保持单列，即使外屏横放也不强制分栏。导航按钮的位置交给系统，卡片和提示避开边缘 |
+| 内屏竖向 | 内容居中并限制阅读宽度。键盘弹出后减小可用高度，继续保持竖向排版 |
+| 内屏横向 | 当连续可用宽度至少为 680 pt、水平尺寸类别为常规且未使用辅助功能大字号时，名片与参数卡并排；空间不足时恢复单列 |
+| 半折叠、有遮挡 | iOS 27.1 起在支持该接口的 SDK 下，按活动分隔区和遮挡区选择连续空间。上下区域同等大小时，贴底组件优先下方 |
+| iPad 分屏、Mac Catalyst 缩放、普通手机旋转 | 同一套宽度与方向规则。未使用预留区域 API 的环境继续使用安全区、尺寸类别和键盘布局指南 |
+
+[HYViewport](Sources/HYUIDesign/Design.swift) 只计算几何信息。[HYContentArea](Sources/HYUIDesign/DesignUI.swift) 提供动态更新的布局参考区域。自定义 Alert、贴底操作列表和 Toast 已在组件内部接入。系统导航与面板由 UIKit 管理。宿主页面如需双列，主动调用布局接口，库不会遍历或重排宿主已有视图。
+
+```swift
+// viewDidLoad 中只安装一次。将滚动视图的四边约束到 area，交互内容仍放在滚动视图内。
+let area = HYContentArea(in: view)
+
+// 在 viewDidLayoutSubviews 中更新包含两块内容的 UIStackView，不重建输入框。
+let viewport = HYViewport.resolve(in: view)
+viewport.arrange(sections)
 ```
 
-## Author
+在 [示例页](Example/App/Gallery.swift) 中切换配置、开启本页圆角覆盖，再依次展开、旋转、半折叠和收起。检查输入文案与开关状态是否保留。分别在弹窗提交、提示并排、编辑面板弹出键盘时重复变化，确认没有遮挡或重复回调。几何测试使用自定义尺寸，实际屏幕效果仍需设备或模拟器验收。
 
-li437277219@gmail.com, li437277219@gmail.com
+## 本地接入
 
-## License
+### CocoaPods
 
-HYUIKit is available under the MIT license. See the LICENSE file for more info.
+当宿主与 HYUIKit 同级时，在宿主 Podfile 顶部加载本地脚本，在需要的 target 内选择一种组合。实际示例见 [Podfile](Example/CocoaPods/Podfile)。
+
+```ruby
+require_relative '../HYUIKit/Scripts/local_pods'
+
+# 以下调用放在现有 target 内，三种方式任选一种
+hyui_pods 'HYUIKit'
+# hyui_pods 'HYUIToast'
+# hyui_pods 'HYUIButton', 'HYUIAlert'
+```
+
+[本地脚本](Scripts/local_pods.rb) 读取各 podspec，将所需的传递依赖指向同一工作副本。每个 target 用一次调用列出所需模块。宿主 target 的最低部署版本应为 iOS 15 或更高。使用 `use_frameworks!` 时各 Pod 生成静态 framework。
+
+执行 `pod install` 后打开宿主工作区。原先使用模板中 `pod 'HYUIKit', :path => '../'` 的工程，请改用上述脚本，并按 Podfile 所在目录调整相对路径。仅声明总库的本地路径无法指定全部独立 Pod 的本地来源。远端依赖规格和版本标签尚未发布。
+
+### Swift Package
+
+添加本地 [Package.swift](Package.swift)，选择 `HYUIKit` 产品或分别选择需要的子库。不要在同一 target 中重复接入两种包管理方式。
+
+### Swift 调用
+
+```swift
+import HYUIKit
+
+// 在可见页面的主线程调用
+HYToast.show("已保存", in: view)
+HYToast.show("处理完成", in: view, duration: 5)
+let save = HYButton("保存") { /* 由宿主处理 */ }
+let input = HYInput.make(placeholder: "姓名")
+```
+
+只装提示子库时使用 `import HYUIToast`，调用方式保持一致。总库通过 [Exports.swift](Sources/HYUIKit/Exports.swift) 导出组件。这里使用 Swift 的 `@_exported import`，升级编译器时需回归导入行为。
+
+## 模块边界
+
+| 模块 | 职责 |
+|---|---|
+| HYUIKit | 聚合并导出六个 UI 子库与 Design |
+| HYUIToast、HYUIButton、HYUIInput | 提示、按钮、输入框，各自只依赖 Design |
+| HYUIAlert、HYUISheet | 公用 HYUIOverlay 的卡片、原生操作按钮和提交状态。单装弹窗不引入按钮子库 |
+| HYUINavigation、HYUISheet | 公用 HYUIPresentation 的视图与导航按钮来源，互不依赖 |
+| HYUIDesign | 强类型配置、默认资源、字体、颜色、原生按钮样式和动画参数 |
+| HYUICore | Foundation 层的增量合并和单次提交状态 |
+
+公共模块禁止引用宿主、示例、业务 SDK 和具体项目名称。新增 UI 子库须声明对 Design 的依赖，更新 Package.swift、聚合入口和独立安装检查。品牌字体文件、注册、本地化文案和业务回调归宿主管理。
+
+## 宿主可选的 HYUIConfig.json
+
+默认文件只由 [HYUIDesign](HYUIDesign.podspec) 交付。Pods 使用 `HYUIDesignResources.bundle`，SwiftPM 使用模块资源。宿主无需复制默认文件。若只想改变显示时长和品牌浅色值，新建下方文件并加入 App Target 的 Copy Bundle Resources，确保输出到主 Bundle 资源根目录。
+
+```json
+{
+  "colors": { "Brand_1": { "light": "#126751" } },
+  "components": { "toast": { "duration": 2 } }
+}
+```
+
+`HYDesign.current` 首次使用时读取并缓存项目快照。对象逐字段合并，颜色的深色值、提示数量和未指定字段继续继承。固定字段拼写错误、空值、非法引用、越界或不支持的版本会被拒绝。自动加载失败会记录错误并回退到库默认值。需要明确报错时使用下方抛错接口。
+
+```swift
+let defaults = try HYDesign.defaults()                  // 只读库默认配置
+let project = try HYDesign.load()                       // 自动查找宿主配置
+let scene = try HYDesign.load(from: configURL)           // 指定文件或目录
+let page = try scene.applying(overrides: pageJSONData)   // 继承当前窗口的项目配置
+HYToast.show("完成", in: view, design: page, duration: 5)
+```
+
+配置优先级从高到低为单次参数、页面或窗口快照、项目增量文件、库默认值。自定义快照通过 `design:` 参数传入组件。宿主负责将主题模式应用到对应窗口或页面。没有跨窗口的可变全局主题。示例为了在同一 App 对比两套示例主题，显式从 Design 子目录读取两份同名文件。
+
+### 早期五文件配置的迁移对照
+
+本节仅适用于使用过旧版 subspec 或五文件配置的宿主。原 `HYUIKit/Core`、`HYUIKit/UI` subspec 已改为独立 Pod。Swift Package 原 `HYCore`、`HYUI` 导入可按用途改为 `HYUICore`、`HYUIDesign` 或总库 `HYUIKit`。旧五文件加载格式已由单文件替代。
+
+| 旧字段 | 新文件中的位置 |
+|---|---|
+| Theme.schemaVersion、Theme.defaultMode、Theme.material | schemaVersion、theme.mode、theme.material |
+| Colors.colors、Colors.semantic | colors、semantic |
+| Fonts、Metrics | font、metrics |
+| Components.toast.limit | components.toast.maxCount |
+| Components.alert.actions.layout | components.alert.buttonLayout |
+| Components 其他字段 | components 下的同名字段 |
+
+## 验证
+
+在 HYUIKit 目录运行以下独立检查。均不链接完整 App，不启动模拟器。
+
+- `./Scripts/check.sh` 检查工程格式、配置合并、字段错误、主题隔离、折叠布局和提交状态。
+- `./Scripts/check-pods.sh` 使用本地 CocoaPods 检查单装、组合、总库依赖和资源归属，并复核示例锁文件。
+- `./Scripts/typecheck.sh` 使用本机 SDK 对 iOS 和 Mac Catalyst 的模块、示例及测试源码做 Swift 类型检查。
+- [XCTest 用例](Tests/HYDesignTests/DesignTests.swift) 另行执行。最终仍需在运行环境确认资源查找、转场、辅助功能、横竖屏和多窗口效果。

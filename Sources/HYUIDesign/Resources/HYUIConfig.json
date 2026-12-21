@@ -1,0 +1,90 @@
+{
+  "schemaVersion": 1,
+  "theme": {
+    "mode": "system",
+    "material": "automatic"
+  },
+  "font": {
+    "defaultFamily": "system",
+    "dynamicType": true,
+    "families": {}
+  },
+  "animation": {
+    "enabled": true,
+    "duration": 0.28
+  },
+  "colors": {
+    "Brand_1": {
+      "light": "#1664CF",
+      "dark": "#91BFFF"
+    },
+    "Text_100": {
+      "light": "#19262B",
+      "dark": "#EFF5F8"
+    },
+    "Text_64": {
+      "light": "#566771",
+      "dark": "#AFBEC9"
+    },
+    "White_100": {
+      "light": "#FFFFFF",
+      "dark": "#232A33"
+    },
+    "Bg_1": {
+      "light": "#F1F3F7",
+      "dark": "#12181F"
+    },
+    "OnBrand": {
+      "light": "#FFFFFF",
+      "dark": "#101C27"
+    },
+    "Error_1": {
+      "light": "#BF3746",
+      "dark": "#FF99A2"
+    }
+  },
+  "semantic": {
+    "primary": "Brand_1",
+    "textPrimary": "Text_100",
+    "textSecondary": "Text_64",
+    "background": "White_100",
+    "canvas": "Bg_1",
+    "onPrimary": "OnBrand",
+    "destructive": "Error_1"
+  },
+  "metrics": {
+    "margin": 20,
+    "radius": 18,
+    "spacing": 12
+  },
+  "components": {
+    "alert": {
+      "maxWidth": 320,
+      "maxHeightRatio": 0.7,
+      "cornerRadius": 24,
+      "buttonLayout": "automatic",
+      "actions": {
+        "height": 48,
+        "spacing": 10
+      }
+    },
+    "sheet": {
+      "maxWidth": 420,
+      "cornerRadius": 28,
+      "grabber": true
+    },
+    "toast": {
+      "duration": 3,
+      "maxCount": 3,
+      "cornerRadius": 16
+    },
+    "button": {
+      "height": 48,
+      "cornerRadius": 12,
+      "backgroundColor": "primary"
+    },
+    "input": {
+      "height": 48
+    }
+  }
+}

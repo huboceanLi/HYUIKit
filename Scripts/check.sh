@@ -1,0 +1,89 @@
+#!/bin/bash
+# 只检查纯 Swift 状态与配置、资源及工程格式，不触发 Xcode 或模拟器。
+set -euo pipefail
+cd "$(dirname "$0")/.."
+plutil -lint Example/App/Info.plist Example/HYGallery.xcodeproj/project.pbxproj \
+  Example/CocoaPods/HYGalleryPods.xcodeproj/project.pbxproj
+# 校验模块边界，无需在库内维护宿主项目和第三方 SDK 名单。
+if ! awk '
+  /UIApplication[.]shared[.]keyWindow/ { print FILENAME ":" FNR, $0; failed = 1 }
+  /^[[:space:]]*(@_exported[[:space:]]+)?import[[:space:]]/ {
+    module = ($1 == "@_exported" ? $3 : $2)
+    if (module !~ /^(Foundation|CoreGraphics|UIKit|HYUI[A-Za-z0-9_]+)$/) {
+      print FILENAME ":" FNR, $0
+      failed = 1
+    }
+  }
+  END { exit failed }
+' Sources/*/*.swift; then
+  echo '请检查公共库新增的模块依赖或全局窗口访问' >&2
+  exit 1
+fi
+# 用解释器直接执行 Foundation 层，模拟 SwiftPM 为资源目录生成的 Bundle.module。
+{
+  cat Sources/HYUICore/*.swift Sources/HYUIDesign/Design.swift
+  sed '/^import HYUICore$/d' Sources/HYUIDesign/Configuration.swift
+  cat <<'SWIFT'
+extension Bundle {
+    static let module = Bundle(path: FileManager.default.currentDirectoryPath + "/Sources/HYUIDesign/Resources")!
+}
+let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+let base = try HYDesign.defaults()
+let a = try HYDesign.load(from: root.appendingPathComponent("Example/Design/Amber"))
+let b = try HYDesign.load(from: root.appendingPathComponent("Example/Design/Forest/HYUIConfig.json"))
+for design in [base, a, b] {
+    print(design.palette["primary"]!.light, design.components.button.cornerRadius, design.components.alert.buttonLayout, design.components.toast.duration)
+    precondition(design.palette["primary"]?.light == design.palette["Brand_1"]?.light)
+    precondition(design.components.toast.maxCount == 3)
+    precondition(design.palette["canvas"]?.dark == base.palette["canvas"]?.dark)
+}
+precondition(a.components.alert.buttonLayout == .horizontal && a.components.button.cornerRadius == 6)
+precondition(b.components.alert.buttonLayout == .vertical && b.components.button.cornerRadius == 20)
+precondition(base.components.alert.buttonLayout == .automatic && base.components.button.cornerRadius == 12)
+precondition(a.components.toast.duration == 2 && b.components.toast.duration == 4)
+precondition(a.palette["primary"]?.dark != b.palette["primary"]?.dark)
+let valid = ##"{"colors":{"Brand_1":{"light":"#102030"}},"components":{"toast":{"duration":2}}}"##
+let patched = try HYDesign.load(overrides: Data(valid.utf8))
+precondition(patched.components.toast.duration == 2 && patched.components.toast.maxCount == 3)
+precondition(patched.palette["primary"]?.light == "#102030" && patched.palette["primary"]?.dark == base.palette["primary"]?.dark)
+let local = try a.applying(overrides: Data(#"{"components":{"button":{"cornerRadius":24}}}"#.utf8))
+precondition(local.components.button.cornerRadius == 24 && a.components.button.cornerRadius == 6)
+precondition(local.palette["primary"]?.light == a.palette["primary"]?.light)
+precondition(local.components.toast.duration == a.components.toast.duration)
+for invalid in [##"{"semantic":{"primary":"missing"}}"##, ##"{"schemaVersion":2}"##,
+                ##"{"components":{"toast":{"maxCount":0}}}"##, ##"{"colors":{"Brand_1":{"light":"#123"}}}"##,
+                ##"{"components":{"toast":{"duration":null}}}"##, ##"{"components":{"button":{"cornerRadiu":9}}}"##,
+                ##"{"components":{"alert":{"buttonLayout":"bad"}}}"##, ##"{"theme":{"mode":true}}"##] {
+    precondition((try? HYDesign.load(overrides: Data(invalid.utf8))) == nil, invalid)
+}
+// 用合成窗口尺寸验证几何策略，不绑定具体设备分辨率或模拟器。
+let wide = CGRect(x: 0, y: 0, width: 860, height: 640)
+let tall = CGRect(x: 0, y: 0, width: 640, height: 860)
+let outer = HYViewport(bounds: wide, available: wide, regularWidth: false)
+let portrait = HYViewport(bounds: tall, available: tall, regularWidth: true)
+let landscape = HYViewport(bounds: wide, available: wide, regularWidth: true)
+precondition(outer.style == .compact && !outer.supportsColumns)
+precondition(portrait.style == .regularPortrait && !portrait.supportsColumns)
+precondition(landscape.style == .regularLandscape && landscape.supportsColumns)
+let book = CGRect(x: 420, y: 0, width: 20, height: 640)
+let half = HYViewport(bounds: wide, available: wide, regularWidth: true, reserved: [book])
+precondition(half.frame.width == 420 && !half.supportsColumns)
+let laptop = CGRect(x: 0, y: 420, width: 640, height: 20)
+let lower = HYViewport(bounds: tall, available: tall, regularWidth: true, reserved: [laptop], preferBottom: true)
+precondition(lower.frame.minY == laptop.maxY)
+let aboveKeyboard = CGRect(x: 0, y: 0, width: 640, height: 390)
+let typing = HYViewport(bounds: tall, available: aboveKeyboard, regularWidth: true, reserved: [laptop])
+precondition(typing.style == .regularPortrait && typing.frame == aboveKeyboard)
+let camera = CGRect(x: 0, y: 0, width: 80, height: 25)
+let clear = HYViewport(bounds: wide, available: wide, regularWidth: false, reserved: [camera])
+precondition(clear.frame.minY == 25 && clear.frame.width == wide.width)
+print("外屏紧凑、内屏竖向与横向、横纵折痕、键盘及相机区域检查通过")
+var state = HYActionState()
+precondition(state.begin() && !state.begin())
+state.retry()
+precondition(state.begin() && state.close())
+state.retry()
+precondition(!state.begin() && !state.close() && state.finish() && !state.finish())
+print("默认值、主题隔离、嵌套合并、非法输入、连点、重试和关闭检查通过")
+SWIFT
+} | swift -D SWIFT_PACKAGE -

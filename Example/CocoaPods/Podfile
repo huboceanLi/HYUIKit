@@ -1,0 +1,7 @@
+require_relative '../../Scripts/local_pods'
+platform :ios, '15.0'
+
+target 'HYGalleryPods' do
+  use_frameworks!
+  hyui_pods 'HYUIKit'
+end

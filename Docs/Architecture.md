@@ -1,0 +1,37 @@
+# HYUIKit 架构
+
+[接入说明](../README.md) · [开发指南](Development.md)
+
+## 模块边界
+
+一个仓库维护 11 个模块。Swift Package 提供 9 个产品，CocoaPods 使用 11 个独立规格描述相同的依赖图。Overlay 和 Presentation 是内部共享模块，通常由组件引入。
+
+| 模块 | 直接依赖 | 职责 |
+|---|---|---|
+| HYUIKit | Design 和六个 UI 子库 | 只编译 [Exports.swift](../Sources/HYUIKit/Exports.swift)，统一导出公开入口 |
+| HYUIButton、HYUIInput、HYUIToast | Design | 原生按钮、输入框及按容器排队的提示 |
+| HYUIAlert | Design、Overlay | 居中弹窗和自定义内容 |
+| HYUISheet | Design、Overlay、Presentation | 系统面板、宽窗口锚定面板和贴底操作 |
+| HYUINavigation | Design、Presentation | 系统导航栏、入栈和分栏详情 |
+| HYUIOverlay | Design、Core | 操作按钮、弹层生命周期和异步提交 |
+| HYUIPresentation | Design | 视图与栏按钮来源、关联转场 |
+| HYUIDesign | Core | 设计快照、布局计算、UIKit 样式和唯一默认资源 |
+| HYUICore | 无 | Foundation 配置合并和操作状态 |
+
+组件通过参数、闭包、视图或控制器接收宿主内容。业务 SDK、路由、接口、项目判断及演示文案留在宿主或 Example。共享能力下沉到对应模块。例如弹窗和独立按钮都使用 Design 的原生按钮样式，因此单装 Alert 无需安装 Button。
+
+## 配置如何生效
+
+1. [配置加载器](../Sources/HYUIDesign/Configuration.swift) 从 SwiftPM 的 Bundle.module 或 CocoaPods 的 HYUIDesignResources.bundle 读取[唯一默认文件](../Sources/HYUIDesign/Resources/HYUIConfig.json)。
+2. [HYConfigMerge](../Sources/HYUICore/ConfigMerge.swift) 递归叠加项目差异，加载器再解码并检查版本、引用和数值范围。当前 schemaVersion 为 1。
+3. HYDesign.current 延迟缓存主 Bundle 的加载结果。项目配置无效时记录错误并回退到默认值，默认资源也不可用时使用最小应急样式。定位错误可显式调用 `try HYDesign.load()`。
+4. `HYDesign.load(overrides:)` 从库默认值派生快照。要继承项目配置，使用 `project.applying(overrides:)`。窗口或页面将快照通过 `design:` 传给组件，单次参数优先。
+
+示例中的琥珀、森林主题各自保存在子目录，实际宿主只需按需提供一份增量文件。字体注册、主题模式应用和文案本地化由宿主负责。
+
+## 布局和交互
+
+- [HYViewport](../Sources/HYUIDesign/Design.swift) 使用容器完整边界判断方向，用扣除安全区、键盘和活动遮挡后的连续区域判断可用空间。[HYContentArea](../Sources/HYUIDesign/DesignUI.swift) 为浮层和页面提供约束参考。
+- [Gallery](../Example/App/Gallery.swift) 在布局回调中调整已有视图。常规横向窗口的连续宽度达到 680 pt 且未使用辅助功能大字号时允许双列。宿主掌握方向策略。
+- [HYActionState](../Sources/HYUICore/ActionState.swift) 为每次展示独立记录提交和关闭阶段。[Overlay](../Sources/HYUIOverlay/Overlay.swift) 负责提交失败后恢复交互、退出时取消任务及关闭回调。
+- [转场来源](../Sources/HYUIPresentation/Source.swift) 由调用方提供。复用视图应重新核对数据身份，失效时返回 `nil`。宽窗口无法定位有效锚点时，Sheet 回退到系统面板。

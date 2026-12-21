@@ -1,0 +1,87 @@
+PODS:
+  - HYUIAlert (0.2.0):
+    - HYUIDesign (= 0.2.0)
+    - HYUIOverlay (= 0.2.0)
+  - HYUIButton (0.2.0):
+    - HYUIDesign (= 0.2.0)
+  - HYUICore (0.2.0)
+  - HYUIDesign (0.2.0):
+    - HYUICore (= 0.2.0)
+  - HYUIInput (0.2.0):
+    - HYUIDesign (= 0.2.0)
+  - HYUIKit (0.2.0):
+    - HYUIAlert (= 0.2.0)
+    - HYUIButton (= 0.2.0)
+    - HYUIDesign (= 0.2.0)
+    - HYUIInput (= 0.2.0)
+    - HYUINavigation (= 0.2.0)
+    - HYUISheet (= 0.2.0)
+    - HYUIToast (= 0.2.0)
+  - HYUINavigation (0.2.0):
+    - HYUIDesign (= 0.2.0)
+    - HYUIPresentation (= 0.2.0)
+  - HYUIOverlay (0.2.0):
+    - HYUICore (= 0.2.0)
+    - HYUIDesign (= 0.2.0)
+  - HYUIPresentation (0.2.0):
+    - HYUIDesign (= 0.2.0)
+  - HYUISheet (0.2.0):
+    - HYUIDesign (= 0.2.0)
+    - HYUIOverlay (= 0.2.0)
+    - HYUIPresentation (= 0.2.0)
+  - HYUIToast (0.2.0):
+    - HYUIDesign (= 0.2.0)
+
+DEPENDENCIES:
+  - HYUIAlert (from `../..`)
+  - HYUIButton (from `../..`)
+  - HYUICore (from `../..`)
+  - HYUIDesign (from `../..`)
+  - HYUIInput (from `../..`)
+  - HYUIKit (from `../..`)
+  - HYUINavigation (from `../..`)
+  - HYUIOverlay (from `../..`)
+  - HYUIPresentation (from `../..`)
+  - HYUISheet (from `../..`)
+  - HYUIToast (from `../..`)
+
+EXTERNAL SOURCES:
+  HYUIAlert:
+    :path: "../.."
+  HYUIButton:
+    :path: "../.."
+  HYUICore:
+    :path: "../.."
+  HYUIDesign:
+    :path: "../.."
+  HYUIInput:
+    :path: "../.."
+  HYUIKit:
+    :path: "../.."
+  HYUINavigation:
+    :path: "../.."
+  HYUIOverlay:
+    :path: "../.."
+  HYUIPresentation:
+    :path: "../.."
+  HYUISheet:
+    :path: "../.."
+  HYUIToast:
+    :path: "../.."
+
+SPEC CHECKSUMS:
+  HYUIAlert: 3b45248c485e11b381bc8390d65d884dafd84d87
+  HYUIButton: e1fec233bd9849659b613c2acd10d9d066acc9fa
+  HYUICore: 2f09db99ffebd96269846755f1438988ae9409bc
+  HYUIDesign: 0561e55e4bbd34babed448b025735ea4399455dd
+  HYUIInput: 27522b6e996055287db332a051d30f58efbf5286
+  HYUIKit: c8442fcf84a86ad5ac2d163fc9b1430d86ec3d76
+  HYUINavigation: 70d42e5b4fa1ff8cea876d3b8aaaa408a662084d
+  HYUIOverlay: 2ac9181b4c6434dac7ceda51a7bd17f18959b659
+  HYUIPresentation: c5f69769bfc0734413206a38e1752ca93871c85a
+  HYUISheet: 0cc9d9b9db4f99378bf2ae24f103bdedf35a1b0b
+  HYUIToast: b5f1d5d2619421ca602570eb92ccb1c815a2fcdb
+
+PODFILE CHECKSUM: e581f036cb0d96e0a9204166c749cccdd29c9e01
+
+COCOAPODS: 1.17.0

@@ -1,0 +1,12 @@
+{
+  "theme": { "material": "blur" },
+  "colors": {
+    "Brand_1": { "light": "#23673E", "dark": "#92D8A5" },
+    "Bg_1": { "light": "#F1F8F2" }
+  },
+  "components": {
+    "button": { "cornerRadius": 20 },
+    "alert": { "buttonLayout": "vertical" },
+    "toast": { "duration": 4 }
+  }
+}
