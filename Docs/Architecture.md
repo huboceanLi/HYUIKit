@@ -10,7 +10,8 @@
 |---|---|---|
 | HYUIKit | 默认导出 Design 和六个 UI 子库 | CocoaPods 按 [Subspec](../Sources/HYUIKit/Subspecs) 编译导出文件 |
 | HYUIListView | HYAsyncDisplayKit、HYSwiftSignalKit、HYUIKitRuntimeUtils | 按需创建行视图、增量更新、滚动与节点布局 |
-| HYUIButton、HYUIInput | Design | 原生按钮和输入框 |
+| HYUIButton | Design | 原生按钮、图文排列和加载 |
+| HYUIInput | Design | 原生输入框、单行与多行表单、清除图标 |
 | HYUIToast | Design、Lottie | 按容器排队的提示及独立动画资源包 |
 | HYUIAlert | Design、Overlay | 居中弹窗、勾选控件、勾选图标 |
 | HYUISheet | Design、Overlay、Presentation | 系统面板、宽窗口锚定、贴底操作和选择面板 |
@@ -38,6 +39,12 @@
 [HYButton](../Sources/HYUIButton/Button.swift) 通过原生按钮配置排列图文，使用页面设计快照决定字体、颜色和材质。高亮状态由 UIKit 跟踪。进入加载状态时，原有图文保留布局，居中圆环接替显示。按钮单独记录宿主设定的可用状态，退出加载后恢复最近一次设置。
 
 独立按钮和 Overlay 分别声明 `HYUIDesign` 与 `HYUIDesign/ButtonLoading` 依赖。前者交付设计配置，后者按需打包 `HYUIButtonLoadingResources.bundle` 中的两张倍率图。组合安装时只交付一套圆环，单装输入框、导航或提示不会引入圆环。
+
+## Input 的编辑状态
+
+[HYInput](../Sources/HYUIInput/Input.swift) 保留原生 UITextField 工厂。单行与多行表单共用 [HYInputView](../Sources/HYUIInput/InputView.swift)，内部分别使用 UITextField 与不滚动的 UITextView。标题为 14 pt 中等字重，计数和说明为 13 pt，正文为 17 pt。标题下方留 8 pt，输入区到下划线留 16 pt。下划线失焦为 0.5 pt、聚焦为 2 pt，超限时错误色优先。清除图标仅随输入组件的 `HYUIInputResources.bundle` 交付。
+
+[HYInputState](../Sources/HYUIInput/InputState.swift) 分开记录已确认文本和输入法组词内容。用户确认后才执行单行过滤，按过滤后的 UTF-16 前缀恢复光标，长度限制按 Swift Character 计算。组件提供状态、文本和 Return 回调。焦点跳转、跨字段校验、页面滚动与提交由宿主负责。
 
 ## Alert 的展示流程
 

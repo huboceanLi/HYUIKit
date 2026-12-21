@@ -26,7 +26,7 @@ final class Catalog: GalleryPage {
         #endif
         section("基础组件", [
             link(ButtonGallery.self, "HYButton", "玻璃按钮、图文排列、按压与加载", "hand.tap"),
-            link(InputGallery.self, "HYInput", "文本输入、清除与提交", "character.cursor.ibeam")
+            link(InputGallery.self, "HYInput", "单行、多行、组词与字数校验", "character.cursor.ibeam")
         ], gap: 2)
         section("导航与转场", [
             link(NavigationGallery.self, "HYNavigation", "导航栏操作与页面返回", "rectangle.stack"),

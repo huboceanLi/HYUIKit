@@ -32,7 +32,7 @@ assert required == names, (required, names)
 assert len({s['version'] for s in specs}) == 1
 has_toast = 'HYUIToast' in names
 owners = {s['name'] for s in specs if s.get('resource_bundles')}
-assert owners == names & {'HYUIDesign', 'HYUIToast', 'HYUIAlert'}
+assert owners == names & {'HYUIDesign', 'HYUIToast', 'HYUIAlert', 'HYUIInput'}
 has_alert = 'HYUIAlert' in names
 # 公共模块仍只交付一份 Design 默认文件，动画和 Lottie 仅随 Toast 安装。
 lock = (folder/'Podfile.lock').read_text().split('DEPENDENCIES:')[0]
@@ -48,6 +48,11 @@ for icon in ('Success', 'Warning', 'Error'):
     assert project.count(f'HYToast{icon}.json in Resources */ =') == int(has_toast)
 assert ('HYUIToastResources.bundle' in project) == has_toast
 assert ('HYUIAlertResources.bundle' in project) == has_alert
+has_input = 'HYUIInput' in names
+assert ('HYUIInputResources.bundle' in project) == has_input
+for scale in (2, 3):
+    name = f'HYInputClear@{scale}x.png'
+    assert project.count(name + ' in Resources */ =') == int(has_input), name
 has_loading = bool(names & {'HYUIButton', 'HYUIOverlay'})
 assert ('HYUIButtonLoadingResources.bundle' in project) == has_loading
 for scale in (2, 3):
@@ -78,6 +83,7 @@ verify ListView ''
 verify Kit/ListView ListView
 verify Kit/Core Core
 verify Kit/Button 'Button Core Design'
+verify Kit/Input 'Input Core Design'
 verify Toast 'Core Design'
 verify Button 'Core Design'
 verify Input 'Core Design'

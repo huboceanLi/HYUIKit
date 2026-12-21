@@ -22,6 +22,8 @@ HYGallery 可独立运行。首页按反馈组件、列表组件、基础组件�
 
 在 CocoaPods 示例中，进入「列表组件 → HYListView」打开阅读清单，或选「分组列表」直接体验组头吸顶、折叠和筛选。点右上角「样式」可切换标准、紧凑、卡片和分组布局，并在分组模式下开关「组头吸顶」。阅读清单和样式控制器都使用 [HYListView](Docs/ListView.md)。
 
+进入「基础组件 → HYInput」打开[输入框示例](Example/App/InputGallery.swift)，体验单行清除、多行增长、中文组词、超限计数和粘贴过滤。
+
 进入「基础组件 → HYButton」打开[按钮示例](Example/App/ButtonGallery.swift)。按住按钮查看高光，连点提交并切换「允许提交」，确认加载结束后仍遵循开关状态。
 
 进入「反馈组件 → HYAlert」可体验 [13 个弹窗示例](Example/App/AlertGallery.swift)。在页面顶部切换材质、双按钮排列和遮罩行为，再测试长文、勾选、输入、提交和关闭。
@@ -133,6 +135,37 @@ share.loading = false  // 保持禁用，直到宿主再次允许操作
 - `theme.material` 为 `automatic` 或 `glass` 时默认使用胶囊。iOS 26 及以上的主操作和危险操作使用强调玻璃，次要和取消使用普通玻璃。旧系统或开启「降低透明度」时回退到填色。选择 `solid` 或 `blur` 时使用填色和主题圆角。通过 `usesCapsuleShape` 切换胶囊与 `components.button.cornerRadius`。
 - 图片支持 `.leading`、`.trailing`、`.top` 和 `.bottom`，默认间距 8 pt。可调用 `setContentImage(nil)` 移除图片和间距。纯图标使用 `HYButton(image:accessibilityLabel:role:design:action:)`，提供本地化读屏名称。
 - `loading` 期间用 24 pt 圆环替换图文，保留原有尺寸和读屏名称。圆环每秒一圈，关闭动画或开启「减弱动态效果」时静止。请求、重试和结果提示由宿主处理。
+
+## Input 输入框
+
+使用 `import HYUIKit` 或单装 `HYUIInput`。本次新增清除图标资源，已有宿主升级后执行一次 `pod install`。
+
+| 用法 | 返回类型 | 场景 |
+|---|---|---|
+| `HYInput.make(placeholder:)`、`design.input(placeholder:)` | `UITextField` | 原生圆角输入框，可自行设置代理和键盘，最小高度由 `components.input.height` 控制 |
+| `HYInput.singleLine` | `HYInputView` | 带标题、下划线和清除按钮，失焦时长文本尾部省略 |
+| `HYInput.multiline` | `HYInputView` | 支持换行，按内容和占位文案增长，默认最小输入区高度为 24 pt |
+
+```swift
+let name = HYInput.singleLine(title: "名称", placeholder: "请输入名称",
+                              maximumLength: 12, returnKeyType: .next)
+let notes = HYInput.multiline(title: "备注", placeholder: "可以换行",
+                              maximumLength: 80, minimumHeight: 72)
+let save = HYButton("保存") { /* 由页面负责提交 */ }
+name.onSubmit = { [weak notes] _ in notes?.becomeFirstResponder() }
+let update = { [weak name, weak notes, weak save] (_: HYInputState) in
+    guard let name, let notes else { return }
+    let ready = [name.state, notes.state].allSatisfy { !$0.isComposing && $0.isWithinLimit }
+    save?.isEnabled = ready && !name.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+}
+name.onStateChange = update
+notes.onStateChange = update
+```
+
+- `onStateChange` 绑定后立即返回当前状态。组词期间，`state.displayedText` 包含候选输入，`text` 和计数保留已确认值。仅确认文本改变时触发 `onTextChange`。单行 Return 在组词、超限时不触发 `onSubmit`。
+- `maximumLength` 按 Swift `Character` 计数，组合表情算一个字符。未设置上限时不计数。上限超过 50 且剩余不超过 20 时显示剩余数。任意上限超出后显示红色负数，失焦保留提示，文本完整保留。
+- `setText` 保留首尾空格，单行换行转为空格。可用 `allowedCharacters` 过滤单行用户输入，回填不受过滤。相同值回填和 `setPlaceholder` 不重置光标。多语言页面可传入本地化的 `clearButtonLabel`。
+- 表单按外层宽度排版，避免给多行组件设置固定高度。页面负责键盘避让，可把 `caretRect` 从输入框坐标转换到滚动容器，保持光标可见。
 
 ## Alert 居中弹窗
 
@@ -336,4 +369,4 @@ HYToast.show("完成", in: view, design: page, duration: 5)
 - `./Scripts/check-pods.sh` 使用本地 CocoaPods 检查单装、组合、总库依赖和资源归属，并复核示例锁文件。
 - `./Scripts/typecheck.sh` 按示例锁文件安装依赖，检查默认组件在 iOS 和 Mac Catalyst 上的模块及示例，以及相应的 iOS 测试源码。选装的列表组件及其测试通过 HYGallery 工作区验证。
 
-在 HYGallery 工作区选择 iOS 模拟器并按 `⌘U`，即可运行 `HYUIKitTests` 中的[设计测试](Tests/HYDesignTests/DesignTests.swift)、[Button 测试](Tests/HYUIButtonTests/ButtonTests.swift)、[Alert 测试](Tests/HYUIAlertTests/AlertTests.swift)、[Sheet 测试](Tests/HYUISheetTests/SheetTests.swift)、[列表测试](Tests/HYUIListViewTests) 和 [Toast 测试](Tests/HYUIToastTests/ToastTests.swift)。最终仍需在运行环境确认资源查找、转场、辅助功能、横竖屏和多窗口效果。
+在 HYGallery 工作区选择 iOS 模拟器并按 `⌘U`，即可运行 `HYUIKitTests` 中的[设计测试](Tests/HYDesignTests/DesignTests.swift)、[Button 测试](Tests/HYUIButtonTests/ButtonTests.swift)、[Input 测试](Tests/HYUIInputTests/InputTests.swift)、[Alert 测试](Tests/HYUIAlertTests/AlertTests.swift)、[Sheet 测试](Tests/HYUISheetTests/SheetTests.swift)、[列表测试](Tests/HYUIListViewTests) 和 [Toast 测试](Tests/HYUIToastTests/ToastTests.swift)。最终仍需在运行环境确认资源查找、转场、辅助功能、横竖屏和多窗口效果。

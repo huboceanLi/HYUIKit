@@ -12,6 +12,7 @@
 - [Toast 专页](../Example/App/ToastGallery.swift) 使用主 Bundle 的 `toast_mute.json` 演示自定义动画。该文件只打包进示例 App，内置动画仍由组件资源包提供。
 - [Alert 专页](../Example/App/AlertGallery.swift) 提供 13 个弹窗示例，可切换主题、外观、材质、双按钮排列和遮罩行为。
 - [Sheet 专页](../Example/App/SheetGallery.swift) 提供 12 个示例，可对比自定义内容、贴底操作、选择器、系统面板和失效锚点回退。
+- [Input 专页](../Example/App/InputGallery.swift) 提供单行、多行、计数边界、过滤与原生输入示例。
 - [Button 专页](../Example/App/ButtonGallery.swift) 可切换主题和材质，检查图文排列、按压、加载、防连点和状态恢复。
 - [其他组件页](../Example/App/ComponentExamples.swift) 提供独立操作入口。[名片示例](../Example/App/Gallery.swift) 保留完整交互流程。
 - 新增示例时在目录注册页面，将源码和资源加入 `HYGallery` 的编译和资源阶段。新增测试文件时，将其加入 `HYUIKitTests` 的编译阶段。
@@ -38,13 +39,17 @@ git diff --check
 
 [基础检查](../Scripts/check.sh) 使用合成几何和临时命名资源包验证配置、布局与状态。[类型检查](../Scripts/typecheck.sh) 按示例锁文件执行 `pod install --deployment`，使用 lottie-ios 的源码生成临时模块接口，检查两个平台的默认组件、示例以及对应的 iOS 测试源码。列表依赖的第三方模块由 CocoaPods 集成，在 HYGallery 工作区验证。[Pod 检查](../Scripts/check-pods.sh) 在 .build 内安装不同依赖组合，并对示例执行 `pod install --deployment`。后两项会写入本地生成文件。
 
-在 HYGallery 工作区选择模拟器，按 `⌘U` 运行 [Design](../Tests/HYDesignTests/DesignTests.swift)、[Button](../Tests/HYUIButtonTests/ButtonTests.swift)、[Alert](../Tests/HYUIAlertTests/AlertTests.swift)、[Sheet](../Tests/HYUISheetTests/SheetTests.swift)、[ListView](../Tests/HYUIListViewTests) 和 [Toast](../Tests/HYUIToastTests/ToastTests.swift) 单元测试。界面交互按下表验证。
+在 HYGallery 工作区选择模拟器，按 `⌘U` 运行 [Design](../Tests/HYDesignTests/DesignTests.swift)、[Button](../Tests/HYUIButtonTests/ButtonTests.swift)、[Input](../Tests/HYUIInputTests/InputTests.swift)、[Alert](../Tests/HYUIAlertTests/AlertTests.swift)、[Sheet](../Tests/HYUISheetTests/SheetTests.swift)、[ListView](../Tests/HYUIListViewTests) 和 [Toast](../Tests/HYUIToastTests/ToastTests.swift) 单元测试。界面交互按下表验证。
 
 ## 界面回归场景
 
 | 操作 | 预期 |
 |---|---|
 | 两个窗口分别选择不同配置，开关本页 24 pt 圆角 | 品牌色与圆角互不影响，关闭后恢复当前主题的值 |
+| HYInput → 单行与多行，输入拼音后选词，再点下一项 | 组词期间已确认字数不变，选词后更新，未超限时下一项聚焦备注，回车保留换行 |
+| HYInput → 计数边界，依次点击剩余 20 和超出 1 | 右侧先显示灰色 20，再显示红色 -1，失焦后错误色仍在，清空后恢复 |
+| HYInput → 输入过滤和回填，粘贴 A12B34 后点击回填 | 粘贴保留 1234，回填保留 A12B34，编辑时点清除后键盘仍可用 |
+| HYInput → 备注中输入长文，切换宽度和大字号 | 内容和占位文字完整换行，输入区随高度增长，键盘上方可看到光标 |
 | HYButton → 材质与角色，切换玻璃、实色和深色模式 | 主要和危险按钮使用各自的强调色，按压反馈可见，开启降低透明度后使用填色 |
 | HYButton → 加载与重试，连点按钮再关闭「允许提交」 | 只发起一次模拟请求，图文原位切换为圆环。两秒后保持禁用，打开开关后可重试 |
 | HYButton → 图文排列、按压与圆角 | 切换大字号后标题可换行，纯图标有读屏名称，拖出再移入时按压反馈同步，胶囊与配置圆角可对比 |

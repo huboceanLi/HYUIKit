@@ -1,34 +1,6 @@
 import UIKit
 import HYUIKit
 
-final class InputGallery: GalleryPage {
-    override func render() {
-        nav.configure(title: "HYInput")
-        let field = HYInput.make(placeholder: "输入一段文字", design: design)
-        field.accessibilityLabel = "示例文案"
-        field.returnKeyType = .done
-        let submit = { [weak self, weak field] in
-            guard let self, let field, field.markedTextRange == nil else { return }
-            let text = (field.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            if text.isEmpty {
-                field.becomeFirstResponder()
-                HYToast.warning("请先输入文字", in: view, design: design)
-            } else {
-                field.resignFirstResponder()
-                HYToast.show(text, in: view, design: design, policy: .replace)
-            }
-        }
-        field.addAction(UIAction { _ in submit() }, for: .editingDidEndOnExit)
-        section("输入与校验", [
-            field, HYButton("提交", design: design, action: submit),
-            HYButton("清空并继续输入", role: .secondary, design: design) { [weak field] in
-                field?.text = nil
-                field?.becomeFirstResponder()
-            }
-        ], gap: 12)
-    }
-}
-
 final class NavigationGallery: GalleryPage {
     override func render() {
         nav.configure(title: "HYNavigation", trailing: [
