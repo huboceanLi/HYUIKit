@@ -2,7 +2,7 @@ import Foundation
 import HYUICore
 
 // 通过本模块的类型定位框架或宿主 Bundle，再查找 Design 独立资源包。
-private final class ResourceToken {}
+final class ResourceToken {}
 
 public extension HYDesign {
     /// 不传 design 的组件使用主 Bundle 的可选增量配置。只读快照在首次使用时初始化。

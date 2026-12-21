@@ -14,4 +14,9 @@ Pod::Spec.new do |s|
   s.frameworks = 'UIKit'
   s.dependency 'HYUICore', s.version.to_s
   s.resource_bundles = { 'HYUIDesignResources' => ['Sources/HYUIDesign/Resources/HYUIConfig.json'] }
+  # 只有独立按钮和弹层需要加载图标，组合安装时各倍率只打包一份。
+  s.default_subspecs = :none
+  s.subspec 'ButtonLoading' do |loading|
+    loading.resource_bundles = { 'HYUIButtonLoadingResources' => ['Sources/HYUIDesign/Resources/HYButtonLoading@*x.png'] }
+  end
 end

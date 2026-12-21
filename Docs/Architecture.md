@@ -15,7 +15,7 @@
 | HYUIAlert | Design、Overlay | 居中弹窗、勾选控件、勾选图标 |
 | HYUISheet | Design、Overlay、Presentation | 系统面板、宽窗口锚定、贴底操作和选择面板 |
 | HYUINavigation | Design、Presentation | 系统导航栏、入栈和分栏详情 |
-| HYUIOverlay | Design、Core | 操作按钮、弹层生命周期、异步提交和共享圆环资源 |
+| HYUIOverlay | Design、Core | 操作按钮、弹层生命周期和异步提交 |
 | HYUIPresentation | Design | 视图与栏按钮来源、关联转场 |
 | HYUIDesign | Core | 设计快照、布局计算、UIKit 样式和唯一默认资源 |
 | HYUICore | 无 | Foundation 配置合并和操作状态 |
@@ -33,9 +33,15 @@
 
 示例中的琥珀、森林主题各自保存在子目录，实际宿主只需按需提供一份增量文件。字体注册、主题模式应用和文案本地化由宿主负责。
 
+## Button 的展示与加载
+
+[HYButton](../Sources/HYUIButton/Button.swift) 通过原生按钮配置排列图文，使用页面设计快照决定字体、颜色和材质。高亮状态由 UIKit 跟踪。进入加载状态时，原有图文保留布局，居中圆环接替显示。按钮单独记录宿主设定的可用状态，退出加载后恢复最近一次设置。
+
+独立按钮和 Overlay 分别声明 `HYUIDesign` 与 `HYUIDesign/ButtonLoading` 依赖。前者交付设计配置，后者按需打包 `HYUIButtonLoadingResources.bundle` 中的两张倍率图。组合安装时只交付一套圆环，单装输入框、导航或提示不会引入圆环。
+
 ## Alert 的展示流程
 
-[HYAlert](../Sources/HYUIAlert/Alert.swift) 从当前控制器展示卡片。[勾选控件](../Sources/HYUIAlert/AlertCheckbox.swift) 通过弱引用绑定指定操作，选中状态先于动画更新。勾选图标只随 Alert 安装，通过 `HYUIAlertResources.bundle` 读取。Alert 与 Sheet 共用 `HYUIOverlayResources.bundle` 中的加载圆环。提交时保留标题尺寸和读屏名称，资源缺失时回退系统指示器。
+[HYAlert](../Sources/HYUIAlert/Alert.swift) 从当前控制器展示卡片。[勾选控件](../Sources/HYUIAlert/AlertCheckbox.swift) 通过弱引用绑定指定操作，选中状态先于动画更新。勾选图标只随 Alert 安装，通过 `HYUIAlertResources.bundle` 读取。Alert 与 Sheet 通过 Overlay 获取与独立按钮相同的加载圆环。提交时保留标题尺寸和读屏名称，资源缺失时回退系统指示器。
 
 居中弹窗由一个 UIVisualEffectView 承载内容和操作区，遮罩作为同级视图单独渐变。入场只缩放卡片，退出时淡出所属窗口的临时快照，保持玻璃层及其祖先的透明度为 1。禁用动画和减弱动态效果时跳过自定义转场。
 

@@ -163,6 +163,21 @@ public enum HYButtonRole { case primary, secondary, destructive, cancel }
 
 @MainActor
 public extension HYDesign {
+    /// 独立按钮与弹层共用的加载圆环。仅安装 Design 时没有这份可选资源。
+    static func buttonLoadingImage(scale: CGFloat? = nil) -> UIImage? {
+        let scale = scale ?? UITraitCollection.current.displayScale
+        for host in [Bundle(for: ResourceToken.self), Bundle.main] {
+            guard let url = host.url(forResource: "HYUIButtonLoadingResources", withExtension: "bundle"),
+                  let bundle = Bundle(url: url) else { continue }
+            for factor in (scale >= 3 ? [3, 2] : [2, 3]) {
+                guard let path = bundle.path(forResource: "HYButtonLoading@\(factor)x", ofType: "png"),
+                      let image = UIImage(contentsOfFile: path) else { continue }
+                return image.withRenderingMode(.alwaysTemplate)
+            }
+        }
+        return nil
+    }
+
     /// 供原生 UIButton 和独立按钮组件共用，弹层不依赖按钮子库。
     func buttonStyle(_ title: String, role: HYButtonRole) -> UIButton.Configuration {
         let strong = role == .primary || role == .destructive

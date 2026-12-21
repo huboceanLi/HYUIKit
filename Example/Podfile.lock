@@ -7,8 +7,11 @@ PODS:
     - HYUIOverlay (= 0.2.0)
   - HYUIButton (0.2.0):
     - HYUIDesign (= 0.2.0)
+    - HYUIDesign/ButtonLoading (= 0.2.0)
   - HYUICore (0.2.0)
   - HYUIDesign (0.2.0):
+    - HYUICore (= 0.2.0)
+  - HYUIDesign/ButtonLoading (0.2.0):
     - HYUICore (= 0.2.0)
   - HYUIInput (0.2.0):
     - HYUIDesign (= 0.2.0)
@@ -47,6 +50,7 @@ PODS:
   - HYUIOverlay (0.2.0):
     - HYUICore (= 0.2.0)
     - HYUIDesign (= 0.2.0)
+    - HYUIDesign/ButtonLoading (= 0.2.0)
   - HYUIPresentation (0.2.0):
     - HYUIDesign (= 0.2.0)
   - HYUISheet (0.2.0):
@@ -63,6 +67,7 @@ DEPENDENCIES:
   - HYUIButton (from `..`)
   - HYUICore (from `..`)
   - HYUIDesign (from `..`)
+  - HYUIDesign/ButtonLoading (from `..`)
   - HYUIInput (from `..`)
   - HYUIKit (from `..`)
   - HYUIKit/ListView (from `..`)
@@ -110,15 +115,15 @@ SPEC CHECKSUMS:
   HYAsyncDisplayKit: 5dce728b5468fe797d025c4db01dbe5e426e5118
   HYSwiftSignalKit: b258ef7f9d44aa9af100686bb85764c903916408
   HYUIAlert: e37b748b03c69c8424d1876330c26370217cba2b
-  HYUIButton: e1fec233bd9849659b613c2acd10d9d066acc9fa
+  HYUIButton: e623fb9f4dfdcadb284db0e3b932dfb42b4a0ff3
   HYUICore: 2f09db99ffebd96269846755f1438988ae9409bc
-  HYUIDesign: 0561e55e4bbd34babed448b025735ea4399455dd
+  HYUIDesign: 35e62b8d628ec49b5df5abe7a1f9ce54cec19267
   HYUIInput: 27522b6e996055287db332a051d30f58efbf5286
   HYUIKit: 9569132047f09d65a4d80eb5aa801bb46405cfe5
   HYUIKitRuntimeUtils: 19409bdd4fa60b959e3bf5c57892ae33a1a012c8
   HYUIListView: d0b262fca6697395a8a6cd15e007e6e25a561552
   HYUINavigation: 70d42e5b4fa1ff8cea876d3b8aaaa408a662084d
-  HYUIOverlay: 87af4f9237397d89d546d295cda95b7b755fa086
+  HYUIOverlay: 2632254961c25f6a877e5d5dc848ce452433ba62
   HYUIPresentation: c5f69769bfc0734413206a38e1752ca93871c85a
   HYUISheet: 0cc9d9b9db4f99378bf2ae24f103bdedf35a1b0b
   HYUIToast: 7ab42f8d964686ace63b950a7c4c1b4f3f64e23d

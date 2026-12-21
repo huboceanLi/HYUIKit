@@ -38,7 +38,7 @@ public struct HYDesign: Codable {
         /// 窗口或页面使用的明暗偏好。
         public let mode: Scheme
 
-        /// 自定义 Alert 与贴底操作卡片共用的材质偏好。
+        /// 按钮、居中弹窗与贴底面板共用的材质偏好。
         public let material: Material
     }
 

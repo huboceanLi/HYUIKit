@@ -1,24 +1,6 @@
 import UIKit
 import HYUIKit
 
-final class ButtonGallery: GalleryPage {
-    override func render() {
-        nav.configure(title: "HYButton")
-        let roles: [(String, HYButton.Role)] = [("主要", .primary), ("次要", .secondary), ("危险", .destructive), ("取消", .cancel)]
-        section("按钮角色", roles.map { title, role in
-            HYButton(title, role: role, design: design) { [weak self] in self?.notify("已点击「\(title)」") }
-        }, gap: 12)
-        let loading = HYButton("模拟加载", design: design) {}
-        loading.addAction(UIAction { [weak loading] _ in
-            loading?.loading = true
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak loading] in loading?.loading = false }
-        }, for: .touchUpInside)
-        let disabled = HYButton("不可用", role: .secondary, design: design) {}
-        disabled.isEnabled = false
-        section("交互状态", [hint("加载期间禁止重复点击，1.5 秒后恢复。"), loading, disabled], gap: 12)
-    }
-}
-
 final class InputGallery: GalleryPage {
     override func render() {
         nav.configure(title: "HYInput")

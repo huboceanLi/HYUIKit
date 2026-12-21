@@ -22,6 +22,8 @@ HYGallery 可独立运行。首页按反馈组件、列表组件、基础组件�
 
 在 CocoaPods 示例中，进入「列表组件 → HYListView」打开阅读清单，或选「分组列表」直接体验组头吸顶、折叠和筛选。点右上角「样式」可切换标准、紧凑、卡片和分组布局，并在分组模式下开关「组头吸顶」。阅读清单和样式控制器都使用 [HYListView](Docs/ListView.md)。
 
+进入「基础组件 → HYButton」打开[按钮示例](Example/App/ButtonGallery.swift)。按住按钮查看高光，连点提交并切换「允许提交」，确认加载结束后仍遵循开关状态。
+
 进入「反馈组件 → HYAlert」可体验 [13 个弹窗示例](Example/App/AlertGallery.swift)。在页面顶部切换材质、双按钮排列和遮罩行为，再测试长文、勾选、输入、提交和关闭。
 
 进入「反馈组件 → HYSheet」可体验 [12 个面板示例](Example/App/SheetGallery.swift)，包括自定义详情、长列表、时间选择、输入校验、失败重试和宽窗口锚定。
@@ -109,6 +111,29 @@ let input = HYInput.make(placeholder: "姓名")
 
 只装提示子库时使用 `import HYUIToast`，调用方式保持一致。CocoaPods 通过 [Subspecs](Sources/HYUIKit/Subspecs) 分别导出所选模块。ListView 目前仅支持 CocoaPods。这里使用 Swift 的 `@_exported import`，升级编译器时需回归导入行为。
 
+## Button 按钮
+
+使用 `import HYUIKit` 或单装 `HYUIButton`。已有的文字按钮调用方式不变。升级 Button、Alert 或 Sheet 后，在宿主工程执行一次 `pod install`，让这三个组件共用新的圆环资源包。
+
+```swift
+let share = HYButton("分享", image: UIImage(systemName: "square.and.arrow.up"),
+                     position: .trailing, spacing: 6, role: .secondary) {
+    // 展示分享面板
+}
+share.onHighlight = { pressed in print(pressed) }
+share.usesCapsuleShape = false
+
+// 发起请求前进入加载状态。成功、失败或取消时都要结束加载。
+share.loading = true
+share.isEnabled = false
+share.loading = false  // 保持禁用，直到宿主再次允许操作
+```
+
+- 支持 `.primary`、`.secondary`、`.destructive` 和 `.cancel`。默认最小高度 48 pt，标题使用 16 pt 中等字重，支持换行和动态字号。
+- `theme.material` 为 `automatic` 或 `glass` 时默认使用胶囊。iOS 26 及以上的主操作和危险操作使用强调玻璃，次要和取消使用普通玻璃。旧系统或开启「降低透明度」时回退到填色。选择 `solid` 或 `blur` 时使用填色和主题圆角。通过 `usesCapsuleShape` 切换胶囊与 `components.button.cornerRadius`。
+- 图片支持 `.leading`、`.trailing`、`.top` 和 `.bottom`，默认间距 8 pt。可调用 `setContentImage(nil)` 移除图片和间距。纯图标使用 `HYButton(image:accessibilityLabel:role:design:action:)`，提供本地化读屏名称。
+- `loading` 期间用 24 pt 圆环替换图文，保留原有尺寸和读屏名称。圆环每秒一圈，关闭动画或开启「减弱动态效果」时静止。请求、重试和结果提示由宿主处理。
+
 ## Alert 居中弹窗
 
 使用 `import HYUIKit` 或单装后使用 `import HYUIAlert`。从当前可见的控制器展示，操作下标从 0 开始，顺序与传入的数组一致。普通弹窗可以继续省略 `options`。
@@ -134,7 +159,7 @@ choice.bind(to: handle, actionAt: 0)
 
 ## Sheet 底部面板
 
-使用 `import HYUIKit` 或单装 `HYUISheet`。本次将 Alert 和 Sheet 共用的加载圆环移入 `HYUIOverlayResources.bundle`，已有宿主升级后执行一次 `pod install`。
+使用 `import HYUIKit` 或单装 `HYUISheet`。加载圆环与 Button、Alert 共用，随 Pod 自动安装。
 
 | 场景 | 入口 | 展示方式 |
 |---|---|---|
@@ -311,4 +336,4 @@ HYToast.show("完成", in: view, design: page, duration: 5)
 - `./Scripts/check-pods.sh` 使用本地 CocoaPods 检查单装、组合、总库依赖和资源归属，并复核示例锁文件。
 - `./Scripts/typecheck.sh` 按示例锁文件安装依赖，检查默认组件在 iOS 和 Mac Catalyst 上的模块及示例，以及相应的 iOS 测试源码。选装的列表组件及其测试通过 HYGallery 工作区验证。
 
-在 HYGallery 工作区选择 iOS 模拟器并按 `⌘U`，即可运行 `HYUIKitTests` 中的[设计测试](Tests/HYDesignTests/DesignTests.swift)、[Alert 测试](Tests/HYUIAlertTests/AlertTests.swift)、[Sheet 测试](Tests/HYUISheetTests/SheetTests.swift)、[列表测试](Tests/HYUIListViewTests) 和 [Toast 测试](Tests/HYUIToastTests/ToastTests.swift)。最终仍需在运行环境确认资源查找、转场、辅助功能、横竖屏和多窗口效果。
+在 HYGallery 工作区选择 iOS 模拟器并按 `⌘U`，即可运行 `HYUIKitTests` 中的[设计测试](Tests/HYDesignTests/DesignTests.swift)、[Button 测试](Tests/HYUIButtonTests/ButtonTests.swift)、[Alert 测试](Tests/HYUIAlertTests/AlertTests.swift)、[Sheet 测试](Tests/HYUISheetTests/SheetTests.swift)、[列表测试](Tests/HYUIListViewTests) 和 [Toast 测试](Tests/HYUIToastTests/ToastTests.swift)。最终仍需在运行环境确认资源查找、转场、辅助功能、横竖屏和多窗口效果。

@@ -1,33 +1,231 @@
 import UIKit
 @_exported import HYUIDesign
 
-/// 使用统一设计配置的原生按钮。支持标题换行、最小触控高度和加载状态。
+/// 使用页面设计快照的原生按钮。支持多行标题、图文排列和居中加载。
 @MainActor
 public final class HYButton: UIButton {
-    /// 与弹层共用按钮语义，避免弹层依赖整个按钮子库。
     public typealias Role = HYButtonRole
 
-    /// 显示活动指示器并阻止连点。恢复为 `false` 会重新启用按钮。
+    /// 横排随书写方向镜像。只有图片和文字同时存在时才保留间距。
+    public enum ImagePosition { case leading, trailing, top, bottom }
+
+    /// 拖出、重新进入及取消触摸时，按 UIKit 的实际高亮状态通知宿主。
+    public var onHighlight: ((Bool) -> Void)?
+
+    /// 设为 false 时使用当前设计配置的固定圆角。
+    public var usesCapsuleShape: Bool {
+        didSet { if oldValue != usesCapsuleShape { applyShape() } }
+    }
+
+    /// 加载时保留图文占位，阻止重复触发。结束时遵循宿主最近一次设置的可用状态。
     public var loading = false {
         didSet {
-            configuration?.showsActivityIndicator = loading
-            isEnabled = !loading
+            guard loading != oldValue else { return }
+            if loading {
+                // 提交中的底色保持不变，避免系统禁用态覆盖玻璃主题色。
+                previousAutomaticUpdates = automaticallyUpdatesConfiguration
+                automaticallyUpdatesConfiguration = false
+                super.isEnabled = false
+                showIndicator()
+            } else {
+                indicator?.layer.removeAnimation(forKey: rotationKey)
+                (indicator as? UIActivityIndicatorView)?.stopAnimating()
+                indicator?.removeFromSuperview()
+                indicator = nil
+                automaticallyUpdatesConfiguration = previousAutomaticUpdates
+                super.isEnabled = requestedEnabled
+                setNeedsUpdateConfiguration()
+            }
+            updateContentVisibility()
         }
     }
 
-    /// 创建按钮并绑定点击事件。
-    /// - Parameters:
-    ///   - title: 宿主已本地化的标题，同时用作无障碍标签。
-    ///   - role: 主操作、次要操作、危险操作或取消。
-    ///   - design: 当前页面的配置快照，默认使用项目配置。
-    ///   - action: 点击时执行。若页面持有按钮，建议弱引用页面。
+    public override var isEnabled: Bool {
+        get { super.isEnabled }
+        set {
+            requestedEnabled = newValue
+            if !loading { super.isEnabled = newValue }
+        }
+    }
+
+    public override var isHighlighted: Bool {
+        didSet {
+            if oldValue != isHighlighted { onHighlight?(isHighlighted) }
+        }
+    }
+
+    private let design: HYDesign
+    private let styleRole: Role
+    private var requestedEnabled = true
+    private var previousAutomaticUpdates = true
+    private var indicator: UIView?
+    private let rotationKey = "HYButton.rotation"
+
+    /// 创建文字按钮。主操作和危险操作使用强调色，次要和取消使用中性底色。
     public init(_ title: String, role: Role = .primary, design: HYDesign = .current,
                 action: @escaping () -> Void) {
+        self.design = design
+        self.styleRole = role
+        usesCapsuleShape = design.theme.material == .automatic || design.theme.material == .glass
         super.init(frame: .zero)
-        configuration = design.buttonStyle(title, role: role)
+        applyStyle(title: title)
         accessibilityLabel = title
         heightAnchor.constraint(greaterThanOrEqualToConstant: design.components.button.height).isActive = true
-        addAction(UIAction { _ in action() }, for: .touchUpInside)
+        addAction(UIAction { [weak self] _ in
+            guard let self, self.isEnabled, !self.loading else { return }
+            action()
+        }, for: .touchUpInside)
+        let center = NotificationCenter.default
+        center.addObserver(self, selector: #selector(refreshStyle),
+                           name: UIAccessibility.reduceTransparencyStatusDidChangeNotification, object: nil)
+        center.addObserver(self, selector: #selector(updateMotion),
+                           name: UIAccessibility.reduceMotionStatusDidChangeNotification, object: nil)
     }
+
+    /// 图文按钮。图片加载失败时自动收起间距。
+    public convenience init(_ title: String, image: UIImage?, position: ImagePosition = .leading,
+                            spacing: CGFloat = 8, role: Role = .primary, design: HYDesign = .current,
+                            action: @escaping () -> Void) {
+        self.init(title, role: role, design: design, action: action)
+        setContentImage(image, position: position, spacing: spacing)
+    }
+
+    /// 纯图标按钮。读屏名称由调用方提供，触控宽度至少为 44 pt。
+    public convenience init(image: UIImage, accessibilityLabel: String, role: Role = .secondary,
+                            design: HYDesign = .current, action: @escaping () -> Void) {
+        self.init("", image: image, role: role, design: design, action: action)
+        self.accessibilityLabel = accessibilityLabel
+        configuration?.contentInsets = .zero
+        widthAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+    }
+
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+    /// 调整图片及其相对标题的位置，传 nil 移除图片。
+    public func setContentImage(_ image: UIImage?, position: ImagePosition = .leading, spacing: CGFloat = 8) {
+        guard var style = configuration else { return }
+        style.image = image
+        switch position {
+        case .leading: style.imagePlacement = .leading
+        case .trailing: style.imagePlacement = .trailing
+        case .top: style.imagePlacement = .top
+        case .bottom: style.imagePlacement = .bottom
+        }
+        let hasTitle = !(style.title ?? "").isEmpty
+        style.imagePadding = image != nil && hasTitle ? max(0, spacing) : 0
+        configuration = style
+    }
+
+    @objc private func refreshStyle() {
+        applyStyle(title: configuration?.title ?? "")
+    }
+
+    private func applyStyle(title: String) {
+        let base = design.buttonStyle(title, role: styleRole)
+        var style = base
+        #if compiler(>=6.2)
+        if #available(iOS 26, *), !UIAccessibility.isReduceTransparencyEnabled,
+           design.theme.material == .automatic || design.theme.material == .glass {
+            let strong = styleRole == .primary || styleRole == .destructive
+            style = strong ? .prominentGlass() : .glass()
+            if strong {
+                // 与贴底面板保持一致，深色模式下也用深底搭配浅色标题。
+                let light = UITraitCollection(userInterfaceStyle: .light)
+                style.baseBackgroundColor = base.baseBackgroundColor?.resolvedColor(with: light)
+                style.baseForegroundColor = base.baseForegroundColor?.resolvedColor(with: light)
+            } else {
+                style.baseForegroundColor = base.baseForegroundColor
+            }
+        }
+        #endif
+        style.title = title.isEmpty ? nil : title
+        style.titleAlignment = .center
+        style.titleLineBreakMode = .byWordWrapping
+        style.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { [design] attributes in
+            var result = attributes
+            result.font = design.font(HYFont.size(16).medium)
+            return result
+        }
+        style.contentInsets = configuration?.contentInsets ?? .init(top: 10, leading: 16, bottom: 10, trailing: 16)
+        if let current = configuration {
+            style.image = current.image
+            style.imagePlacement = current.imagePlacement
+            style.imagePadding = current.imagePadding
+            if let attributed = current.attributedTitle { style.attributedTitle = attributed }
+            style.subtitle = current.subtitle
+        }
+        configuration = style
+        applyShape()
+        indicator?.tintColor = style.baseForegroundColor
+        (indicator as? UIActivityIndicatorView)?.color = style.baseForegroundColor
+        updateContentVisibility()
+    }
+
+    private func applyShape() {
+        guard var style = configuration else { return }
+        style.cornerStyle = usesCapsuleShape ? .capsule : .fixed
+        if !usesCapsuleShape { style.background.cornerRadius = design.components.button.cornerRadius }
+        configuration = style
+    }
+
+    private func showIndicator() {
+        let view: UIView
+        if let image = HYDesign.buttonLoadingImage(scale: traitCollection.displayScale) {
+            let ring = UIImageView(image: image)
+            ring.contentMode = .scaleAspectFit
+            ring.bounds.size = CGSize(width: 24, height: 24)
+            view = ring
+        } else {
+            let spinner = UIActivityIndicatorView(style: .medium)
+            spinner.hidesWhenStopped = false
+            view = spinner
+        }
+        view.accessibilityIdentifier = "HYButton.loading"
+        view.isAccessibilityElement = false
+        view.isUserInteractionEnabled = false
+        view.tintAdjustmentMode = .normal
+        view.tintColor = configuration?.baseForegroundColor
+        view.center = CGPoint(x: bounds.midX, y: bounds.midY)
+        indicator = view
+        addSubview(view)
+        updateMotion()
+    }
+
+    @objc private func updateMotion() {
+        guard let indicator else { return }
+        let animate = design.animation.enabled && !UIAccessibility.isReduceMotionEnabled
+        if let spinner = indicator as? UIActivityIndicatorView {
+            spinner.color = indicator.tintColor
+            if animate { spinner.startAnimating() } else { spinner.stopAnimating() }
+            return
+        }
+        indicator.layer.removeAnimation(forKey: rotationKey)
+        guard animate else { return }
+        let rotation = CABasicAnimation(keyPath: "transform.rotation.z")
+        rotation.toValue = 2 * Double.pi
+        rotation.duration = 1
+        rotation.repeatCount = .greatestFiniteMagnitude
+        rotation.isRemovedOnCompletion = false
+        indicator.layer.add(rotation, forKey: rotationKey)
+    }
+
+    private func updateContentVisibility() {
+        // 保留原有布局，长标题加载前后高度相同。
+        let opacity: CGFloat = loading ? 0 : 1
+        titleLabel?.alpha = opacity
+        subtitleLabel?.alpha = opacity
+        imageView?.alpha = opacity
+    }
+
+    public override func layoutSubviews() {
+        super.layoutSubviews()
+        guard let indicator else { return }
+        updateContentVisibility()
+        indicator.center = CGPoint(x: bounds.midX, y: bounds.midY)
+    }
+
+    public override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window != nil { updateMotion() }
+    }
 }
