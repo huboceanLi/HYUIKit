@@ -199,8 +199,8 @@ public struct HYDesign: Codable {
         font: .init(defaultFamily: "system", families: [:], dynamicType: true),
         metrics: .init(margin: 16, radius: 12, spacing: 8),
         components: .init(
-            alert: .init(buttonLayout: .automatic, maxWidth: 320, maxHeightRatio: 0.7,
-                         cornerRadius: 16, actions: .init(height: 48, spacing: 8)),
+            alert: .init(buttonLayout: .automatic, maxWidth: 300, maxHeightRatio: 0.7,
+                         cornerRadius: 34, actions: .init(height: 48, spacing: 10)),
             sheet: .init(maxWidth: 420, cornerRadius: 16, grabber: true),
             toast: .init(duration: 3, maxCount: 1, cornerRadius: 20),
             button: .init(height: 48, cornerRadius: 12, backgroundColor: "primary"),

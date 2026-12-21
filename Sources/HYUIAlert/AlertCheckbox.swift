@@ -1,0 +1,144 @@
+import UIKit
+import HYUIDesign
+import HYUIOverlay
+
+/// 居中弹窗的可选项。点击整行切换，使用 isSelected 读取状态，用户操作发送 valueChanged。
+@MainActor
+public final class HYAlertCheckbox: UIControl {
+    private let check = UIImageView()
+    private let ring = UIImageView()
+    private let animates: Bool
+    private weak var handle: HYOverlayHandle?
+    private var actionIndex: Int?
+    private var animatedChange = false
+    private var revision = 0
+
+    /// 文案由宿主本地化。selected 控制初始勾选状态，默认不勾选。
+    public init(_ title: String, selected: Bool = false, design: HYDesign = .current) {
+        animates = design.animation.enabled
+        super.init(frame: .zero)
+        isAccessibilityElement = true
+        accessibilityLabel = title
+        let icon = UIView()
+        let label = design.label(title, HYFont.f17.regular, color: .textSecondary)
+        label.textAlignment = .natural
+        for child in [icon, label] {
+            child.translatesAutoresizingMaskIntoConstraints = false
+            child.isUserInteractionEnabled = false
+            addSubview(child)
+        }
+        for image in [ring, check] {
+            image.frame = CGRect(x: 0, y: 0, width: 20, height: 20)
+            image.contentMode = .scaleAspectFit
+            icon.addSubview(image)
+        }
+        if let bundle = HYAlert.resources {
+            check.image = UIImage(named: "HYAlertChecked", in: bundle, compatibleWith: traitCollection)?.withRenderingMode(.alwaysOriginal)
+            ring.image = UIImage(named: "HYAlertUnchecked", in: bundle, compatibleWith: traitCollection)?.withRenderingMode(.alwaysTemplate)
+        }
+        if check.image == nil { check.image = UIImage(systemName: "checkmark.circle.fill") }
+        if ring.image == nil { ring.image = UIImage(systemName: "circle") }
+        check.tintColor = design.color(.primary)
+        ring.tintColor = UIColor { traits in
+            traits.userInterfaceStyle == .dark ? UIColor(white: 1, alpha: 64 / 255) : UIColor(white: 18 / 255, alpha: 77 / 255)
+        }
+        NSLayoutConstraint.activate([
+            icon.leadingAnchor.constraint(equalTo: leadingAnchor),
+            icon.centerYAnchor.constraint(equalTo: centerYAnchor),
+            icon.widthAnchor.constraint(equalToConstant: 20),
+            icon.heightAnchor.constraint(equalToConstant: 20),
+            label.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: 10),
+            label.trailingAnchor.constraint(equalTo: trailingAnchor),
+            label.topAnchor.constraint(equalTo: topAnchor),
+            label.bottomAnchor.constraint(equalTo: bottomAnchor),
+            heightAnchor.constraint(greaterThanOrEqualToConstant: 22)
+        ])
+        isSelected = selected
+        update(animated: false)
+        addAction(UIAction { [weak self] _ in self?.toggleSelection() }, for: .touchUpInside)
+    }
+
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+    /// 将勾选状态同步到指定操作，绑定时立即生效。未绑定时可作为普通可选项读取。
+    public func bind(to handle: HYOverlayHandle?, actionAt index: Int) {
+        self.handle = handle
+        actionIndex = index
+        handle?.setActionEnabled(isSelected, at: index)
+    }
+
+    public override var isSelected: Bool {
+        didSet {
+            guard oldValue != isSelected else { return }
+            if let actionIndex { handle?.setActionEnabled(isSelected, at: actionIndex) }
+            update(animated: animatedChange)
+        }
+    }
+
+    /// 单行布局保留紧凑高度，点击热区向上下的空白处扩展。
+    public override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        bounds.insetBy(dx: 0, dy: -max(0, 44 - bounds.height) / 2).contains(point)
+    }
+
+    private func toggleSelection() {
+        guard isEnabled, isUserInteractionEnabled else { return }
+        animatedChange = true
+        isSelected.toggle()
+        animatedChange = false
+        sendActions(for: .valueChanged)
+    }
+
+    public override func accessibilityActivate() -> Bool {
+        guard isEnabled, isUserInteractionEnabled else { return false }
+        toggleSelection()
+        return true
+    }
+
+    // 只替换两张图片自己的动画。快速反复点击时，过期回调不能覆盖最后一次选择。
+    private func update(animated: Bool) {
+        accessibilityTraits = isSelected ? [.button, .selected] : .button
+        revision &+= 1
+        let current = revision
+        finishAnimation()
+        guard animated, animates, !UIAccessibility.isReduceMotionEnabled else { return }
+        check.isHidden = false
+        ring.isHidden = false
+        let duration = isSelected ? 0.3 : 0.2
+        CATransaction.begin()
+        CATransaction.setCompletionBlock { [weak self] in
+            guard let self, revision == current else { return }
+            finishAnimation()
+        }
+        let scale = CAKeyframeAnimation(keyPath: "transform.scale")
+        scale.values = isSelected ? [0.9, 0.9, 1.1, 1] : [1, 0.9]
+        scale.keyTimes = isSelected ? [0, NSNumber(value: 1.0 / 3), NSNumber(value: 2.0 / 3), 1] : [0, 1]
+        add(scale, to: check, duration: duration)
+        if isSelected {
+            let opacity = CAKeyframeAnimation(keyPath: "opacity")
+            opacity.values = [0, 1, 1]
+            opacity.keyTimes = [0, NSNumber(value: 0.05 / duration), 1]
+            opacity.calculationMode = .discrete
+            add(opacity, to: check, duration: duration)
+        }
+        let outline = CABasicAnimation(keyPath: "transform.scale")
+        outline.fromValue = isSelected ? 1 : 0
+        outline.toValue = isSelected ? 0 : 1
+        add(outline, to: ring, duration: duration)
+        CATransaction.commit()
+    }
+
+    private func add(_ animation: CAPropertyAnimation, to image: UIImageView, duration: TimeInterval) {
+        animation.duration = duration
+        animation.fillMode = .forwards
+        animation.isRemovedOnCompletion = false
+        image.layer.add(animation, forKey: animation.keyPath)
+    }
+
+    private func finishAnimation() {
+        check.isHidden = !isSelected
+        ring.isHidden = isSelected
+        check.layer.removeAnimation(forKey: "opacity")
+        check.layer.removeAnimation(forKey: "transform.scale")
+        ring.layer.removeAnimation(forKey: "transform.scale")
+    }
+}

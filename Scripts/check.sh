@@ -62,6 +62,8 @@ for design in [base, a, b] {
 precondition(a.components.alert.buttonLayout == .horizontal && a.components.button.cornerRadius == 6)
 precondition(b.components.alert.buttonLayout == .vertical && b.components.button.cornerRadius == 20)
 precondition(base.components.alert.buttonLayout == .automatic && base.components.button.cornerRadius == 12)
+precondition(base.components.alert.maxWidth == 300 && base.components.alert.cornerRadius == 34)
+precondition(base.components.alert.maxHeightRatio == 0.7 && base.components.alert.actions.height == 48)
 precondition(a.components.toast.duration == 2 && b.components.toast.duration == 4)
 precondition(a.palette["primary"]?.dark != b.palette["primary"]?.dark)
 let valid = ##"{"colors":{"Brand_1":{"light":"#102030"}},"components":{"toast":{"duration":2}}}"##

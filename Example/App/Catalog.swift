@@ -8,7 +8,7 @@ final class Catalog: GalleryPage {
         addThemeControls()
         section("反馈组件", [
             link(ToastGallery.self, "HYToast", "消息提示 · 样式、布局、队列、交互与避让", "text.bubble"),
-            link(AlertGallery.self, "HYAlert", "确认弹窗与提交重试", "exclamationmark.bubble"),
+            link(AlertGallery.self, "HYAlert", "确认、图文、输入校验与提交重试", "exclamationmark.bubble"),
             link(SheetGallery.self, "HYSheet", "底部操作列表与内容面板", "rectangle.bottomthird.inset.filled")
         ], gap: 2)
         section("基础组件", [

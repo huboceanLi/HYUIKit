@@ -7,6 +7,7 @@
 两套工程共用 [App.swift](../Example/App/App.swift)、[组件目录](../Example/App/Catalog.swift)、[页面与窗口设置](../Example/App/GalleryPage.swift) 和两份增量配置。选择一种方式预览，同一 target 只接入一种包管理方式。
 
 - [Toast 专页](../Example/App/ToastGallery.swift) 使用主 Bundle 的 `toast_mute.json` 演示自定义动画。该文件只打包进示例 App，内置动画仍由组件资源包提供。
+- [Alert 专页](../Example/App/AlertGallery.swift) 提供 13 个弹窗示例，可切换主题、外观、材质、双按钮排列和遮罩行为。
 - [其他组件页](../Example/App/ComponentExamples.swift) 提供独立操作入口。[名片示例](../Example/App/Gallery.swift) 保留完整交互流程。
 - 新增示例时在目录注册页面，将源码和资源分别加入两个 App target 的编译和资源阶段。
 
@@ -38,13 +39,20 @@ git diff --check
 
 [基础检查](../Scripts/check.sh) 使用合成几何和模拟资源路径验证配置、布局与状态。[类型检查](../Scripts/typecheck.sh) 首次运行时由 SwiftPM 下载 Lottie，随后检查两个平台的模块、示例以及 iOS 测试源码。[Pod 检查](../Scripts/check-pods.sh) 在 .build 内安装不同依赖组合，并对示例执行 `pod install --deployment`。后两项会写入本地生成文件。
 
-完整 App 链接、运行时资源查找、[设计测试](../Tests/HYDesignTests/DesignTests.swift) 和 [Toast 测试](../Tests/HYUIToastTests/ToastTests.swift) 执行和设备交互需要另行验证。
+完整 App 链接、运行时资源查找、[设计测试](../Tests/HYDesignTests/DesignTests.swift)、[Alert 测试](../Tests/HYUIAlertTests/AlertTests.swift)、[Toast 测试](../Tests/HYUIToastTests/ToastTests.swift) 和设备交互需要另行验证。
 
 ## 界面回归场景
 
 | 操作 | 预期 |
 |---|---|
 | 两个窗口分别选择不同配置，开关本页 24 pt 圆角 | 品牌色与圆角互不影响，关闭后恢复当前主题的值 |
+| HYAlert → 长正文滚动，切换横竖屏和大字号 | 正文可滚动，空间充足时操作保持可见，窗口极矮时仍可滚到操作区 |
+| 勾选后启用确认，连续点击圆环和文字，勾选后提交 | 确认按钮和读屏状态与最后一次勾选同步，提交时显示 18 pt 圆环，勾选和取消暂时锁定 |
+| 可选勾选与提交重试，修改默认选中状态再提交 | 未勾选也可提交，失败后保留选择，淡出时立即重试仍能显示圆环 |
+| 对比危险操作与提交失败重试 | 24 pt 圆环居中替换标题，颜色跟随操作，按钮高度不变。首次失败后标题恢复，再次提交成功关闭 |
+| 依次选择玻璃、模糊、实色，检查浅色、深色、降低透明度和减弱动态效果 | 卡片与操作区共用同一层材质，转场无重复淡入，降低透明度后回退实色 |
+| 开启点遮罩关闭，分别在普通确认和提交中点击遮罩 | 普通确认只回传遮罩关闭，提交中保持展示，失败后禁用项仍不可点 |
+| 进入主动关闭示例并立即提交 | 3 秒后只回传一次主动关闭，迟到的结果不恢复弹窗 |
 | Duo 外屏、内屏竖向、内屏横向之间切换，编辑期间弹出键盘 | 保留输入和开关状态，键盘不改变方向判断 |
 | HYToast → 样式，依次测试内置动画、静音动画和缺失资源，开启减弱动态效果再试 | 动画只播放一次，减弱动态效果时直接显示终帧，资源缺失时显示信息图标 |
 | HYToast → 队列，先放入常驻与等待项，再点替换或清空 | 原有两条消息均不再出现 |

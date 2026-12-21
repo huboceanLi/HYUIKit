@@ -32,7 +32,8 @@ assert required == names, (required, names)
 assert len({s['version'] for s in specs}) == 1
 has_toast = 'HYUIToast' in names
 owners = {s['name'] for s in specs if s.get('resource_bundles')}
-assert owners == ({'HYUIDesign', 'HYUIToast'} if has_toast else {'HYUIDesign'})
+assert owners == names & {'HYUIDesign', 'HYUIToast', 'HYUIAlert'}
+has_alert = 'HYUIAlert' in names
 # 公共模块仍只交付一份 Design 默认文件，动画和 Lottie 仅随 Toast 安装。
 installed = set(re.findall(r'^  - ([\w-]+) \(', (folder/'Podfile.lock').read_text().split('DEPENDENCIES:')[0], re.M))
 assert installed == names | ({'lottie-ios'} if has_toast else set()), installed
@@ -42,6 +43,11 @@ assert 'Gallery.swift in Sources' not in project
 for icon in ('Success', 'Warning', 'Error'):
     assert project.count(f'HYToast{icon}.json in Resources */ =') == int(has_toast)
 assert ('HYUIToastResources.bundle' in project) == has_toast
+assert ('HYUIAlertResources.bundle' in project) == has_alert
+for state in ('Checked', 'Unchecked', 'Loading'):
+    for scale in (2, 3):
+        name = f'HYAlert{state}@{scale}x.png'
+        assert project.count(name + ' in Resources */ =') == int(has_alert), name
 for s in specs:
     for source in Path('Sources',s['name']).glob('*.swift'):
         assert source.name+' in Sources' in project, source

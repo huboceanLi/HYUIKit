@@ -11,7 +11,7 @@
 | HYUIKit | Design 和六个 UI 子库 | 只编译 [Exports.swift](../Sources/HYUIKit/Exports.swift)，统一导出公开入口 |
 | HYUIButton、HYUIInput | Design | 原生按钮和输入框 |
 | HYUIToast | Design、Lottie | 按容器排队的提示及独立动画资源包 |
-| HYUIAlert | Design、Overlay | 居中弹窗和自定义内容 |
+| HYUIAlert | Design、Overlay | 居中弹窗、勾选控件、勾选和提交图标 |
 | HYUISheet | Design、Overlay、Presentation | 系统面板、宽窗口锚定面板和贴底操作 |
 | HYUINavigation | Design、Presentation | 系统导航栏、入栈和分栏详情 |
 | HYUIOverlay | Design、Core | 操作按钮、弹层生命周期和异步提交 |
@@ -29,6 +29,12 @@
 4. `HYDesign.load(overrides:)` 从库默认值派生快照。要继承项目配置，使用 `project.applying(overrides:)`。窗口或页面将快照通过 `design:` 传给组件，单次参数优先。
 
 示例中的琥珀、森林主题各自保存在子目录，实际宿主只需按需提供一份增量文件。字体注册、主题模式应用和文案本地化由宿主负责。
+
+## Alert 的展示流程
+
+[HYAlert](../Sources/HYUIAlert/Alert.swift) 从当前控制器展示卡片。[勾选控件](../Sources/HYUIAlert/AlertCheckbox.swift) 通过弱引用绑定指定操作，选中状态先于动画更新。勾选和提交图标只随 Alert 安装，通过 SwiftPM 模块或 CocoaPods 的 HYUIAlertResources.bundle 读取。Alert 提供圆环图片和尺寸，Overlay 在提交按钮上播放旋转动画，标题保留布局和读屏标签。贴底卡片仍用系统指示器。
+
+居中弹窗由一个 UIVisualEffectView 承载内容和操作区，遮罩作为同级视图单独渐变。入场只缩放卡片，退出时淡出所属窗口的临时快照，保持玻璃层及其祖先的透明度为 1。禁用动画和减弱动态效果时跳过自定义转场。
 
 ## Toast 的展示流程
 

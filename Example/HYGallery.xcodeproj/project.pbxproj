@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		118D7994E4F13C4EE7B47CBF /* ComponentExamples.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51DE6C2564ED3C005C2746B9 /* ComponentExamples.swift */; };
+		31FC35A66AFB32C9AAA55F22 /* AlertGallery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0ED511E227032DA4C0E3DD7F /* AlertGallery.swift */; };
 		6706F6B52932AC072A586604 /* Design in Resources */ = {isa = PBXBuildFile; fileRef = 819C52D0E7B281D549A22FC5 /* Design */; };
 		6EFD7D12CA4306DA6B70C812 /* GalleryPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 634CD971BF4FFEC0F93F5447 /* GalleryPage.swift */; };
 		714D2D3DB11BC934EFEB662C /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = 116511B9DFDCF0DA69A595B5 /* App.swift */; };
@@ -19,6 +20,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		0ED511E227032DA4C0E3DD7F /* AlertGallery.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AlertGallery.swift; sourceTree = "<group>"; };
 		0F274603881805DE9451BBC2 /* toast_mute.json */ = {isa = PBXFileReference; includeInIndex = 1; path = toast_mute.json; sourceTree = "<group>"; };
 		116511B9DFDCF0DA69A595B5 /* App.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
 		1848C121FF47D5FD04878BE9 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -87,6 +89,7 @@
 				51DE6C2564ED3C005C2746B9 /* ComponentExamples.swift */,
 				D32907B11D27661BCA6891AE /* ToastGallery.swift */,
 				0F274603881805DE9451BBC2 /* toast_mute.json */,
+				0ED511E227032DA4C0E3DD7F /* AlertGallery.swift */,
 			);
 			name = App;
 			path = App;
@@ -171,6 +174,7 @@
 				E7A45AE6DAB624F7B4F62529 /* Catalog.swift in Sources */,
 				118D7994E4F13C4EE7B47CBF /* ComponentExamples.swift in Sources */,
 				FA1ED32C62A749E0B80DBDCB /* ToastGallery.swift in Sources */,
+				31FC35A66AFB32C9AAA55F22 /* AlertGallery.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

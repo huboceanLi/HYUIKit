@@ -14,6 +14,8 @@ HYUIKit 采用 [Proprietary 专有许可](LICENSE)，仅限公司内部使用。
 
 HYGallery 可独立运行。首页按反馈组件、基础组件、导航与转场、设计系统、综合示例分组。在顶部切换「库默认」「琥珀」「森林」和明暗模式，当前窗口内的页面共享选择。
 
+进入「反馈组件 → HYAlert」可体验 [13 个弹窗示例](Example/App/AlertGallery.swift)。在页面顶部切换材质、双按钮排列和遮罩行为，再测试长文、勾选、输入、提交和关闭。
+
 进入「反馈组件 → HYToast」可使用 35 个测试入口。修改顶部输入框里的文案后，可直接显示或到「布局」组合预览。右上角可清空当前提示与等待队列。
 
 | 分类 | 测试内容 |
@@ -98,6 +100,29 @@ let input = HYInput.make(placeholder: "姓名")
 ```
 
 只装提示子库时使用 `import HYUIToast`，调用方式保持一致。总库通过 [Exports.swift](Sources/HYUIKit/Exports.swift) 导出组件。这里使用 Swift 的 `@_exported import`，升级编译器时需回归导入行为。
+
+## Alert 居中弹窗
+
+使用 `import HYUIKit` 或单装后使用 `import HYUIAlert`。从当前可见的控制器展示，操作下标从 0 开始，顺序与传入的数组一致。普通弹窗可以继续省略 `options`。
+
+```swift
+let choice = HYAlertCheckbox("我已阅读并同意以上说明")
+let handle = HYAlert.show(
+    from: self, title: "确认阅读", message: "请先勾选下方选项，再点击确认。",
+    content: choice, layout: .vertical,
+    options: .init(titleAlignment: .natural, messageAlignment: .natural),
+    actions: [HYAction("确认", role: .primary), HYAction("取消", role: .cancel)]
+)
+choice.bind(to: handle, actionAt: 0)
+```
+
+- [HYAlertCheckbox](Sources/HYUIAlert/AlertCheckbox.swift) 支持整行点击和多行文案。绑定时立即同步按钮状态。可选项省略绑定即可，在提交时读取 `choice.isSelected`。CocoaPods 宿主首次升级需重新执行 `pod install`，以引入新增的控件和 `HYUIAlertResources.bundle`。
+- `theme.material` 设为 `automatic` 或 `glass` 时，使用 iOS 26 SDK 及以上构建的弹窗在支持的系统上采用交互式液态玻璃，旧系统回退到系统模糊。`blur` 强制模糊，`solid` 或系统开启降低透明度时使用实色。整张卡片共用一层材质，按钮使用无描边胶囊。
+- `HYAlertOptions` 可指定顶部图片、正文对齐和富文本。`attributedMessage` 优先于普通正文。自定义内容须有可计算的高度，且尚未挂到其他视图上。宿主忙碌、内容已挂载或没有操作项时返回 `nil`。
+- `.dismiss` 在关闭后执行回调，`.keepOpen` 执行操作并保留弹窗，`.submit` 异步返回 `nil` 表示成功，返回错误文案时允许原地重试。提交期间禁用操作，失败后按每个按钮的启用状态恢复。
+- 提交时，按钮标题切换为同色的居中圆环，每秒旋转一圈。普通弹窗使用 24 pt 圆环，直接传入 `HYAlertCheckbox` 作为 `content` 时使用 18 pt 圆环和 0.45 秒淡入淡出。关闭动画或开启「减弱动态效果」时显示静态圆环。
+- 默认点击遮罩不会退出。开启 `dismissOnBackdrop` 后点击遮罩只通知 `onClose(.backdrop)`，提交期间忽略遮罩和取消操作。调用 `handle?.close()` 可主动关闭并取消提交任务。回调中引用页面或句柄时使用弱引用。
+- 默认宽度上限从 320 pt 调整到 300 pt，圆角从 24 pt 调整到 34 pt。需要保留原尺寸的宿主可在 `components.alert` 中覆盖 `maxWidth` 和 `cornerRadius`。长正文优先在按钮上方滚动，空间紧张时整卡滚动。
 
 ## Toast 提示
 
@@ -205,4 +230,4 @@ HYToast.show("完成", in: view, design: page, duration: 5)
 - `./Scripts/check.sh` 检查工程格式、配置合并、字段错误、主题隔离、折叠布局和提交状态。
 - `./Scripts/check-pods.sh` 使用本地 CocoaPods 检查单装、组合、总库依赖和资源归属，并复核示例锁文件。
 - `./Scripts/typecheck.sh` 使用本机 SDK 对 iOS 和 Mac Catalyst 的模块、示例及测试源码做 Swift 类型检查。
-- [设计测试](Tests/HYDesignTests/DesignTests.swift) 和 [Toast 测试](Tests/HYUIToastTests/ToastTests.swift) 另行执行。最终仍需在运行环境确认资源查找、转场、辅助功能、横竖屏和多窗口效果。
+- [设计测试](Tests/HYDesignTests/DesignTests.swift)、[Alert 测试](Tests/HYUIAlertTests/AlertTests.swift) 和 [Toast 测试](Tests/HYUIToastTests/ToastTests.swift) 另行执行。最终仍需在运行环境确认资源查找、转场、辅助功能、横竖屏和多窗口效果。

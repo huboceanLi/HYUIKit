@@ -47,40 +47,6 @@ final class InputGallery: GalleryPage {
     }
 }
 
-final class AlertGallery: GalleryPage {
-    override func render() {
-        nav.configure(title: "HYAlert")
-        section("居中弹窗", [
-            row("确认操作", icon: "checkmark.circle") { [weak self] _ in self?.confirm() },
-            row("提交失败与重试", icon: "arrow.clockwise") { [weak self] _ in self?.retry() }
-        ])
-    }
-
-    private func confirm() {
-        HYAlert.show(from: self, design: design, title: "确认操作", message: "确认后会显示提示。", actions: [
-            HYAction("取消", role: .cancel),
-            HYAction("确认", role: .primary, behavior: .dismiss { [weak self] in self?.notify("已确认") })
-        ])
-    }
-
-    private func retry() {
-        var first = true
-        HYAlert.show(from: self, design: design, title: "模拟提交", message: "第一次会失败，再次提交即可成功。", actions: [
-            HYAction("取消", role: .cancel),
-            HYAction("提交", role: .primary, behavior: .submit {
-                try? await Task.sleep(nanoseconds: 800_000_000)
-                if first {
-                    first = false
-                    return "模拟网络异常，请再次提交"
-                }
-                return nil
-            })
-        ]) { [weak self] reason in
-            if case .action = reason { self?.notify("提交成功") }
-        }
-    }
-}
-
 final class SheetGallery: GalleryPage {
     override func render() {
         nav.configure(title: "HYSheet")

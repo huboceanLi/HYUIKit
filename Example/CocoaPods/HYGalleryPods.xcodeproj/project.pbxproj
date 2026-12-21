@@ -14,6 +14,7 @@
 		882A2FC67B17DBB61E09494A /* Design in Resources */ = {isa = PBXBuildFile; fileRef = E32083DCAA537963B1409718 /* Design */; };
 		B6FD7F2B9AD8664F586CC69C /* Catalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9ADFB0AB916CE8787D236600 /* Catalog.swift */; };
 		C92CE47FA2DC72AA5BA3C384 /* GalleryPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40C95A5722EF93280FDD1DDD /* GalleryPage.swift */; };
+		D5487A77D80EA2E82777C9F6 /* AlertGallery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 502ECFF13DED064E470A54D0 /* AlertGallery.swift */; };
 		EB0259C06B1766608677EF72 /* Pods_HYGalleryPods.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 9726EFFE16B3579CBD42D533 /* Pods_HYGalleryPods.framework */; };
 		F5319B13D2B46C60C771E73B /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27AB50BB653E9EEF749C6504 /* App.swift */; };
 /* End PBXBuildFile section */
@@ -24,6 +25,7 @@
 		27AB50BB653E9EEF749C6504 /* App.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
 		2A8F9D680A5AF606E7A4BDED /* Pods-HYGalleryPods.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-HYGalleryPods.debug.xcconfig"; path = "Target Support Files/Pods-HYGalleryPods/Pods-HYGalleryPods.debug.xcconfig"; sourceTree = "<group>"; };
 		40C95A5722EF93280FDD1DDD /* GalleryPage.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GalleryPage.swift; sourceTree = "<group>"; };
+		502ECFF13DED064E470A54D0 /* AlertGallery.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AlertGallery.swift; sourceTree = "<group>"; };
 		5BB0ACF26E10A272960C85A1 /* ComponentExamples.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ComponentExamples.swift; sourceTree = "<group>"; };
 		5C876FCB89F251D65E42D7D4 /* Pods-HYGalleryPods.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-HYGalleryPods.release.xcconfig"; path = "Target Support Files/Pods-HYGalleryPods/Pods-HYGalleryPods.release.xcconfig"; sourceTree = "<group>"; };
 		8D06068A7669D1DDBD75F606 /* HYGalleryPods.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HYGalleryPods.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -102,6 +104,7 @@
 				5BB0ACF26E10A272960C85A1 /* ComponentExamples.swift */,
 				D55F239204F4EE26348D5ECB /* ToastGallery.swift */,
 				1513E5A357F4B1730DBC2B47 /* toast_mute.json */,
+				502ECFF13DED064E470A54D0 /* AlertGallery.swift */,
 			);
 			name = App;
 			path = ../App;
@@ -242,6 +245,7 @@
 				B6FD7F2B9AD8664F586CC69C /* Catalog.swift in Sources */,
 				29FE11F6BC048C6B63301088 /* ComponentExamples.swift in Sources */,
 				65C7D86698BCEE60924DA664 /* ToastGallery.swift in Sources */,
+				D5487A77D80EA2E82777C9F6 /* AlertGallery.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
