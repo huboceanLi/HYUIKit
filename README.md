@@ -2,6 +2,8 @@
 
 iPhone、iPad 和 Mac Catalyst 共用一份 UIKit 源码。部署基线为 iOS / Catalyst 15。CocoaPods 和 Swift Package 共用相同的模块名、默认配置与示例页面。本地开发时将 HYUIKit 与宿主项目放在同级目录。
 
+HYUIKit 采用 [Proprietary 专有许可](LICENSE)，仅限公司内部使用。
+
 当前版本用于本地开发。模块依赖与配置流程见[架构说明](Docs/Architecture.md)，工程检查、界面验收及发布前核对事项见[开发指南](Docs/Development.md)。
 
 ## 先看效果
