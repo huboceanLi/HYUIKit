@@ -1,6 +1,6 @@
 # HYUIKit 0.2.0 · 总库、独立组件及统一设计配置
 
-iPhone、iPad 和 Mac Catalyst 共用一份 UIKit 源码。部署基线为 iOS / Catalyst 15。组件库与 HYGallery 统一使用 CocoaPods。本地开发时将 HYUIKit 与宿主项目放在同级目录。
+iPhone、iPad 和 Mac Catalyst 共用一份 UIKit 源码。部署基线为 iOS / Catalyst 15。组件库与 HYGallery 统一使用 CocoaPods，ListView 按需选装。本地开发时将 HYUIKit 与宿主项目放在同级目录。
 
 HYUIKit 采用 [Proprietary 专有许可](LICENSE)，仅限公司内部使用。
 
@@ -18,7 +18,9 @@ open Example/HYGallery.xcworkspace
 在 Xcode 中选择 `HYGallery` Scheme，选中 iPhone、iPad 模拟器或 My Mac（Mac Catalyst），按 `⌘R` 运行。需要签名时使用自己的开发团队。
 从旧版更新后，请关闭旧窗口，重新安装依赖并打开上述工作区。
 
-HYGallery 可独立运行。首页按反馈组件、基础组件、导航与转场、设计系统、综合示例分组。在顶部切换「库默认」「琥珀」「森林」和明暗模式，当前窗口内的页面共享选择。
+HYGallery 可独立运行。首页按反馈组件、列表组件、基础组件、导航与转场、设计系统、综合示例分组。在顶部切换「库默认」「琥珀」「森林」和明暗模式，当前窗口内的页面共享选择。
+
+在 CocoaPods 示例中，进入「列表组件 → HYListView」打开阅读清单，或选「分组列表」直接体验组头吸顶、折叠和筛选。点右上角「样式」可切换标准、紧凑、卡片和分组布局，并在分组模式下开关「组头吸顶」。「左右侧滑」示例提供已读、静音和删除操作，可在样式中分别切换全滑、同一行双指与多行同时侧滑。阅读清单和样式控制器都使用 [HYListView](Docs/ListView.md)。
 
 进入「反馈组件 → HYAlert」可体验 [13 个弹窗示例](Example/App/AlertGallery.swift)。在页面顶部切换材质、双按钮排列和遮罩行为，再测试长文、勾选、输入、提交和关闭。
 
@@ -81,8 +83,10 @@ viewport.arrange(sections)
 ```ruby
 require_relative '../HYUIKit/Scripts/local_pods'
 
-# 以下调用放在现有 target 内，三种方式任选一种
+# 以下调用放在现有 target 内，按需选择一行
 hyui_pods 'HYUIKit'
+# hyui_pods 'HYUIKit/ListView'         # 仅列表
+# hyui_pods 'HYUIKit', 'HYUIKit/ListView'  # 默认组件和列表
 # hyui_pods 'HYUIToast'
 # hyui_pods 'HYUIButton', 'HYUIAlert'
 ```
@@ -103,7 +107,7 @@ let save = HYButton("保存") { /* 由宿主处理 */ }
 let input = HYInput.make(placeholder: "姓名")
 ```
 
-只装提示子库时使用 `import HYUIToast`，调用方式保持一致。总库通过 [Exports.swift](Sources/HYUIKit/Exports.swift) 导出组件。这里使用 Swift 的 `@_exported import`，升级编译器时需回归导入行为。
+只装提示子库时使用 `import HYUIToast`，调用方式保持一致。CocoaPods 通过 [Subspecs](Sources/HYUIKit/Subspecs) 分别导出所选模块。ListView 目前仅支持 CocoaPods。这里使用 Swift 的 `@_exported import`，升级编译器时需回归导入行为。
 
 ## Alert 居中弹窗
 
@@ -282,7 +286,7 @@ HYToast.show("完成", in: view, design: page, duration: 5)
 
 ### 早期五文件配置的迁移对照
 
-本节仅适用于使用过旧版 subspec 或五文件配置的宿主。原 `HYUIKit/Core`、`HYUIKit/UI` subspec 已改为独立 Pod。原 `HYCore`、`HYUI` 导入可按用途改为 `HYUICore`、`HYUIDesign` 或总库 `HYUIKit`。旧五文件加载格式已由单文件替代。
+本节仅适用于使用过旧版 subspec 或五文件配置的宿主。`HYUIKit/Core` 现在只导出独立的 `HYUICore`，原 `HYUIKit/UI` 请按所需组件改用独立 Pod 或总库。原 `HYCore`、`HYUI` 导入可按用途改为 `HYUICore`、`HYUIDesign` 或总库 `HYUIKit`。旧五文件加载格式已由单文件替代。
 
 | 旧字段 | 新文件中的位置 |
 |---|---|
@@ -305,6 +309,6 @@ HYToast.show("完成", in: view, design: page, duration: 5)
 
 - `./Scripts/check.sh` 检查工程格式、配置合并、字段错误、主题隔离、折叠布局和提交状态。
 - `./Scripts/check-pods.sh` 使用本地 CocoaPods 检查单装、组合、总库依赖和资源归属，并复核示例锁文件。
-- `./Scripts/typecheck.sh` 按示例锁文件安装依赖，检查 iOS 和 Mac Catalyst 模块及示例，并检查 iOS 测试源码。
+- `./Scripts/typecheck.sh` 按示例锁文件安装依赖，检查默认组件在 iOS 和 Mac Catalyst 上的模块及示例，以及相应的 iOS 测试源码。选装的列表组件及其测试通过 HYGallery 工作区验证。
 
-在 HYGallery 工作区选择 iOS 模拟器并按 `⌘U`，即可运行 `HYUIKitTests` 中的[设计测试](Tests/HYDesignTests/DesignTests.swift)、[Alert 测试](Tests/HYUIAlertTests/AlertTests.swift)、[Sheet 测试](Tests/HYUISheetTests/SheetTests.swift) 和 [Toast 测试](Tests/HYUIToastTests/ToastTests.swift)。最终仍需在运行环境确认资源查找、转场、辅助功能、横竖屏和多窗口效果。
+在 HYGallery 工作区选择 iOS 模拟器并按 `⌘U`，即可运行 `HYUIKitTests` 中的[设计测试](Tests/HYDesignTests/DesignTests.swift)、[Alert 测试](Tests/HYUIAlertTests/AlertTests.swift)、[Sheet 测试](Tests/HYUISheetTests/SheetTests.swift)、[列表测试](Tests/HYUIListViewTests) 和 [Toast 测试](Tests/HYUIToastTests/ToastTests.swift)。最终仍需在运行环境确认资源查找、转场、辅助功能、横竖屏和多窗口效果。

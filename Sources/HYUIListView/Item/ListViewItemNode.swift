@@ -1,0 +1,732 @@
+import Foundation
+import HYAsyncDisplayKit
+import HYSwiftSignalKit
+import UIKit
+
+public struct HYListViewItemAnimationOptions {
+    public let short: Bool
+    public let invertOffsetDirection: Bool
+
+    public init(short: Bool = false, invertOffsetDirection: Bool = false) {
+        self.short = short
+        self.invertOffsetDirection = invertOffsetDirection
+    }
+}
+
+struct HYListViewItemSpring {
+    let stiffness: CGFloat
+    let damping: CGFloat
+    let mass: CGFloat
+    var velocity: CGFloat = 0.0
+
+    init(stiffness: CGFloat, damping: CGFloat, mass: CGFloat) {
+        self.stiffness = stiffness
+        self.damping = damping
+        self.mass = mass
+    }
+}
+
+public struct HYListViewItemNodeLayout {
+    public let contentSize: CGSize
+    public let insets: UIEdgeInsets
+
+    public init() {
+        self.contentSize = CGSize()
+        self.insets = UIEdgeInsets()
+    }
+
+    public init(contentSize: CGSize, insets: UIEdgeInsets) {
+        self.contentSize = contentSize
+        self.insets = insets
+    }
+
+    public var size: CGSize {
+        return CGSize(
+            width: self.contentSize.width + self.insets.left + self.insets.right,
+            height: self.contentSize.height + self.insets.top + self.insets.bottom)
+    }
+}
+
+public enum HYListViewItemNodeVisibility: Equatable {
+    case none
+    case visible(CGFloat, CGRect)
+}
+
+public struct HYListViewItemLayoutParams: Equatable {
+    public let width: CGFloat
+    public let leftInset: CGFloat
+    public let rightInset: CGFloat
+    public let availableHeight: CGFloat
+    public let isStandalone: Bool
+
+    public init(
+        width: CGFloat, leftInset: CGFloat, rightInset: CGFloat, availableHeight: CGFloat,
+        isStandalone: Bool = false
+    ) {
+        self.width = width
+        self.leftInset = leftInset
+        self.rightInset = rightInset
+        self.availableHeight = availableHeight
+        self.isStandalone = isStandalone
+    }
+}
+
+private final class HYControlledTransitionContext {
+    let transition: HYControlledTransition
+    let beginAt: Double
+
+    init(transition: HYControlledTransition, beginAt: Double) {
+        self.transition = transition
+        self.beginAt = beginAt
+    }
+}
+
+/// 一行在屏幕上的显示节点。内容尺寸和留白决定完整布局，动画期间通过 apparentHeight 表达可见高度。
+open class HYListViewItemNode: ASDisplayNode, HYListViewAccessibilityFocusableNode {
+    public struct HeaderId: Hashable {
+        public var space: AnyHashable
+        public var id: AnyHashable
+
+        public init(space: AnyHashable, id: AnyHashable) {
+            self.space = space
+            self.id = id
+        }
+    }
+
+    let rotated: Bool
+    public internal(set) final var index: Int?
+
+    /// The neighbors value the current layout was computed with.
+    ///
+    /// HYListViewProtocol relayouts a node exactly when this differs from its current neighbors, which is
+    /// why `HYListViewItem.neighborDescriptor` must encode everything a neighbor reads — a fact
+    /// omitted there is a fact that will not trigger a relayout when it changes.
+    public internal(set) final var appliedNeighbors: HYListViewItemNeighbors = .none
+
+    public var isHighlightedInOverlay: Bool = false
+
+    public private(set) var accessoryItemNode: HYListViewAccessoryItemNode?
+
+    func setAccessoryItemNode(
+        _ accessoryItemNode: HYListViewAccessoryItemNode?, leftInset: CGFloat, rightInset: CGFloat
+    ) {
+        self.accessoryItemNode = accessoryItemNode
+        if let accessoryItemNode = accessoryItemNode {
+            self.layoutAccessoryItemNode(
+                accessoryItemNode, leftInset: leftInset, rightInset: rightInset)
+        }
+    }
+
+    open func addAccessoryItemNode(_ accessoryItemNode: HYListViewAccessoryItemNode) {
+        self.addSubnode(accessoryItemNode)
+    }
+
+    final var headerAccessoryItemNode: HYListViewAccessoryItemNode? {
+        didSet {
+            if let headerAccessoryItemNode = self.headerAccessoryItemNode {
+                self.layoutHeaderAccessoryItemNode(headerAccessoryItemNode)
+            }
+        }
+    }
+
+    open var extractedBackgroundNode: ASDisplayNode? {
+        return nil
+    }
+
+    private final var animations: [(String, HYListViewAnimation)] = []
+    private final var pendingControlledTransitions: [HYControlledTransition] = []
+    private final var controlledTransitions: [HYControlledTransitionContext] = []
+
+    final var tempHeaderSpaceAffinities: [HYListViewItemNode.HeaderId: Int] = [:]
+    final var headerSpaceAffinities: [HYListViewItemNode.HeaderId: Int] = [:]
+
+    public internal(set) var attachedHeaderNodes: [HYListViewItemHeaderNode] = []
+
+    /// Replaces the header nodes bound to this row, for a list backend that lives outside this module
+    /// and so cannot reach the `internal` setter. `HYListViewNode` keeps maintaining the array directly.
+    ///
+    /// Assign-and-notify is one operation deliberately: a caller that could do either half alone would
+    /// eventually do only the first, and a row whose bound headers changed without
+    /// `attachedHeaderNodesUpdated()` keeps pushing its state to headers it no longer owns — silently,
+    /// since nothing reads the array back.
+    ///
+    /// The unchanged case must also be silent, which is why the comparison is here rather than left to
+    /// the caller: a backend recomputing this binding per scroll frame would otherwise re-push every
+    /// frame, and `attachedHeaderNodesUpdated` re-applies transform state that may be mid-animation.
+    public func setAttachedHeaderNodes(_ nodes: [HYListViewItemHeaderNode]) {
+        if self.attachedHeaderNodes.count == nodes.count
+            && zip(self.attachedHeaderNodes, nodes).allSatisfy({ $0 === $1 })
+        {
+            return
+        }
+        self.attachedHeaderNodes = nodes
+        self.attachedHeaderNodesUpdated()
+    }
+
+    open func attachedHeaderNodesUpdated() {
+    }
+
+    open var preferredAnimationCurve: (CGFloat) -> CGFloat {
+        return hyListViewAnimationCurveSystem
+    }
+
+    public final var wantsTrailingItemSpaceUpdates: Bool = false
+
+    public final var scrollPositioningInsets: UIEdgeInsets = UIEdgeInsets()
+
+    public final var canBeUsedAsScrollToItemAnchor: Bool = true
+
+    open var visibility: HYListViewItemNodeVisibility = .none
+
+    open var canBeSelected: Bool {
+        return true
+    }
+
+    open func visibleForSelection(at point: CGPoint) -> Bool {
+        return true
+    }
+
+    open var canBeLongTapped: Bool {
+        return false
+    }
+
+    open var preventsTouchesToOtherItems: Bool {
+        return false
+    }
+
+    open func touchesToOtherItemsPrevented() {
+
+    }
+
+    open func tapped() {
+    }
+
+    open func longTapped() {
+    }
+
+    /// 内容四周的留白。行高包含上下留白。
+    public final var insets: UIEdgeInsets = UIEdgeInsets() {
+        didSet {
+            let effectiveInsets = self.insets
+            self.frame = CGRect(
+                origin: self.frame.origin,
+                size: CGSize(
+                    width: self.contentSize.width,
+                    height: self.contentSize.height + effectiveInsets.top + effectiveInsets.bottom))
+            let bounds = self.bounds
+            self.bounds = CGRect(
+                origin: CGPoint(
+                    x: bounds.origin.x,
+                    y: -effectiveInsets.top + self.contentOffset + self.transitionOffset),
+                size: bounds.size)
+        }
+    }
+
+    private final var _contentSize: CGSize = CGSize()
+    /// 不含上下留白的内容尺寸，单位为点。
+    public final var contentSize: CGSize {
+        get {
+            return self._contentSize
+        }
+        set(value) {
+            let effectiveInsets = self.insets
+            self.frame = CGRect(
+                origin: self.frame.origin,
+                size: CGSize(
+                    width: value.width,
+                    height: value.height + effectiveInsets.top + effectiveInsets.bottom))
+        }
+    }
+
+    private var contentOffset: CGFloat = 0.0 {
+        didSet {
+            let effectiveInsets = self.insets
+            let bounds = self.bounds
+            self.bounds = CGRect(
+                origin: CGPoint(
+                    x: bounds.origin.x,
+                    y: -effectiveInsets.top + self.contentOffset + self.transitionOffset),
+                size: bounds.size)
+        }
+    }
+
+    public var transitionOffset: CGFloat = 0.0 {
+        didSet {
+            let effectiveInsets = self.insets
+            let bounds = self.bounds
+            self.bounds = CGRect(
+                origin: CGPoint(
+                    x: bounds.origin.x,
+                    y: -effectiveInsets.top + self.contentOffset + self.transitionOffset),
+                size: bounds.size)
+        }
+    }
+
+    public var layout: HYListViewItemNodeLayout {
+        var insets = self.insets
+        var contentSize = self.contentSize
+
+        if let animation = self.animationForKey("insets") {
+            insets = animation.to as! UIEdgeInsets
+        }
+
+        if let animation = self.animationForKey("apparentHeight") {
+            contentSize.height = (animation.to as! CGFloat) - insets.top - insets.bottom
+        }
+
+        return HYListViewItemNodeLayout(contentSize: contentSize, insets: insets)
+    }
+
+    public var displayResourcesReady: Signal<Void, NoError> {
+        return .complete()
+    }
+
+    public init(layerBacked: Bool, rotated: Bool = false, seeThrough: Bool = false) {
+        self.rotated = rotated
+
+        super.init()
+
+        self.isLayerBacked = layerBacked
+    }
+
+    open var apparentHeight: CGFloat = 0.0
+    public private(set) var apparentHeightTransition: (CGFloat, CGFloat)?
+    private var _bounds: CGRect = CGRect()
+    private var _position: CGPoint = CGPoint()
+
+    open override var frame: CGRect {
+        get {
+            return CGRect(
+                origin: CGPoint(
+                    x: self._position.x - self._bounds.width / 2.0,
+                    y: self._position.y - self._bounds.height / 2.0), size: self._bounds.size)
+        }
+        set(value) {
+            let previousSize = self._bounds.size
+
+            super.frame = value
+            self._bounds.size = value.size
+            self._position = CGPoint(x: value.midX, y: value.midY)
+            let effectiveInsets = self.insets
+            self._contentSize = CGSize(
+                width: value.size.width,
+                height: value.size.height - effectiveInsets.top - effectiveInsets.bottom)
+
+            if previousSize != value.size {
+                if let headerAccessoryItemNode = self.headerAccessoryItemNode {
+                    self.layoutHeaderAccessoryItemNode(headerAccessoryItemNode)
+                }
+            }
+        }
+    }
+
+    open override var bounds: CGRect {
+        get {
+            return self._bounds
+        }
+        set(value) {
+            let previousSize = self._bounds.size
+
+            super.bounds = value
+            self._bounds = value
+            let effectiveInsets = self.insets
+            self._contentSize = CGSize(
+                width: value.size.width,
+                height: value.size.height - effectiveInsets.top - effectiveInsets.bottom)
+
+            if previousSize != value.size {
+                if let headerAccessoryItemNode = self.headerAccessoryItemNode {
+                    self.layoutHeaderAccessoryItemNode(headerAccessoryItemNode)
+                }
+            }
+        }
+    }
+
+    public var contentBounds: CGRect {
+        let bounds = self.bounds
+        let effectiveInsets = self.insets
+        return CGRect(
+            origin: CGPoint(x: 0.0, y: bounds.origin.y + effectiveInsets.top),
+            size: CGSize(
+                width: bounds.size.width,
+                height: bounds.size.height - effectiveInsets.top - effectiveInsets.bottom))
+    }
+
+    open override var position: CGPoint {
+        get {
+            return self._position
+        }
+        set(value) {
+            super.position = value
+            self._position = value
+        }
+    }
+
+    public final var apparentFrame: CGRect {
+        var frame = self.frame
+        frame.size.height = self.apparentHeight
+        return frame
+    }
+
+    public final var apparentContentFrame: CGRect {
+        var frame = self.frame
+        let insets = self.insets
+        frame.origin.y += insets.top
+        frame.size.height = self.apparentHeight - insets.top - insets.bottom
+        return frame
+    }
+
+    public final var apparentBounds: CGRect {
+        var bounds = self.bounds
+        bounds.size.height = self.apparentHeight
+        return bounds
+    }
+
+    open func layoutAccessoryItemNode(
+        _ accessoryItemNode: HYListViewAccessoryItemNode, leftInset: CGFloat, rightInset: CGFloat
+    ) {
+    }
+
+    open func layoutHeaderAccessoryItemNode(_ accessoryItemNode: HYListViewAccessoryItemNode) {
+    }
+
+    open func reuse() {
+    }
+
+    final func addScrollingOffset(_ scrollingOffset: CGFloat) {
+    }
+
+    func initializeDynamicsFromSibling(_ itemView: HYListViewItemNode, additionalOffset: CGFloat) {
+    }
+
+    public func animate(timestamp: Double, invertOffsetDirection: inout Bool) -> Bool {
+        var continueAnimations = false
+
+        var i = 0
+        var animationCount = self.animations.count
+        while i < animationCount {
+            let (_, animation) = self.animations[i]
+            animation.applyAt(timestamp)
+
+            if animation.invertOffsetDirection {
+                invertOffsetDirection = true
+            }
+
+            if animation.completeAt(timestamp) {
+                self.animations.remove(at: i)
+                animationCount -= 1
+                i -= 1
+            } else {
+                continueAnimations = true
+            }
+
+            i += 1
+        }
+
+        i = 0
+        var transitionCount = self.controlledTransitions.count
+        while i < transitionCount {
+            let transition = self.controlledTransitions[i]
+            var fraction =
+                (timestamp - transition.beginAt) / transition.transition.animator.duration
+            fraction = max(0.0, min(1.0, fraction))
+            transition.transition.animator.setAnimationProgress(CGFloat(fraction))
+
+            if timestamp >= transition.beginAt + transition.transition.animator.duration {
+                transition.transition.animator.finishAnimation()
+                self.controlledTransitions.remove(at: i)
+                transitionCount -= 1
+                i -= 1
+            } else {
+                continueAnimations = true
+            }
+
+            i += 1
+        }
+
+        if let accessoryItemNode = self.accessoryItemNode {
+            if accessoryItemNode.animate(timestamp) {
+                continueAnimations = true
+            }
+        }
+
+        return continueAnimations
+    }
+
+    open func layoutForParams(
+        _ params: HYListViewItemLayoutParams, item: HYListViewItem,
+        neighbors: HYListViewItemNeighbors
+    ) {
+    }
+
+    public func animationForKey(_ key: String) -> HYListViewAnimation? {
+        for (animationKey, animation) in self.animations {
+            if animationKey == key {
+                return animation
+            }
+        }
+        return nil
+    }
+
+    public final func setAnimationForKey(_ key: String, animation: HYListViewAnimation?) {
+        for i in 0..<self.animations.count {
+            let (currentKey, currentAnimation) = self.animations[i]
+            if currentKey == key {
+                self.animations.remove(at: i)
+                currentAnimation.cancel()
+                break
+            }
+        }
+        if let animation = animation {
+            self.animations.append((key, animation))
+        }
+    }
+
+    public final func removeAllAnimations() {
+        let previousAnimations = self.animations
+        self.animations.removeAll()
+
+        for (_, animation) in previousAnimations {
+            animation.cancel()
+        }
+
+        self.accessoryItemNode?.removeAllAnimations()
+
+        for transition in self.controlledTransitions {
+            transition.transition.animator.finishAnimation()
+        }
+        self.controlledTransitions.removeAll()
+    }
+
+    func addPendingControlledTransition(transition: HYControlledTransition) {
+        self.pendingControlledTransitions.append(transition)
+    }
+
+    func beginPendingControlledTransitions(beginAt: Double, forceRestart: Bool) {
+        for transition in self.pendingControlledTransitions {
+            self.addControlledTransition(
+                transition: transition, beginAt: beginAt, forceRestart: forceRestart)
+        }
+        self.pendingControlledTransitions.removeAll()
+    }
+
+    func addControlledTransition(
+        transition: HYControlledTransition, beginAt: Double, forceRestart: Bool
+    ) {
+        for controlledTransition in self.controlledTransitions {
+            transition.merge(with: controlledTransition.transition, forceRestart: forceRestart)
+        }
+        self.controlledTransitions.append(
+            HYControlledTransitionContext(transition: transition, beginAt: beginAt))
+    }
+
+    public func addInsetsAnimationToValue(_ value: UIEdgeInsets, duration: Double, beginAt: Double)
+    {
+        let animation = HYListViewAnimation(
+            from: self.insets, to: value, duration: duration, curve: self.preferredAnimationCurve,
+            beginAt: beginAt,
+            update: { [weak self] _, currentValue in
+                if let strongSelf = self {
+                    strongSelf.insets = currentValue
+                }
+            })
+        self.setAnimationForKey("insets", animation: animation)
+    }
+
+    public func addHeightAnimation(
+        _ value: CGFloat, duration: Double, beginAt: Double,
+        update: ((CGFloat, CGFloat) -> Void)? = nil
+    ) {
+        let animation = HYListViewAnimation(
+            from: self.bounds.height, to: value, duration: duration,
+            curve: self.preferredAnimationCurve, beginAt: beginAt,
+            update: { [weak self] progress, currentValue in
+                if let strongSelf = self {
+                    let frame = strongSelf.frame
+                    strongSelf.frame = CGRect(
+                        origin: frame.origin, size: CGSize(width: frame.width, height: currentValue)
+                    )
+                    if let update = update {
+                        update(progress, currentValue)
+                    }
+                }
+            })
+        self.setAnimationForKey("height", animation: animation)
+    }
+
+    func copyHeightAndApparentHeightAnimations(to otherNode: HYListViewItemNode) {
+        if let animation = self.animationForKey("apparentHeight") {
+            let updatedAnimation = HYListViewAnimation(
+                copying: animation,
+                update: { [weak otherNode] (progress: CGFloat, currentValue: CGFloat) -> Void in
+                    if let strongSelf = otherNode {
+                        let frame = strongSelf.frame
+                        strongSelf.frame = CGRect(
+                            origin: frame.origin,
+                            size: CGSize(width: frame.width, height: currentValue))
+                    }
+                })
+            otherNode.setAnimationForKey("height", animation: updatedAnimation)
+        }
+
+        if let animation = self.animationForKey("apparentHeight") {
+            let updatedAnimation = HYListViewAnimation(
+                copying: animation,
+                update: { [weak otherNode] (progress: CGFloat, currentValue: CGFloat) -> Void in
+                    if let strongSelf = otherNode {
+                        strongSelf.apparentHeight = currentValue
+                    }
+                })
+            otherNode.setAnimationForKey("apparentHeight", animation: updatedAnimation)
+        }
+    }
+
+    public func addApparentHeightAnimation(
+        _ value: CGFloat, duration: Double, beginAt: Double, invertOffsetDirection: Bool = false,
+        update: ((CGFloat, CGFloat) -> Void)? = nil
+    ) {
+        self.apparentHeightTransition = (self.apparentHeight, value)
+        let animation = HYListViewAnimation(
+            from: self.apparentHeight, to: value, duration: duration,
+            invertOffsetDirection: invertOffsetDirection, curve: self.preferredAnimationCurve,
+            beginAt: beginAt,
+            update: { [weak self] progress, currentValue in
+                if let strongSelf = self {
+                    strongSelf.apparentHeight = currentValue
+                    if let update = update {
+                        update(progress, currentValue)
+                    }
+                    if progress == 1.0 {
+                        strongSelf.apparentHeightTransition = nil
+                    }
+                }
+            })
+        self.setAnimationForKey("apparentHeight", animation: animation)
+    }
+
+    public func modifyApparentHeightAnimation(_ value: CGFloat, beginAt: Double) {
+        if let previousAnimation = self.animationForKey("apparentHeight") {
+            var duration = previousAnimation.startTime + previousAnimation.duration - beginAt
+            if abs(self.apparentHeight - value) < CGFloat.ulpOfOne {
+                duration = 0.0
+            }
+
+            let animation = HYListViewAnimation(
+                from: self.apparentHeight, to: value, duration: duration,
+                curve: self.preferredAnimationCurve, beginAt: beginAt,
+                update: { [weak self] _, currentValue in
+                    if let strongSelf = self {
+                        strongSelf.apparentHeight = currentValue
+                    }
+                })
+
+            self.setAnimationForKey("apparentHeight", animation: animation)
+        }
+    }
+
+    public func removeApparentHeightAnimation() {
+        self.setAnimationForKey("apparentHeight", animation: nil)
+    }
+
+    public func addTransitionOffsetAnimation(_ value: CGFloat, duration: Double, beginAt: Double) {
+        let animation = HYListViewAnimation(
+            from: self.transitionOffset, to: value, duration: duration,
+            curve: self.preferredAnimationCurve, beginAt: beginAt,
+            update: { [weak self] _, currentValue in
+                if let strongSelf = self {
+                    strongSelf.transitionOffset = currentValue
+                }
+            })
+        self.setAnimationForKey("transitionOffset", animation: animation)
+    }
+
+    open func insertionAnimationDuration() -> Double? {
+        return nil
+    }
+
+    open func updateAnimationDuration() -> Double? {
+        return nil
+    }
+
+    open func animateInsertion(
+        _ currentTimestamp: Double, duration: Double, options: HYListViewItemAnimationOptions
+    ) {
+    }
+
+    open func animateAdded(_ currentTimestamp: Double, duration: Double) {
+    }
+
+    open func animateRemoved(_ currentTimestamp: Double, duration: Double) {
+    }
+
+    open func setHighlighted(_ highlighted: Bool, at point: CGPoint, animated: Bool) {
+    }
+
+    open func selected() {
+    }
+
+    open func secondaryAction(at point: CGPoint) {
+    }
+
+    open func isReorderable(at point: CGPoint) -> Bool {
+        return false
+    }
+
+    open func animateFrameTransition(_ progress: CGFloat, _ currentValue: CGFloat) {
+
+    }
+
+    open func shouldAnimateHorizontalFrameTransition() -> Bool {
+        return false
+    }
+
+    open func headers() -> [HYListViewItemHeader]? {
+        return nil
+    }
+
+    open func updateTrailingItemSpace(
+        _ height: CGFloat, transition: HYContainedViewLayoutTransition
+    ) {
+
+    }
+
+    override open func accessibilityElementDidBecomeFocused() {
+        (self.supernode as? HYListViewProtocol)?.ensureItemNodeVisible(
+            self, animated: false, overflow: 22.0, allowIntersection: true)
+    }
+
+    public func updateFrame(
+        _ frame: CGRect, within containerSize: CGSize, updateFrame: Bool = true,
+        transition: HYControlledTransition? = nil
+    ) {
+        if updateFrame {
+            if let transition {
+                let previousFrame = self.frame
+                self.frame = frame
+
+                transition.legacyAnimator.transition.animatePositionAdditive(
+                    layer: self.layer,
+                    offset: CGPoint(
+                        x: previousFrame.minX - frame.minX, y: previousFrame.minY - frame.minY))
+            } else {
+                self.frame = frame
+            }
+        }
+        if frame.maxY < 0.0 || frame.minY > containerSize.height {
+        } else {
+            self.updateAbsoluteRect(frame, within: containerSize)
+        }
+        if let extractedBackgroundNode = self.extractedBackgroundNode {
+            extractedBackgroundNode.frame = frame.offsetBy(dx: 0.0, dy: -self.insets.top)
+        }
+    }
+
+    open func updateAbsoluteRect(_ rect: CGRect, within containerSize: CGSize) {
+    }
+
+    open func snapshotForReordering() -> UIView? {
+        let snapshot = view.snapshotView(afterScreenUpdates: false)
+        snapshot?.transform = view.transform
+        return snapshot
+    }
+}
