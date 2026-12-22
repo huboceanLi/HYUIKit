@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		13F40730B322FBCBD9334AB2 /* NavigationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47C6B36BDCFC87AA72394056 /* NavigationTests.swift */; };
 		16793B4658CFA16781B8174D /* Gallery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04D7CF570BE5A4446BF95AB0 /* Gallery.swift */; };
+		1D3C3F46C4347C1587D25ECC /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 4B1555CF8B6669E7E3289255 /* Localizable.xcstrings */; };
 		2394D9E3D5B42A2652C8D985 /* KeyboardGallery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B5F185BA22C16F404A44306 /* KeyboardGallery.swift */; };
 		2714A29126768A5582D822A9 /* SheetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1175D46212AEF7CA3FB6BFE7 /* SheetTests.swift */; };
 		29FE11F6BC048C6B63301088 /* ComponentExamples.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BB0ACF26E10A272960C85A1 /* ComponentExamples.swift */; };
@@ -84,6 +85,7 @@
 		41EE88BC838C17CC3F151177 /* UIViewControllerMetricsTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = UIViewControllerMetricsTests.swift; sourceTree = "<group>"; };
 		472155AB80F2C70449AE51D3 /* ListViewContractTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ListViewContractTests.swift; sourceTree = "<group>"; };
 		47C6B36BDCFC87AA72394056 /* NavigationTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NavigationTests.swift; sourceTree = "<group>"; };
+		4B1555CF8B6669E7E3289255 /* Localizable.xcstrings */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		4DCAB62D38CC858BDE4F2C40 /* DesignContextTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DesignContextTests.swift; sourceTree = "<group>"; };
 		502ECFF13DED064E470A54D0 /* AlertGallery.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AlertGallery.swift; sourceTree = "<group>"; };
 		528F81A37065DF9465AAA4E7 /* UIImageExtensionsTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = UIImageExtensionsTests.swift; sourceTree = "<group>"; };
@@ -368,6 +370,7 @@
 				D7AF280AE33DD73B0FC1B78A /* NavigationGallery.swift */,
 				BD8F55DA6926DE7DA287561E /* DesignContextGallery.swift */,
 				F496027E3E8811617CDFAF70 /* StorageGallery.swift */,
+				4B1555CF8B6669E7E3289255 /* Localizable.xcstrings */,
 			);
 			name = App;
 			path = App;
@@ -437,6 +440,7 @@
 				"zh-Hans",
 				en,
 				Base,
+				ar,
 			);
 			mainGroup = 9FF5C87659F5CA5A094483DC;
 			minimizedProjectReferenceProxies = 0;
@@ -465,6 +469,7 @@
 			files = (
 				882A2FC67B17DBB61E09494A /* Design in Resources */,
 				790D9F99A6BB76336C1B09A5 /* toast_mute.json in Resources */,
+				1D3C3F46C4347C1587D25ECC /* Localizable.xcstrings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

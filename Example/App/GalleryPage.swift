@@ -4,6 +4,21 @@ import HYUIKit
 /// 窗口默认跟随应用，当前窗口的覆盖只影响该窗口内的页面。
 @MainActor
 final class GallerySettings {
+    static let catalog = Result {
+        let directory = (Bundle.main.resourceURL ?? Bundle.main.bundleURL).appendingPathComponent("Design")
+        return try [HYDesign.defaults()] + ["Amber", "Forest"].map {
+            try HYDesign.load(from: directory.appendingPathComponent($0))
+        }
+    }
+
+    static func themes(_ designs: [HYDesign]) -> [String: HYDesign] {
+        ["default": designs[0], "amber": designs[1], "forest": designs[2]]
+    }
+
+    static func windowKey(_ session: UISceneSession) -> String {
+        "HYGallery.window.v1." + session.persistentIdentifier
+    }
+
     let designs: [HYDesign]
     private(set) var rounded: HYDesign
     let context: HYDesignContext
@@ -22,9 +37,10 @@ final class GallerySettings {
         set { context.update { $0.appearance = newValue == .dark ? .dark : newValue == .light ? .light : .system } }
     }
 
-    init(_ designs: [HYDesign]) throws {
-        self.designs = designs
+    init(session: UISceneSession) throws {
+        designs = try Self.catalog.get()
         context = HYDesignContext.shared.child()
+        context.usePreferences(.init(key: Self.windowKey(session), themes: Self.themes(designs)))
         let patch = Data(#"{"components":{"button":{"cornerRadius":24}}}"#.utf8)
         rounded = try designs[0].applying(overrides: patch)
         context.bind(self, key: "gallery.rounded") { settings, value, changes in
@@ -81,7 +97,6 @@ class GalleryPage: UIViewController {
             page.view.backgroundColor = snapshot.design.color(.canvas)
             page.column.spacing = snapshot.design.metrics.spacing
         }
-        appearance.accessibilityLabel = "外观"
         appearance.addAction(UIAction { [weak self] _ in
             guard let self else { return }
             settings.appearance = modes[appearance.selectedSegmentIndex]
@@ -122,7 +137,6 @@ class GalleryPage: UIViewController {
 
     func addThemeControls() {
         let picker = UISegmentedControl(items: ["库默认", "琥珀", "森林"])
-        picker.accessibilityLabel = "示例主题"
         picker.selectedSegmentIndex = settings.theme
         picker.addAction(UIAction { [weak self, weak picker] _ in
             guard let self, let picker else { return }
@@ -133,12 +147,12 @@ class GalleryPage: UIViewController {
         for control in [picker, appearance] { column.addArrangedSubview(control) }
         view.hyDesignSource().bind(self, key: "gallery.switches") { [weak picker] page, value, _ in
             guard let picker else { return }
+            picker.accessibilityLabel = value.text("示例主题")
+            page.appearance.accessibilityLabel = value.text("外观")
+            picker.applyGalleryStyle(value, titles: ["库默认", "琥珀", "森林"])
+            page.appearance.applyGalleryStyle(value, titles: ["跟随系统", "浅色", "深色"])
             picker.selectedSegmentIndex = page.settings.theme
             page.appearance.selectedSegmentIndex = page.modes.firstIndex(of: page.settings.appearance) ?? 0
-            for control in [picker, page.appearance] {
-                control.selectedSegmentTintColor = value.design.color(.primary)
-                control.setTitleTextAttributes([.foregroundColor: value.design.color(.onPrimary)], for: .selected)
-            }
         }
     }
 
@@ -187,6 +201,8 @@ class GalleryPage: UIViewController {
         view.hyDesignSource().bind(button) { button, value, _ in
             let theme = value.design
             var style = button.configuration ?? .plain()
+            style.title = value.text(title)
+            style.subtitle = subtitle.map { value.text($0) }
             style.baseForegroundColor = theme.color(.textPrimary)
             style.imageColorTransformer = UIConfigurationColorTransformer { _ in theme.color(.primary) }
             style.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
@@ -211,5 +227,21 @@ class GalleryPage: UIViewController {
             }
         }, for: .touchUpInside)
         return button
+    }
+}
+
+extension UISegmentedControl {
+    /// 仅更新已有分段，避免切换语言时丢失选中项。
+    func applyGalleryStyle(_ snapshot: HYDesignSnapshot, titles: [String]) {
+        for (index, key) in titles.enumerated() {
+            setTitle(snapshot.text(key), forSegmentAt: index)
+        }
+        let design = snapshot.design
+        // 分段控件高度固定，限制标题字号，长选项由外层滚动容器承载。
+        let font = design.font(HYFont.f13.medium)
+        let fitted = font.withSize(min(17, font.pointSize))
+        selectedSegmentTintColor = design.color(.primary)
+        setTitleTextAttributes([.font: fitted, .foregroundColor: design.color(.textPrimary)], for: .normal)
+        setTitleTextAttributes([.font: fitted, .foregroundColor: design.color(.onPrimary)], for: .selected)
     }
 }

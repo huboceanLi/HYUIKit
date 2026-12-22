@@ -1,35 +1,6 @@
 import UIKit
 import HYSwiftSignalKit
 
-/// 宿主提供当前语言的词表。缺少翻译时保留原文，不改写输入值等业务数据。
-public struct HYLocalization: Equatable {
-    public enum Direction { case automatic, leftToRight, rightToLeft }
-    public let language: String
-    public let strings: [String: String]
-    public let direction: Direction
-
-    public init(_ language: String = "", strings: [String: String] = [:], direction: Direction = .automatic) {
-        self.language = language
-        self.strings = strings
-        self.direction = direction
-    }
-
-    public var semantic: UISemanticContentAttribute {
-        switch direction {
-        case .leftToRight: return .forceLeftToRight
-        case .rightToLeft: return .forceRightToLeft
-        case .automatic:
-            guard !language.isEmpty else { return .unspecified }
-            if #available(iOS 16, *) {
-                return Locale.Language(identifier: language).characterDirection == .rightToLeft
-                    ? .forceRightToLeft : .forceLeftToRight
-            }
-            return NSLocale.characterDirection(forLanguage: language) == .rightToLeft
-                ? .forceRightToLeft : .forceLeftToRight
-        }
-    }
-}
-
 public struct HYDesignChanges: OptionSet {
     public let rawValue: Int
     public init(rawValue: Int) { self.rawValue = rawValue }
@@ -48,7 +19,12 @@ public struct HYDesignSnapshot: Equatable {
     public let localization: HYLocalization
 
     public func text(_ key: String, fallback: String? = nil) -> String {
-        localization.strings[key] ?? fallback ?? key
+        localization.text(key, fallback: fallback)
+    }
+
+    /// 使用当前语言的字符串目录进行参数替换和复数选择。
+    public func formatted(_ key: StaticString, defaultValue: String.LocalizationValue) -> String {
+        localization.formatted(key, defaultValue: defaultValue)
     }
 
     /// 只设置当前作用域，避免通过 UIAppearance 改变其他窗口。
@@ -65,7 +41,8 @@ public struct HYDesignSnapshot: Equatable {
             design.theme.material != previous.theme.material { result.insert(.theme) }
         if design.theme.mode != previous.theme.mode { result.insert(.appearance) }
         if design.font != previous.font { result.insert(.font) }
-        if localization.language != old.localization.language || localization.strings != old.localization.strings {
+        if localization.language != old.localization.language ||
+            localization.resolvedLanguage != old.localization.resolvedLanguage || localization.strings != old.localization.strings {
             result.insert(.language)
         }
         if localization.direction != old.localization.direction || localization.semantic != old.localization.semantic {
@@ -92,7 +69,20 @@ private final class DesignBindings {
 @MainActor
 public final class HYDesignContext {
     /// 应用级默认配置。显式的窗口、页面或组件配置优先。
-    public static let shared = HYDesignContext()
+    public static let shared: HYDesignContext = {
+        let context = HYDesignContext()
+        context.usePreferences(.init())
+        return context
+    }()
+
+    public private(set) var preferences: HYDesignPreferences?
+
+    /// 启动或切换账号时恢复这一层的偏好。传 nil 停用存储并恢复继承，不删除原记录。
+    public func usePreferences(_ preferences: HYDesignPreferences?) {
+        self.preferences = preferences
+        overrides = preferences?.load() ?? Overrides()
+        publish()
+    }
 
     public struct Overrides {
         public var theme: HYDesign?
@@ -156,6 +146,8 @@ public final class HYDesignContext {
             next.fontScale = scale.isFinite ? min(2, max(0.75, scale)) : overrides.fontScale
         }
         overrides = next
+        // 与父级值相同的显式选择也要保存。在分发前写入，避免重入回调被旧版本覆盖。
+        preferences?.save(next)
         publish()
     }
 

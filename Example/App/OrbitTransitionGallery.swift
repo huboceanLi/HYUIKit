@@ -5,7 +5,10 @@
 
     /// 从图文按钮发射纸飞机。播放、暂停和手动拖动都使用相同的归一化进度。
     final class OrbitTransitionGallery: UIViewController {
-        private let context: HYDesignContext
+        private lazy var context = view.hyDesignSource()
+        private var allowsMotion: Bool {
+            context.snapshot.design.animation.enabled && !UIAccessibility.isReduceMotionEnabled
+        }
         private let sky = OrbitCanvas()
         private let timeline = UISlider()
         private let status = UILabel()
@@ -16,34 +19,20 @@
             [weak self] in self?.toggleFlight()
         }
 
-        init(context: HYDesignContext) {
-            self.context = context
-            super.init(nibName: nil, bundle: nil)
-        }
-
-        @available(*, unavailable)
-        required init?(coder: NSCoder) { fatalError() }
-
         override func viewDidLoad() {
             super.viewDidLoad()
-            title = "星轨信使"
-            view.backgroundColor = .systemBackground
             launch.accessibilityIdentifier = "orbit.launch"
             launch.onHighlight = { [weak self] highlighted in
-                guard let self, !UIAccessibility.isReduceMotionEnabled else { return }
+                guard let self, self.allowsMotion else { return }
                 let transition = ComponentTransition.spring(duration: 0.32)
                 transition.setScale(
                     layer: self.launch.layer, scale: highlighted ? 0.94 : 1,
                     beginWithCurrentState: true)
             }
             navigationItem.rightBarButtonItem = UIBarButtonItem(
-                title: "重置", style: .plain, target: self, action: #selector(reset))
+                title: nil, style: .plain, target: self, action: #selector(reset))
             timeline.accessibilityIdentifier = "orbit.timeline"
-            timeline.accessibilityLabel = "飞行进度"
             timeline.addAction(UIAction { [weak self] _ in self?.scrub() }, for: .valueChanged)
-            status.font = .preferredFont(forTextStyle: .subheadline)
-            status.textColor = .secondaryLabel
-            status.adjustsFontForContentSizeCategory = true
             status.numberOfLines = 0
             status.textAlignment = .center
             let scroll = UIScrollView()
@@ -85,13 +74,29 @@
             NotificationCenter.default.addObserver(
                 self, selector: #selector(reset),
                 name: UIAccessibility.reduceMotionStatusDidChangeNotification, object: nil)
-            reset()
+            context.bind(self) { page, snapshot, changes in
+                let design = snapshot.design
+                snapshot.apply(to: page.view)
+                page.title = snapshot.text("星轨信使")
+                page.navigationItem.rightBarButtonItem?.title = snapshot.text("hy.action.reset")
+                page.view.backgroundColor = design.color(.canvas)
+                page.view.tintColor = design.color(.primary)
+                page.timeline.accessibilityLabel = snapshot.text("飞行进度")
+                page.status.font = design.font(HYFont.f15.regular, style: .subheadline)
+                page.status.adjustsFontForContentSizeCategory = design.fonts.dynamicType
+                page.status.textColor = design.color(.textSecondary)
+                if changes.contains(.motion), !page.allowsMotion, page.animator != nil {
+                    page.stop()
+                } else {
+                    page.updateControls()
+                }
+            }
         }
 
         override func viewDidLayoutSubviews() {
             super.viewDidLayoutSubviews()
             if let icon = launch.imageView, timeline.value < 0.18 {
-                sky.launchPoint = icon.convert(
+                sky.flightOrigin = icon.convert(
                     CGPoint(x: icon.bounds.midX, y: icon.bounds.midY), to: sky)
             }
         }
@@ -102,13 +107,13 @@
                 return
             }
             if timeline.value == 1 { timeline.value = 0 }
-            if UIAccessibility.isReduceMotionEnabled {
+            if !allowsMotion {
                 show(1)
                 updateControls()
                 return
             }
             if timeline.value == 0, let icon = launch.imageView {
-                sky.launchPoint = icon.convert(
+                sky.flightOrigin = icon.convert(
                     CGPoint(x: icon.bounds.midX, y: icon.bounds.midY), to: sky)
             }
             let start = CGFloat(timeline.value)
@@ -147,6 +152,8 @@
             stop()
         }
 
+        private var actionKey: String?
+
         private func updateControls() {
             let action: (String, String, String)
             if animator != nil {
@@ -158,10 +165,12 @@
             } else {
                 action = ("发射纸飞机", "paperplane.fill", "轻触发射，也可以拖动时间轴。")
             }
-            guard launch.accessibilityLabel != action.0 || status.text != action.2 else { return }
+            status.text = context.snapshot.text(action.2)
+            // 语言变化时 HYButton 自行刷新，仅在飞行状态改变时替换绑定和图标。
+            guard actionKey != action.0 else { return }
+            actionKey = action.0
             launch.bind(to: context, title: action.0)
             launch.setContentImage(UIImage(systemName: action.1))
-            status.text = action.2
         }
 
         override func viewWillDisappear(_ animated: Bool) {
@@ -171,7 +180,7 @@
     }
 
     private final class OrbitCanvas: UIView {
-        var launchPoint = CGPoint.zero { didSet { if launchPoint != oldValue { render() } } }
+        var flightOrigin = CGPoint.zero { didSet { if flightOrigin != oldValue { render() } } }
         var progress: CGFloat = 0 { didSet { render() } }
         private let sky = CAGradientLayer()
         private let planet = CAGradientLayer()
@@ -185,7 +194,7 @@
         private let turquoise = UIColor(red: 0.32, green: 1, blue: 0.91, alpha: 1)
         private var centerPoint = CGPoint.zero
         private var radius: CGFloat = 0
-        private var lastLayoutSize = CGSize.zero
+        private var canvasSize = CGSize.zero
 
         override init(frame: CGRect) {
             super.init(frame: frame)
@@ -242,18 +251,17 @@
 
         override func layoutSubviews() {
             super.layoutSubviews()
-            let size = bounds.size
-            guard size != lastLayoutSize else { return }
-            lastLayoutSize = size
-            radius = min(size.width, size.height) * 0.31
+            guard canvasSize != bounds.size else { return }
+            canvasSize = bounds.size
+            radius = min(canvasSize.width, canvasSize.height) * 0.31
             centerPoint = CGPoint(x: bounds.midX, y: bounds.midY + radius * 0.12)
             CATransaction.begin()
             CATransaction.setDisableActions(true)
             sky.frame = bounds
             let dots = UIBezierPath()
             for n in 1...92 {
-                let x = CGFloat(n * 83 % 97) / 97 * size.width
-                let y = CGFloat(n * n * 17 % 101) / 101 * size.height
+                let x = CGFloat(n * 83 % 97) / 97 * canvasSize.width
+                let y = CGFloat(n * n * 17 % 101) / 101 * canvasSize.height
                 let side: CGFloat = n.isMultiple(of: 5) ? 2.4 : 1.2
                 dots.append(UIBezierPath(ovalIn: CGRect(x: x, y: y, width: side, height: side)))
             }
@@ -300,7 +308,8 @@
                 x: centerPoint.x + cos(angle) * radius, y: centerPoint.y + sin(angle) * radius)
             CATransaction.begin()
             CATransaction.setDisableActions(true)
-            let start = launchPoint == .zero ? CGPoint(x: bounds.midX, y: bounds.maxY) : launchPoint
+            let start =
+                flightOrigin == .zero ? CGPoint(x: bounds.midX, y: bounds.maxY) : flightOrigin
             plane.center = CGPoint(
                 x: start.x + (end.x - start.x) * lift + sin(.pi * lift) * radius * 0.38,
                 y: start.y + (end.y - start.y) * lift)

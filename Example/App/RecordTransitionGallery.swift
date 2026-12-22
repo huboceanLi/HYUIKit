@@ -22,7 +22,10 @@
             $0.preparingThumbnail(of: CGSize(width: 56, height: 56)) ?? $0
         }
         private lazy var list = HYListView<Track, UIButton>(
-            height: { _, _ in max(88, 2 * UIFont.preferredFont(forTextStyle: .body).lineHeight + 30)
+            height: { [context] _, _ in
+                let design = context.snapshot.design
+                let lines = design.font(HYFont.f17.semibold).lineHeight + design.font(HYFont.f13.regular).lineHeight
+                return max(88, ceil(lines) + 32)
             },
             makeView: { [weak self] in
                 let row = UIButton(type: .system)
@@ -38,13 +41,26 @@
                 guard let self else { return }
                 row.tag = track.id
                 var style = UIButton.Configuration.plain()
-                style.title = self.titles[track.album]
-                style.subtitle = String(
-                    format: "SIDE %02d   /   VOL. %02d", track.album + 1,
-                    track.id / self.colors.count + 1)
+                let snapshot = context.snapshot
+                let design = snapshot.design
+                style.title = snapshot.text(titles[track.album])
+                let side = track.album + 1
+                let volume = track.id / colors.count + 1
+                style.subtitle = snapshot.formatted("gallery.record.side", defaultValue: "面 \(side) · 第 \(volume) 辑")
+                style.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
+                    var result = attributes
+                    result.font = design.font(HYFont.f17.semibold)
+                    return result
+                }
+                style.subtitleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
+                    var result = attributes
+                    result.font = design.font(HYFont.f13.regular)
+                    result.foregroundColor = design.color(.textSecondary)
+                    return result
+                }
                 style.image = self.thumbnails[track.album].withRenderingMode(.alwaysOriginal)
                 style.imagePadding = 18
-                style.baseForegroundColor = .label
+                style.baseForegroundColor = design.color(.textPrimary)
                 style.titleLineBreakMode = .byTruncatingTail
                 row.configuration = style
                 let isSource = self.selected == track.id
@@ -53,10 +69,13 @@
                 row.imageView?.clipsToBounds = true
                 row.imageView?.layer.cornerRadius = 9
                 row.accessibilityIdentifier = "records.row.\(track.id)"
-                row.accessibilityHint = "展开唱片"
+                row.accessibilityHint = snapshot.text("展开唱片")
             })
 
-        private let context: HYDesignContext
+        private lazy var context = view.hyDesignSource()
+        private var allowsMotion: Bool {
+            context.snapshot.design.animation.enabled && !UIAccessibility.isReduceMotionEnabled
+        }
         private let backdrop = UIControl()
         private let glow = CAGradientLayer()
         private let disc = UIImageView(image: RecordArtwork.disc())
@@ -76,19 +95,10 @@
         private var link: SharedDisplayLinkDriver.Link?
         private var angle: CGFloat = 0
         private var lastArea = CGRect.zero
-
-        init(context: HYDesignContext) {
-            self.context = context
-            super.init(nibName: nil, bundle: nil)
-        }
-
-        @available(*, unavailable)
-        required init?(coder: NSCoder) { fatalError() }
+        private var playerNeedsLayout = false
 
         override func viewDidLoad() {
             super.viewDidLoad()
-            title = "黑胶唱片架"
-            view.backgroundColor = .systemBackground
             let close = HYButton(
                 "收起", image: UIImage(systemName: "chevron.down"), role: .secondary, context: context
             ) {
@@ -100,8 +110,7 @@
             controls.distribution = .fillEqually
             controls.addArrangedSubview(play)
             controls.addArrangedSubview(close)
-            name.font = .preferredFont(forTextStyle: .title2)
-            name.adjustsFontForContentSizeCategory = true
+            name.accessibilityIdentifier = "records.title"
             name.textAlignment = .center
             name.adjustsFontSizeToFitWidth = true
             name.textColor = .white
@@ -131,12 +140,31 @@
                 self, selector: #selector(updatePlayback),
                 name: UIAccessibility.reduceMotionStatusDidChangeNotification, object: nil)
             list.apply((0..<60).map { Track(id: $0, album: $0 % colors.count) })
+            context.bind(self) { page, snapshot, changes in
+                let design = snapshot.design
+                snapshot.apply(to: page.view)
+                page.title = snapshot.text("黑胶唱片架")
+                page.view.backgroundColor = design.color(.canvas)
+                page.view.tintColor = design.color(.primary)
+                page.name.font = design.font(HYFont.size(22).semibold, style: .title2)
+                page.name.adjustsFontForContentSizeCategory = design.fonts.dynamicType
+                page.list.invalidatePresentation()
+                if let id = page.selected, !page.closing {
+                    page.name.text = snapshot.text(page.titles[id % page.colors.count])
+                    if changes.contains(.motion) { page.updatePlayback() }
+                    if !changes.isDisjoint(with: [.font, .layout, .language, .direction]) {
+                        page.playerNeedsLayout = true
+                        page.view.setNeedsLayout()
+                    }
+                }
+            }
         }
 
         override func viewDidLayoutSubviews() {
             super.viewDidLayoutSubviews()
             let area = view.safeAreaLayoutGuide.layoutFrame
-            guard area != lastArea else { return }
+            guard area != lastArea || playerNeedsLayout else { return }
+            playerNeedsLayout = false
             lastArea = area
             let width = min(660, area.width)
             list.frame = CGRect(
@@ -160,7 +188,7 @@
             CATransaction.setDisableActions(true)
             glow.colors = [colors[album].withAlphaComponent(0.56).cgColor, UIColor.clear.cgColor]
             CATransaction.commit()
-            name.text = titles[album]
+            name.text = context.snapshot.text(titles[album])
             sleeve.image = covers[album]
             let start = image.convert(image.bounds, to: view)
             image.alpha = 0
@@ -173,7 +201,7 @@
                 item.isHidden = false
                 item.alpha = item === sleeve ? 1 : 0
             }
-            let motion = !UIAccessibility.isReduceMotionEnabled
+            let motion = allowsMotion
             let transition: ComponentTransition = motion ? .spring(duration: 0.62) : .immediate
             layoutPlayer(using: transition)
             transition.setAlpha(view: backdrop, alpha: 1)
@@ -192,20 +220,24 @@
         private func layoutPlayer(using transition: ComponentTransition) {
             let area = lastArea.insetBy(dx: 16, dy: 8)
             let width = min(540, max(0, area.width))
-            let controlHeight = max(
-                52, controls.sizeThatFits(CGSize(width: width, height: 0)).height)
+            let widest = controls.arrangedSubviews.map { $0.intrinsicContentSize.width }.max() ?? 0
+            controls.axis = widest * 2 + controls.spacing > width ? .vertical : .horizontal
+            let controlHeight = max(52, controls.systemLayoutSizeFitting(
+                CGSize(width: width, height: UIView.layoutFittingCompressedSize.height),
+                withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel).height)
             let textHeight = max(32, name.font.lineHeight)
             let footer = controlHeight + textHeight + 88
             let side = max(24, min(width * 0.68, area.height - footer))
             let top = area.midY - (side + footer) / 2
-            let cover = CGRect(x: area.midX - side * 0.71, y: top, width: side, height: side)
+            let rtl = view.effectiveUserInterfaceLayoutDirection == .rightToLeft
+            let cover = CGRect(x: area.midX - side * (rtl ? 0.29 : 0.71), y: top, width: side, height: side)
             transition.setFrame(view: sleeve, frame: cover)
             transition.setCornerRadius(layer: sleeve.layer, cornerRadius: side * 0.075)
             // 唱片有旋转变换，始终独立设置 bounds 和中心，避免按旋转后的外接矩形布局。
             let size = side * 0.94
             transition.setBounds(view: disc, bounds: CGRect(x: 0, y: 0, width: size, height: size))
             transition.setPosition(
-                view: disc, position: CGPoint(x: area.midX + side * 0.24, y: cover.midY), delay: 0.1
+                view: disc, position: CGPoint(x: area.midX + side * (rtl ? -0.24 : 0.24), y: cover.midY), delay: 0.1
             )
             name.frame = CGRect(
                 x: area.midX - width / 2, y: cover.maxY + 22, width: width, height: textHeight)
@@ -219,7 +251,7 @@
         private func togglePlaying() {
             playing.toggle()
             updatePlayback()
-            if !UIAccessibility.isReduceMotionEnabled {
+            if allowsMotion {
                 ComponentTransition.spring(duration: 0.35).animateScale(
                     view: play, from: 0.88, to: 1)
             }
@@ -229,7 +261,7 @@
             link?.invalidate()
             link = nil
             guard selected != nil, !closing else { return }
-            let reduced = UIAccessibility.isReduceMotionEnabled
+            let reduced = !allowsMotion
             play.isEnabled = !reduced
             if reduced { playing = false }
             play.bind(to: context, title: playing ? "暂停" : "播放")
@@ -256,7 +288,7 @@
             guard let selected, !closing else { return }
             closing = true
             updatePlayback()
-            guard !UIAccessibility.isReduceMotionEnabled, let source, source.tag == selected,
+            guard allowsMotion, let source, source.tag == selected,
                 let image = source.imageView, image.window != nil
             else {
                 finishClosing()

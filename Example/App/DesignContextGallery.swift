@@ -4,7 +4,7 @@ import HYUIKit
 import HYUIListView
 #endif
 
-/// 在同一组视图上验证实时刷新。控制区保留中文，预览区使用宿主提供的三份词表。
+/// 同一组视图实时切换。配置区和业务文案由 Gallery 提供，通用操作使用组件库资源。
 final class DesignContextGallery: GalleryPage {
     override var updatesInPlace: Bool { true }
     private var context: HYDesignContext { view.hyDesignSource() }
@@ -22,7 +22,9 @@ final class DesignContextGallery: GalleryPage {
     private let theme = UISegmentedControl(items: ["默认", "琥珀", "森林"])
     private let mode = UISegmentedControl(items: ["跟随系统", "浅色", "深色"])
     private let scale = UISegmentedControl(items: ["80%", "100%", "125%", "160%", "200%"])
-    private let language = UISegmentedControl(items: ["中文", "English", "العربية"])
+    private let language = UISegmentedControl(items: ["系统", "中文", "English", "العربية"])
+    private let languages = ["", "zh-Hans", "en", "ar"]
+    private let persistence = UILabel()
     private let direction = UISegmentedControl(items: ["跟随语言", "LTR", "RTL"])
     private let status = UILabel()
     private let scales: [CGFloat] = [0.8, 1, 1.25, 1.6, 2]
@@ -32,7 +34,7 @@ final class DesignContextGallery: GalleryPage {
     override func render() {
         let navigation = HYNavigation(self)
         navigation.configure(title: "全局配置", trailing: [
-            .init("reset", title: "重置") { [weak self] _ in
+            .init("reset", title: "hy.action.reset") { [weak self] _ in
                 guard let self else { return }
                 preview.hyDesignContext = nil
                 local.reset()
@@ -51,15 +53,19 @@ final class DesignContextGallery: GalleryPage {
             control.semanticContentAttribute = .forceLeftToRight
             control.addAction(UIAction { [weak self, weak control] _ in self?.selectConfiguration(control) }, for: .valueChanged)
         }
-        status.numberOfLines = 0
-        status.font = .preferredFont(forTextStyle: .footnote)
-        section("配置范围 · 右上角重置当前范围", [scope] + controls + [status], gap: 10)
+        for label in [status, persistence] {
+            label.numberOfLines = 0
+            label.font = .preferredFont(forTextStyle: .footnote)
+            label.adjustsFontForContentSizeCategory = true
+        }
+        persistence.accessibilityIdentifier = "design.persistence"
+        section("配置范围 · 右上角重置当前范围", [scope] + controls + [persistence, status], gap: 10)
         column.addArrangedSubview(hint("选择全局会清除当前窗口的覆盖。仅本页的修改不会影响其他页面。"))
 
         let input = HYInput.singleLine(title: "姓名", placeholder: "请输入姓名", maximumLength: 24,
                                        helperText: "输入后切换配置，检查光标和内容")
         let notes = HYInput.multiline(title: "备注", placeholder: "多行内容", maximumLength: 120)
-        let submit = HYButton("保存") { [weak self] in self?.simulateSubmission() }
+        let submit = HYButton("hy.action.save") { [weak self] in self?.simulateSubmission() }
         submit.accessibilityIdentifier = "design.submit"
         submitButton = submit
         let sampleTitle = context.label("全局配置", HYFont.f17.bold, color: .primary)
@@ -70,8 +76,8 @@ final class DesignContextGallery: GalleryPage {
 
         let toast = HYButton("常驻提示") { [weak self] in
             guard let self else { return }
-            HYToast.show("已保存", in: view, duration: 0, icon: .success, policy: .replace,
-                         action: .init("关闭") { [weak self] in
+            HYToast.show("hy.status.saved", in: view, duration: 0, icon: .success, policy: .replace,
+                         action: .init("hy.action.close") { [weak self] in
                              if let view = self?.view { HYToast.hide(in: view) }
                          })
         }
@@ -106,6 +112,7 @@ final class DesignContextGallery: GalleryPage {
     private func selectScope() {
         if scope.selectedSegmentIndex == 0 { settings.context.reset() }
         view.hyDesignContext = scope.selectedSegmentIndex == 2 ? pageContext : nil
+        reflectPersistence(context.snapshot)
     }
 
     private func toggleOverride() {
@@ -126,19 +133,24 @@ final class DesignContextGallery: GalleryPage {
             }
             if changed == nil || changed === scale { $0.fontScale = scales[scale.selectedSegmentIndex] }
             if changed == nil || changed === language || changed === direction {
-                $0.localization = HYLocalization(["zh-Hans", "en", "ar"][index],
-                    strings: Self.translations[index], direction: directions[direction.selectedSegmentIndex])
+                $0.localization = HYLocalization(languages[index], direction: directions[direction.selectedSegmentIndex])
             }
         }
     }
 
     private func cycle() {
         theme.selectedSegmentIndex = (theme.selectedSegmentIndex + 1) % 3
-        language.selectedSegmentIndex = (language.selectedSegmentIndex + 1) % 3
+        language.selectedSegmentIndex = (language.selectedSegmentIndex + 1) % languages.count
         mode.selectedSegmentIndex = (mode.selectedSegmentIndex + 1) % 3
         scale.selectedSegmentIndex = (scale.selectedSegmentIndex + 1) % scales.count
         direction.selectedSegmentIndex = 0
         selectConfiguration()
+    }
+
+    private func reflectPersistence(_ snapshot: HYDesignSnapshot) {
+        let key = ["全局设置自动保存", "仅保存到当前窗口", "本页设置不保存"][scope.selectedSegmentIndex]
+        persistence.text = snapshot.text(key) + " · " + snapshot.localization.resolvedLanguage
+        persistence.textColor = snapshot.design.color(.textSecondary)
     }
 
     private func reflect(_ snapshot: HYDesignSnapshot, changes: HYDesignChanges) {
@@ -146,13 +158,30 @@ final class DesignContextGallery: GalleryPage {
         theme.selectedSegmentIndex = settings.designs.firstIndex { $0.colors == design.colors } ?? 0
         mode.selectedSegmentIndex = [HYDesign.Scheme.system, .light, .dark].firstIndex(of: design.theme.mode) ?? 0
         scale.selectedSegmentIndex = scales.firstIndex(of: design.font.appScale) ?? 1
-        language.selectedSegmentIndex = ["zh-Hans", "en", "ar"].firstIndex(of: snapshot.localization.language) ?? 0
+        language.selectedSegmentIndex = languages.firstIndex(of: snapshot.localization.language) ?? 0
         direction.selectedSegmentIndex = directions.firstIndex(of: snapshot.localization.direction) ?? 0
+        reflectPersistence(snapshot)
+        if changes.contains(.language) {
+            let controls: [(UISegmentedControl, String, [String])] = [
+                (scope, "配置范围", ["全局", "当前窗口", "仅本页"]),
+                (theme, "主题", ["默认", "琥珀", "森林"]),
+                (mode, "外观", ["跟随系统", "浅色", "深色"]),
+                (scale, "字号", []), (language, "语言", ["系统"]),
+                (direction, "方向", ["跟随语言", "LTR", "RTL"])
+            ]
+            for (control, name, keys) in controls {
+                control.accessibilityLabel = snapshot.text(name)
+                for (index, key) in keys.enumerated() {
+                    control.setTitle(snapshot.text(key), forSegmentAt: index)
+                }
+            }
+        }
         events += 1
         let keys: [(HYDesignChanges, String)] = [(.theme, "主题"), (.appearance, "外观"), (.font, "字号"),
             (.direction, "方向"), (.language, "语言"), (.layout, "布局"), (.motion, "动画")]
-        let details = keys.filter { changes.contains($0.0) }.map(\.1).joined(separator: "、")
-        status.text = "第 \(events) 次通知 · " + (events == 1 ? "初始快照" : details)
+        let details = keys.filter { changes.contains($0.0) }.map { snapshot.text($0.1) }.joined(separator: " · ")
+        let count = snapshot.formatted("gallery.updates", defaultValue: "\(events) 次通知")
+        status.text = count + " · " + (events == 1 ? snapshot.text("初始快照") : details)
         status.textColor = design.color(.textSecondary)
         snapshot.apply(to: view)
         for control in [scope, theme, mode, scale, language, direction] {
@@ -172,12 +201,12 @@ final class DesignContextGallery: GalleryPage {
 
     private func showCard(bottom: Bool) {
         let actions = [
-            HYAction("取消", role: .cancel),
-            HYAction("保存", role: .primary, behavior: .submit { [weak self] in
+            HYAction("hy.action.cancel", role: .cancel),
+            HYAction("hy.action.save", role: .primary, behavior: .submit { [weak self] in
                 try? await Task.sleep(nanoseconds: 500_000_000)
                 self?.cycle()
                 try? await Task.sleep(nanoseconds: 900_000_000)
-                return "请重试"
+                return "hy.error.retry"
             })
         ]
         if bottom {
@@ -202,10 +231,10 @@ final class DesignContextGallery: GalleryPage {
             max(44, ceil(context.snapshot.design.font(HYFont.f17.medium).lineHeight) + 18)
         }, makeView: { UILabel() }, configure: { [context] label, row in
             let value = context.snapshot
-            label.text = value.text("预览行") + "  \(row.id)"
+            label.text = value.formatted("gallery.row", defaultValue: "预览行 \(row.id)")
             label.textColor = value.design.color(row.id.isMultiple(of: 2) ? .primary : .textPrimary)
             label.font = value.design.font(HYFont.f17.medium)
-            label.textAlignment = value.localization.semantic == .forceRightToLeft ? .right : .left
+            label.textAlignment = .natural
         })
         list.heightAnchor.constraint(equalToConstant: 178).isActive = true
         list.apply((1...60).map(Row.init))
@@ -216,22 +245,4 @@ final class DesignContextGallery: GalleryPage {
         return list
     }
     #endif
-
-    private static let translations: [[String: String]] = [
-        [:],
-        ["全局配置": "Appearance", "重置": "Reset", "姓名": "Name", "请输入姓名": "Enter your name",
-         "备注": "Notes", "多行内容": "Write a note", "清除": "Clear", "保存": "Save", "预览行": "Row",
-         "常驻提示": "Show toast", "已保存": "Saved", "关闭": "Close", "确认弹窗": "Confirm changes",
-         "底部面板": "Action sheet", "系统面板": "System sheet", "局部预览": "Local preview",
-         "切换配置": "Change settings", "取消": "Cancel", "请重试": "Please try again",
-         "同意并继续": "Agree and continue", "保存时自动切换配置": "Saving will change the settings.",
-         "输入后切换配置，检查光标和内容": "Change settings while typing and check the cursor."],
-        ["全局配置": "المظهر", "重置": "إعادة ضبط", "姓名": "الاسم", "请输入姓名": "أدخل اسمك",
-         "备注": "ملاحظات", "多行内容": "اكتب ملاحظة", "清除": "مسح", "保存": "حفظ", "预览行": "صف",
-         "常驻提示": "عرض إشعار", "已保存": "تم الحفظ", "关闭": "إغلاق", "确认弹窗": "تأكيد التغييرات",
-         "底部面板": "لوحة الإجراءات", "系统面板": "لوحة النظام", "局部预览": "معاينة محلية",
-         "切换配置": "تغيير الإعدادات", "取消": "إلغاء", "请重试": "حاول مرة أخرى",
-         "同意并继续": "أوافق وأتابع", "保存时自动切换配置": "تتغير الإعدادات عند الحفظ.",
-         "输入后切换配置，检查光标和内容": "غيّر الإعدادات أثناء الكتابة وتحقّق من المؤشر."]
-    ]
 }

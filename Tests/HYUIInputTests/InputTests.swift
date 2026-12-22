@@ -51,6 +51,22 @@ final class InputTests: XCTestCase {
     }
 
     @MainActor
+    func testPlaceholderAndClearButtonUseCatalogWithoutChangingInput() throws {
+        let context = HYDesignContext(localization: .init("en"))
+        let input = HYInput.singleLine(placeholder: "", context: context)
+        let field = try find("HYInput.editor", in: input, as: UITextField.self)
+        let clear = try find("HYInput.clear", in: input, as: UIButton.self)
+        input.setText("保持原文")
+        input.setPlaceholder("请输入姓名")
+        XCTAssertEqual(field.attributedPlaceholder?.string, "Enter your name")
+        XCTAssertEqual(clear.accessibilityLabel, "Clear")
+        context.update { $0.localization = .init("ar") }
+        XCTAssertEqual(field.attributedPlaceholder?.string, "أدخل اسمك")
+        XCTAssertEqual(clear.accessibilityLabel, "مسح")
+        XCTAssertEqual(input.text, "保持原文")
+    }
+
+    @MainActor
     func testSingleLineBackfillAndCallbackDeduplication() throws {
         let input = HYInput.singleLine(title: "编号", placeholder: "请输入", maximumLength: 3,
                                         allowedCharacters: .decimalDigits)

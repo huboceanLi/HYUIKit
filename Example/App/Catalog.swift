@@ -38,7 +38,7 @@ final class Catalog: GalleryPage {
             "拖动排序", icon: "arrow.up.arrow.down", subtitle: "播放队列 · 锁定行、边缘滚动与触觉反馈"
         ) { [weak self] source in
             guard let self else { return }
-            nav.push(ReorderListGallery(design: design), source: .anchor(source))
+            nav.push(ReorderListGallery(), source: .anchor(source))
         }
         reorderPage.accessibilityIdentifier = "gallery.HYListView.reorder"
         let groupedReorderPage = row(
@@ -83,8 +83,8 @@ final class Catalog: GalleryPage {
             link("TransitionKit", "独立使用 · 弹簧、分轴、手动进度与组件生命周期", "curvepath") { _ in
                 TransitionGallery()
             },
-            link("星轨信使", "图文 HYButton · 发射、环绕、星光绽放与倒放", "paperplane.fill") {
-                OrbitTransitionGallery(context: $0.context)
+            link("星轨信使", "图文 HYButton · 发射、环绕、星光绽放与倒放", "paperplane.fill") { _ in
+                OrbitTransitionGallery()
             }
         ]
         #if canImport(HYUIListView)
@@ -93,8 +93,8 @@ final class Catalog: GalleryPage {
                 TransitionListGallery()
             })
         transitions.append(
-            link("黑胶唱片架", "HYListView + HYButton · 封面展开、唱片旋转与模拟声波", "opticaldisc") {
-                RecordTransitionGallery(context: $0.context)
+            link("黑胶唱片架", "HYListView + HYButton · 封面展开、唱片旋转与模拟声波", "opticaldisc") { _ in
+                RecordTransitionGallery()
             })
         #endif
         section("动画实验室", transitions, gap: 2)

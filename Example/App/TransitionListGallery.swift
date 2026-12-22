@@ -1,4 +1,5 @@
 #if canImport(TransitionKit) && canImport(HYUIListView)
+    import HYUIDesign
     import HYUIListView
     import TransitionKit
     import UIKit
@@ -14,7 +15,10 @@
                 ("城南咖啡馆", "cup.and.saucer.fill"), ("海边栈道", "sunset.fill"), ("老街车站", "tram.fill"),
             ]
 
-            var name: String { "\(Self.places[id % Self.places.count].0) · 第 \(id + 1) 站" }
+            func name(in snapshot: HYDesignSnapshot) -> String {
+                let place = snapshot.text(Self.places[id % Self.places.count].0)
+                return snapshot.formatted("gallery.stop", defaultValue: "\(place) · 第 \(id + 1) 站")
+            }
             var symbol: String { Self.places[id % Self.places.count].1 }
         }
 
@@ -22,6 +26,7 @@
             var stopID: Int?
         }
 
+        private lazy var context = view.hyDesignSource()
         private let summary = UILabel()
         private let destination = UIImageView(image: UIImage(systemName: "map.fill"))
         private let flyingIcon = UIImageView()
@@ -29,8 +34,8 @@
         private var selectedID: Int?
         private var stops = (0..<120).map { Stop(id: $0) }
         private lazy var list = HYListView<Stop, Row>(
-            height: { _, _ in
-                max(60, ceil(UIFont.preferredFont(forTextStyle: .body).lineHeight) + 28)
+            height: { [context] _, _ in
+                max(60, ceil(context.snapshot.design.font(HYFont.f17.regular).lineHeight) + 28)
             },
             makeView: { [weak self] in
                 let row = Row(frame: .zero)
@@ -43,38 +48,41 @@
                     }, for: .primaryActionTriggered)
                 return row
             },
-            configure: { row, stop in
+            configure: { [context] row, stop in
+                let snapshot = context.snapshot
+                let design = snapshot.design
+                let name = stop.name(in: snapshot)
                 row.stopID = stop.id
                 var config = UIButton.Configuration.plain()
                 config.image = UIImage(systemName: stop.symbol)
                 config.imagePadding = 14
-                config.title = stop.name
+                config.title = name
+                config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
+                    var result = attributes
+                    result.font = design.font(HYFont.f17.regular)
+                    return result
+                }
                 config.titleLineBreakMode = .byTruncatingTail
-                config.baseForegroundColor = stop.selected ? .systemIndigo : .label
-                config.background.backgroundColor = stop.selected ? .tertiarySystemFill : .clear
+                config.baseForegroundColor = design.color(stop.selected ? .primary : .textPrimary)
+                config.background.backgroundColor = stop.selected ? design.color(.primary).withAlphaComponent(0.12) : .clear
                 row.configuration = config
-                row.accessibilityLabel = stop.name
+                row.accessibilityIdentifier = "trip.row.\(stop.id)"
+                row.accessibilityLabel = name
                 row.accessibilityTraits = stop.selected ? [.button, .selected] : .button
             })
 
         override func viewDidLoad() {
             super.viewDidLoad()
-            title = "选择下一站"
-            view.backgroundColor = .systemBackground
-            summary.text = "点选地点，加入行程"
-            summary.font = .preferredFont(forTextStyle: .headline)
-            summary.adjustsFontForContentSizeCategory = true
+            summary.accessibilityIdentifier = "trip.summary"
             summary.numberOfLines = 2
             let card = UIStackView(arrangedSubviews: [summary, destination])
             card.alignment = .center
             card.spacing = 12
-            card.backgroundColor = .secondarySystemBackground
             card.layer.cornerRadius = 20
             card.isLayoutMarginsRelativeArrangement = true
             card.directionalLayoutMargins = .init(top: 16, leading: 20, bottom: 16, trailing: 20)
             for icon in [destination, flyingIcon] {
                 icon.contentMode = .scaleAspectFit
-                icon.tintColor = .systemIndigo
                 icon.isAccessibilityElement = false
             }
             flyingIcon.isHidden = true
@@ -96,6 +104,22 @@
                 destination.heightAnchor.constraint(equalTo: destination.widthAnchor),
             ])
             list.apply(stops)
+            context.bind(self) { [weak card] page, snapshot, _ in
+                let design = snapshot.design
+                snapshot.apply(to: page.view)
+                page.title = snapshot.text("选择下一站")
+                page.view.backgroundColor = design.color(.canvas)
+                page.view.tintColor = design.color(.primary)
+                card?.backgroundColor = design.color(.background)
+                page.summary.font = design.font(HYFont.f17.semibold, style: .headline)
+                page.summary.adjustsFontForContentSizeCategory = design.fonts.dynamicType
+                page.summary.textColor = design.color(.textPrimary)
+                page.summary.text = page.selectedID.map { page.stops[$0].name(in: snapshot) }
+                    ?? snapshot.text("点选地点，加入行程")
+                page.destination.tintColor = design.color(.primary)
+                page.flyingIcon.tintColor = design.color(.primary)
+                page.list.invalidatePresentation()
+            }
         }
 
         private func select(_ id: Int, from row: Row) {
@@ -106,14 +130,14 @@
             selectedID = id
             stops[id].selected = true
             list.apply(stops)
-            summary.text = stops[id].name
+            summary.text = stops[id].name(in: context.snapshot)
             let icon = UIImage(
                 systemName: stops[id].symbol,
                 withConfiguration: UIImage.SymbolConfiguration(pointSize: 42))
             destination.image = icon
             view.layoutIfNeeded()
             cancelFlight()
-            guard !UIAccessibility.isReduceMotionEnabled, !start.isEmpty else { return }
+            guard context.snapshot.design.animation.enabled, !UIAccessibility.isReduceMotionEnabled, !start.isEmpty else { return }
 
             destination.alpha = 0
             flyingIcon.image = icon
