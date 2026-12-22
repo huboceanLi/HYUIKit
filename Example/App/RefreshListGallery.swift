@@ -42,24 +42,11 @@
             list.accessibilityIdentifier = "list.refresh"
             list.clipsToBounds = true
             list.layer.cornerRadius = 16
-            let bar = UIStackView(arrangedSubviews: [refresh, more, options])
-            bar.spacing = 8
-            let stack = UIStackView(arrangedSubviews: [bar, status, list])
-            stack.axis = .vertical
-            stack.spacing = 12
-            stack.translatesAutoresizingMaskIntoConstraints = false
-            view.addSubview(stack)
-            let area = HYContentArea(in: view)
-            let width = stack.widthAnchor.constraint(equalTo: area.widthAnchor, constant: -32)
-            width.priority = .defaultHigh
-            NSLayoutConstraint.activate([
-                options.widthAnchor.constraint(greaterThanOrEqualToConstant: 44),
-                refresh.widthAnchor.constraint(equalTo: more.widthAnchor),
-                width, stack.widthAnchor.constraint(lessThanOrEqualToConstant: 720),
-                stack.centerXAnchor.constraint(equalTo: area.centerXAnchor),
-                stack.topAnchor.constraint(equalTo: area.topAnchor, constant: 12),
-                stack.bottomAnchor.constraint(equalTo: area.bottomAnchor, constant: -12),
-            ])
+            view.addSubview(refresh)
+            view.addSubview(more)
+            view.addSubview(options)
+            view.addSubview(status)
+            view.addSubview(list)
 
             list.pullToRefresh = .init { [weak self] request in
                 self?.load(request, firstPage: true)
@@ -87,6 +74,41 @@
             }
         }
 
+        /// 旋转、分屏和窗口缩放时，按当前可用区域重排，保留同一个列表实例。
+        override func viewDidLayoutSubviews() {
+            super.viewDidLayoutSubviews()
+            let content = GalleryLayout.content(in: view)
+            let x = content.minX
+            let width = content.width
+            let bottom = content.maxY
+            layoutActions(in: content)
+
+            let statusY = min(bottom, refresh.frame.maxY + 12)
+            let limit = CGSize(width: width, height: max(0, bottom - statusY) / 2)
+            let height = min(limit.height, ceil(status.sizeThatFits(limit).height))
+            status.frame = CGRect(x: x, y: statusY, width: width, height: height)
+            let listY = min(bottom, status.frame.maxY + 12)
+            list.frame = CGRect(x: x, y: listY, width: width, height: bottom - listY)
+        }
+
+        private func layoutActions(in content: CGRect) {
+            let gap = min(8, content.width / 5)
+            let menuWidth = min(44, content.width / 3)
+            let width = (content.width - menuWidth - 2 * gap) / 2
+            let limit = CGSize(width: width, height: .greatestFiniteMagnitude)
+            let height = max(
+                44, refresh.sizeThatFits(limit).height, more.sizeThatFits(limit).height)
+            let rtl = view.effectiveUserInterfaceLayoutDirection == .rightToLeft
+            func frame(leading: CGFloat, width: CGFloat) -> CGRect {
+                let x = rtl ? content.maxX - leading - width : content.minX + leading
+                return CGRect(
+                    x: x, y: content.minY, width: width, height: min(height, content.height))
+            }
+            refresh.frame = frame(leading: 0, width: width)
+            more.frame = frame(leading: width + gap, width: width)
+            options.frame = frame(leading: content.width - menuWidth, width: menuWidth)
+        }
+
         private func rows(count: Int) -> [Row] {
             (0..<count).map { Row(id: $0, version: version) }
         }
@@ -109,6 +131,7 @@
             refresh.isEnabled = !list.isRefreshing
             more.isEnabled = !list.isRefreshing && !list.isLoadingMore && !list.hasNoMoreData
             status.text = snapshot.text(message)
+            view.setNeedsLayout()
             let preload = list.loadMorePreloadDistance != nil
             options.menu = UIMenu(children: [
                 UIAction(title: snapshot.text("提前加载"), state: preload ? .on : .off) {

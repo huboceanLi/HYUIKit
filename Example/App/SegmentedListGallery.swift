@@ -61,22 +61,8 @@
             summary.textColor = design.color(.textSecondary)
             summary.numberOfLines = 0
             segments.accessibilityIdentifier = "list.segments"
-            let area = HYContentArea(in: view)
-            for child in [summary, segments] {
-                child.translatesAutoresizingMaskIntoConstraints = false
-                view.addSubview(child)
-            }
-            let width = segments.widthAnchor.constraint(equalTo: area.widthAnchor)
-            width.priority = .defaultHigh
-            NSLayoutConstraint.activate([
-                segments.centerXAnchor.constraint(equalTo: area.centerXAnchor),
-                width, segments.widthAnchor.constraint(lessThanOrEqualToConstant: 760),
-                segments.topAnchor.constraint(equalTo: area.topAnchor),
-                summary.topAnchor.constraint(equalTo: segments.bottomAnchor, constant: 8),
-                summary.leadingAnchor.constraint(equalTo: segments.leadingAnchor, constant: 16),
-                summary.trailingAnchor.constraint(equalTo: segments.trailingAnchor, constant: -16),
-                summary.bottomAnchor.constraint(equalTo: area.bottomAnchor, constant: -8),
-            ])
+            view.addSubview(segments)
+            view.addSubview(summary)
             let topics = ["穿过清晨的街巷", "收集日落的颜色", "窗边的一小时", "在路上听见的声音", "沿河漫步"]
             for name in channels {
                 stories[name] = (0..<100).map {
@@ -91,6 +77,18 @@
             updateMenu()
         }
 
+        override func viewDidLayoutSubviews() {
+            super.viewDidLayoutSubviews()
+            let area = GalleryLayout.content(in: view, maxWidth: 760, horizontal: 0, vertical: 0)
+            let width = max(0, area.width - 32)
+            let height = min(area.height / 3, GalleryLayout.height(of: summary, width: width))
+            summary.frame = CGRect(
+                x: area.midX - width / 2, y: area.maxY - height - 8, width: width, height: height)
+            segments.frame = CGRect(
+                x: area.minX, y: area.minY, width: area.width,
+                height: max(0, area.height - height - 16))
+        }
+
         private func applyChannels() {
             var names = Array(channels.prefix(showsAll ? channels.count : 3))
             if reversed { names.reverse() }
@@ -99,6 +97,7 @@
         }
 
         private func updateSummary() {
+            view.setNeedsLayout()
             let name = segments.selectedID ?? ""
             summary.text = "\(name) · 累计创建 \(created) 个列表\n点按文章收藏，再点当前分类回到顶部"
         }

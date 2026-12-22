@@ -24,18 +24,29 @@
         }
 
         private let scroll = UIScrollView()
-        private let stack = UIStackView()
+        private let sceneStrip = UIScrollView()
+        private let curveStrip = UIScrollView()
+        private lazy var intro = context.label(
+            "独立使用 · 选择场景和曲线后切换目标",
+            HYFont.f15.regular, color: .textSecondary)
+        private lazy var hint = context.label(
+            "点「快速往返」可在前一次动画结束前连续切换目标。",
+            HYFont.f13.regular, color: .textSecondary)
         private lazy var context = view.hyDesignSource()
         private static let scenes = ["接续", "父子", "分轴", "进度", "节点", "组件", "原生"]
         private static let curves = ["弹簧", "缓动", "回弹", "线性", "自定"]
         private let scenePicker = UISegmentedControl(items: TransitionGallery.scenes)
         private let curvePicker = UISegmentedControl(items: TransitionGallery.curves)
-        private enum Phase { case ready, running, completed(Bool), scrubbing, finished }
+        private enum Phase {
+            case ready, running
+            case completed(Bool)
+            case scrubbing, finished
+        }
         private var phase = Phase.ready { didSet { updateStatus() } }
         private var allowsMotion: Bool {
             context.snapshot.design.animation.enabled && !UIAccessibility.isReduceMotionEnabled
         }
-        private let buttons = UIStackView()
+        private lazy var buttons = GalleryActionRow([runButton, repeatButton, resetButton])
         private let canvas = UIView()
         private let card = UIView()
         private let child = UIView()
@@ -68,44 +79,18 @@
             status.accessibilityIdentifier = "transitionStatus"
             card.accessibilityIdentifier = "animatedCard"
             child.accessibilityIdentifier = "animatedChild"
-            scroll.translatesAutoresizingMaskIntoConstraints = false
-            stack.translatesAutoresizingMaskIntoConstraints = false
+            scroll.contentInsetAdjustmentBehavior = .never
             view.addSubview(scroll)
-            scroll.addSubview(stack)
-            stack.axis = .vertical
-            stack.spacing = 18
-            NSLayoutConstraint.activate([
-                scroll.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
-                scroll.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-                scroll.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-                scroll.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-                stack.topAnchor.constraint(
-                    equalTo: scroll.contentLayoutGuide.topAnchor, constant: 20),
-                stack.leadingAnchor.constraint(
-                    equalTo: scroll.contentLayoutGuide.leadingAnchor, constant: 20),
-                stack.trailingAnchor.constraint(
-                    equalTo: scroll.contentLayoutGuide.trailingAnchor, constant: -20),
-                stack.bottomAnchor.constraint(
-                    equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -28),
-                stack.widthAnchor.constraint(
-                    equalTo: scroll.frameLayoutGuide.widthAnchor, constant: -40),
-            ])
-            stack.addArrangedSubview(context.label("独立使用 · 选择场景和曲线后切换目标",
-                                                 HYFont.f15.regular, color: .textSecondary))
-            for picker in [scenePicker, curvePicker] {
-                let strip = UIScrollView()
+            for child in [
+                intro, sceneStrip, curveStrip, canvas, detail, buttons, progress, finishButton,
+                status, hint,
+            ] as [UIView] {
+                scroll.addSubview(child)
+            }
+            for (strip, picker) in [(sceneStrip, scenePicker), (curveStrip, curvePicker)] {
                 strip.showsHorizontalScrollIndicator = false
-                picker.translatesAutoresizingMaskIntoConstraints = false
+                strip.contentInsetAdjustmentBehavior = .never
                 strip.addSubview(picker)
-                stack.addArrangedSubview(strip)
-                NSLayoutConstraint.activate([
-                    strip.heightAnchor.constraint(equalToConstant: 44),
-                    picker.leadingAnchor.constraint(equalTo: strip.contentLayoutGuide.leadingAnchor),
-                    picker.trailingAnchor.constraint(equalTo: strip.contentLayoutGuide.trailingAnchor),
-                    strip.contentLayoutGuide.heightAnchor.constraint(equalTo: strip.frameLayoutGuide.heightAnchor),
-                    picker.centerYAnchor.constraint(equalTo: strip.frameLayoutGuide.centerYAnchor),
-                    picker.widthAnchor.constraint(greaterThanOrEqualTo: strip.frameLayoutGuide.widthAnchor),
-                ])
             }
             scenePicker.selectedSegmentIndex = 0
             curvePicker.selectedSegmentIndex = 0
@@ -113,9 +98,7 @@
             curvePicker.addTarget(self, action: #selector(curveChanged), for: .valueChanged)
             canvas.layer.cornerRadius = 24
             canvas.clipsToBounds = false
-            canvas.heightAnchor.constraint(equalToConstant: 300).isActive = true
             canvas.accessibilityIdentifier = "animationCanvas"
-            stack.addArrangedSubview(canvas)
             card.layer.cornerRadius = 18
             child.backgroundColor = .systemYellow
             child.layer.cornerRadius = 10
@@ -126,17 +109,9 @@
             canvas.addSubview(node.view)
             canvas.addSubview(host)
             detail.numberOfLines = 0
-            stack.addArrangedSubview(detail)
-            buttons.addArrangedSubview(runButton)
-            buttons.addArrangedSubview(repeatButton)
-            buttons.addArrangedSubview(resetButton)
-            buttons.distribution = .fillEqually
-            buttons.spacing = 12
-            stack.addArrangedSubview(buttons)
             for button in [runButton, repeatButton, resetButton, finishButton] {
                 button.titleLabel?.numberOfLines = 0
                 button.titleLabel?.textAlignment = .center
-                button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
                 button.layer.cornerRadius = 12
             }
             runButton.addTarget(self, action: #selector(run), for: .primaryActionTriggered)
@@ -145,12 +120,7 @@
             resetButton.addTarget(self, action: #selector(reset), for: .primaryActionTriggered)
             finishButton.addTarget(self, action: #selector(finish), for: .primaryActionTriggered)
             progress.addTarget(self, action: #selector(progressChanged), for: .valueChanged)
-            stack.addArrangedSubview(progress)
-            stack.addArrangedSubview(finishButton)
             status.numberOfLines = 0
-            stack.addArrangedSubview(status)
-            stack.addArrangedSubview(context.label("点「快速往返」可在前一次动画结束前连续切换目标。",
-                                                 HYFont.f13.regular, color: .textSecondary))
             context.bind(self) { page, snapshot, _ in page.apply(snapshot) }
         }
 
@@ -189,15 +159,37 @@
 
         override func viewDidLayoutSubviews() {
             super.viewDidLayoutSubviews()
-            let widest = buttons.arrangedSubviews.map { $0.intrinsicContentSize.width }.max() ?? 0
-            let useColumn =
-                canvas.bounds.width < max(320, (widest + 16) * 3 + buttons.spacing * 2)
-                || traitCollection.preferredContentSizeCategory.isAccessibilityCategory
-            let axis: NSLayoutConstraint.Axis = useColumn ? .vertical : .horizontal
-            if buttons.axis != axis { buttons.axis = axis }
-            if canvas.bounds.size != previousCanvasSize {
+            scroll.frame = HYViewport.resolve(in: view).frame
+            let width = min(760, max(0, scroll.bounds.width - 40))
+            let x = (scroll.bounds.width - width) / 2
+            var y: CGFloat = 20
+            func place(_ item: UIView, height: CGFloat? = nil) {
+                guard !item.isHidden else { return }
+                let measured = height ?? GalleryLayout.height(of: item, width: width)
+                item.frame = CGRect(x: x, y: y, width: width, height: measured)
+                y += measured + 18
+            }
+            place(intro)
+            for (strip, picker) in [(sceneStrip, scenePicker), (curveStrip, curvePicker)] {
+                place(strip, height: 44)
+                let size = picker.intrinsicContentSize
+                picker.frame = CGRect(
+                    x: 0, y: (44 - size.height) / 2,
+                    width: max(width, size.width), height: size.height)
+                strip.contentSize = CGSize(width: picker.bounds.width, height: 44)
+            }
+            place(canvas, height: 300)
+            place(detail)
+            place(buttons)
+            place(progress, height: 44)
+            place(
+                finishButton, height: max(44, GalleryLayout.height(of: finishButton, width: width)))
+            place(status)
+            place(hint)
+            scroll.contentSize = CGSize(width: scroll.bounds.width, height: y + 10)
+            if width > 0, canvas.bounds.size != previousCanvasSize {
                 previousCanvasSize = canvas.bounds.size
-                reset()
+                layoutScene()
             }
         }
 
@@ -258,23 +250,29 @@
             finishButton.isHidden = !interactive
             curvePicker.isEnabled = scene != .axes && scene != .interactive
             repeatButton.isEnabled = !interactive && allowsMotion
+            view.setNeedsLayout()
         }
 
         private func updateStatus() {
+            view.setNeedsLayout()
             let snapshot = context.snapshot
             let target = expanded ? "B" : "A"
             switch phase {
             case .ready:
                 status.text = snapshot.text("已重置 · 可重复点击切换目标")
             case .running:
-                status.text = snapshot.formatted("gallery.transition.target", defaultValue: "目标 \(target) · 可在运动中再次切换")
+                status.text = snapshot.formatted(
+                    "gallery.transition.target", defaultValue: "目标 \(target) · 可在运动中再次切换")
             case .completed(let finished):
                 let result = snapshot.text(finished ? "已完成" : "已中断")
-                status.text = snapshot.formatted("gallery.transition.result", defaultValue: "\(result) · 目标 \(target)")
+                status.text = snapshot.formatted(
+                    "gallery.transition.result", defaultValue: "\(result) · 目标 \(target)")
             case .scrubbing:
-                let percent = progress.value.formatted(.percent.precision(.fractionLength(0))
-                    .locale(Locale(identifier: snapshot.localization.resolvedLanguage)))
-                status.text = snapshot.formatted("gallery.transition.progress", defaultValue: "手动进度 \(percent)")
+                let percent = progress.value.formatted(
+                    .percent.precision(.fractionLength(0))
+                        .locale(Locale(identifier: snapshot.localization.resolvedLanguage)))
+                status.text = snapshot.formatted(
+                    "gallery.transition.progress", defaultValue: "手动进度 \(percent)")
             case .finished:
                 status.text = snapshot.text("已完成并清理暂停动画 · 重置可重新拖动")
             }
@@ -290,32 +288,49 @@
 
         @objc private func reset() {
             stopRepeat()
+            expanded = false
+            progress.value = 0
+            phase = .ready
+            layoutScene()
+        }
+
+        // 窗口缩放只更新目标几何，保留所选场景、往返状态和手动进度。
+        private func layoutScene() {
             generation += 1
             controlled?.animator.finishAnimation()
             controlled = nil
-            expanded = false
-            progress.value = 0
+            let target = frame(atEnd: expanded)
             CATransaction.begin()
             CATransaction.setDisableActions(true)
             for layer in [card.layer, child.layer, node.layer] { layer.removeAllAnimations() }
             card.transform = .identity
-            child.transform = .identity
-            card.frame = frame(atEnd: false)
+            card.frame = target
             card.alpha = 1
-            card.layer.cornerRadius = 18
-            child.frame = CGRect(x: 14, y: 18, width: 30, height: 30)
+            card.layer.cornerRadius = scene == .runtime && expanded ? 42 : 18
+            child.bounds.size = CGSize(width: 30, height: 30)
+            child.center = expanded ? CGPoint(x: 88, y: 72) : CGPoint(x: 29, y: 33)
+            child.transform = expanded ? CGAffineTransform(scaleX: 1.6, y: 1.6) : .identity
             node.transform = CATransform3DIdentity
-            node.frame = frame(atEnd: false)
-            node.alpha = 1
-            host.frame = canvas.bounds.insetBy(dx: 24, dy: 40)
+            node.frame = target
+            node.alpha = expanded ? 0.5 : 1
+            if expanded { node.transform = CATransform3DMakeScale(0.85, 0.85, 1) }
+            host.frame = canvas.bounds.insetBy(dx: min(24, canvas.bounds.width / 2), dy: 40)
             CATransaction.commit()
             card.isHidden = scene == .node || scene == .lifecycle
             child.isHidden = scene != .nested
             node.isHidden = scene != .node
             host.isHidden = scene != .lifecycle
             if scene == .lifecycle { updateComponent(transition: .immediate) }
-            if scene == .interactive { prepareControlled() }
-            phase = .ready
+            if scene == .interactive {
+                prepareControlled()
+                if case .finished = phase {
+                    controlled?.animator.finishAnimation()
+                    controlled = nil
+                } else {
+                    controlled?.animator.setAnimationProgress(CGFloat(progress.value))
+                }
+            }
+            if case .running = phase { phase = .completed(true) }
         }
 
         private func updateComponent(transition: ComponentTransition) {
@@ -355,7 +370,8 @@
                     view: child, from: CGPoint(x: 0, y: -12), to: .zero, additive: true)
             case .axes:
                 CombinedTransition(
-                    horizontal: allowsMotion ? .animated(duration: 0.6, curve: .easeInOut) : .immediate,
+                    horizontal: allowsMotion
+                        ? .animated(duration: 0.6, curve: .easeInOut) : .immediate,
                     vertical: allowsMotion ? .animated(duration: 1.2, curve: .spring) : .immediate
                 )
                 .updateFrame(
@@ -430,6 +446,8 @@
         private func updateRepeatTitle() {
             let key = repeatTimer == nil ? "快速往返" : "停止往返"
             repeatButton.setTitle(context.snapshot.text(key), for: .normal)
+            buttons.setNeedsLayout()
+            view.setNeedsLayout()
         }
     }
 

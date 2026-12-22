@@ -25,10 +25,7 @@
             Section(id: "语音", symbol: "waveform", count: 0),
         ]
         private let design: HYDesign
-        private let profile = UIStackView()
-        private let avatar = UIImageView(image: UIImage(systemName: "person.crop.circle.fill"))
-        private let bio = UILabel()
-        private let details = UIButton(type: .system)
+        private let profile = ProfileHeader()
         private let indicator = StretchIndicator(frame: .zero)
         private var posts: [String: [Post]] = [:]
         private var pinned = false
@@ -62,23 +59,13 @@
                     Post(id: $0, section: section, saved: false)
                 }
             }
-            let area = HYContentArea(in: view)
-            pages.translatesAutoresizingMaskIntoConstraints = false
             pages.accessibilityIdentifier = "list.profile"
             view.addSubview(pages)
-            let width = pages.widthAnchor.constraint(equalTo: area.widthAnchor)
-            width.priority = .defaultHigh
-            NSLayoutConstraint.activate([
-                pages.topAnchor.constraint(equalTo: area.topAnchor),
-                pages.bottomAnchor.constraint(equalTo: area.bottomAnchor),
-                pages.centerXAnchor.constraint(equalTo: area.centerXAnchor),
-                pages.widthAnchor.constraint(lessThanOrEqualToConstant: 760), width,
-            ])
             makeProfile()
             pages.headerView = profile
             pages.indicator = .custom(indicator)
             pages.onHeaderProgressChange = { [weak self] progress in
-                self?.avatar.alpha = 1 - progress
+                self?.profile.avatar.alpha = 1 - progress
             }
             pages.onSelectionChange = { [weak self] name in
                 self?.title = name == "语音" ? "暂无语音" : "个人主页"
@@ -88,44 +75,31 @@
             updateMenu()
         }
 
+        override func viewDidLayoutSubviews() {
+            super.viewDidLayoutSubviews()
+            pages.frame = GalleryLayout.content(in: view, maxWidth: 760, horizontal: 0, vertical: 0)
+        }
+
         private func makeProfile() {
-            profile.axis = .vertical
-            profile.alignment = .center
-            profile.spacing = 6
-            profile.isLayoutMarginsRelativeArrangement = true
-            profile.directionalLayoutMargins = .init(top: 22, leading: 20, bottom: 8, trailing: 20)
             profile.backgroundColor = design.color(.canvas)
             profile.layer.cornerRadius = 20
             profile.layer.cornerCurve = .continuous
-            avatar.contentMode = .scaleAspectFit
-            avatar.tintColor = design.color(.primary)
-            avatar.widthAnchor.constraint(equalToConstant: 88).isActive = true
-            avatar.heightAnchor.constraint(equalToConstant: 88).isActive = true
-            let name = UILabel()
-            name.text = "林知夏"
-            name.font = .preferredFont(forTextStyle: .title2)
-            name.adjustsFontForContentSizeCategory = true
-            name.accessibilityTraits.insert(.header)
-            bio.text = "杭州  ·  街头摄影与旅行手记"
-            bio.textAlignment = .center
-            bio.numberOfLines = 0
-            bio.font = .preferredFont(forTextStyle: .subheadline)
-            bio.adjustsFontForContentSizeCategory = true
-            bio.textColor = design.color(.textSecondary)
-            details.setTitle("展开简介", for: .normal)
-            details.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
-            details.addAction(
+            profile.avatar.tintColor = design.color(.primary)
+            profile.bio.textColor = design.color(.textSecondary)
+            profile.details.setTitle("展开简介", for: .normal)
+            profile.details.addAction(
                 UIAction { [weak self] _ in
                     guard let self else { return }
-                    self.details.isSelected.toggle()
-                    self.details.setTitle(self.details.isSelected ? "收起简介" : "展开简介", for: .normal)
-                    self.bio.text =
-                        self.details.isSelected
+                    self.profile.details.isSelected.toggle()
+                    self.profile.details.setTitle(
+                        self.profile.details.isSelected ? "收起简介" : "展开简介", for: .normal)
+                    self.profile.bio.text =
+                        self.profile.details.isSelected
                         ? "杭州  ·  街头摄影与旅行手记\n喜欢沿运河散步，记录旧街巷的晨光。\n点按下方条目可以收藏。"
                         : "杭州  ·  街头摄影与旅行手记"
+                    self.profile.setNeedsLayout()
                     self.pages.invalidateHeaderLayout()
                 }, for: .primaryActionTriggered)
-            for child in [avatar, name, bio, details] { profile.addArrangedSubview(child) }
         }
 
         private func bind(_ button: UIButton, to post: Post) {
@@ -168,6 +142,66 @@
             }
             navigationItem.rightBarButtonItem = UIBarButtonItem(
                 title: "样式", menu: UIMenu(children: choices + [pin]))
+        }
+    }
+
+    /// 页头测量和展开布局共用同一组尺寸，避免多行简介在折叠时跳动。
+    private final class ProfileHeader: UIView {
+        let avatar = UIImageView(image: UIImage(systemName: "person.crop.circle.fill"))
+        let bio = UILabel()
+        let details = UIButton(type: .system)
+        private let name = UILabel()
+
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            avatar.contentMode = .scaleAspectFit
+            name.text = "林知夏"
+            name.font = .preferredFont(forTextStyle: .title2)
+            name.accessibilityTraits.insert(.header)
+            bio.text = "杭州  ·  街头摄影与旅行手记"
+            bio.font = .preferredFont(forTextStyle: .subheadline)
+            for label in [name, bio] {
+                label.textAlignment = .center
+                label.adjustsFontForContentSizeCategory = true
+                label.numberOfLines = 0
+            }
+            for child in [avatar, name, bio, details] { addSubview(child) }
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) { fatalError() }
+
+        override func sizeThatFits(_ size: CGSize) -> CGSize {
+            CGSize(width: size.width, height: arrange(width: size.width, apply: false))
+        }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            _ = arrange(width: bounds.width, apply: true)
+        }
+
+        private func arrange(width: CGFloat, apply: Bool) -> CGFloat {
+            let textWidth = max(0, width - 40)
+            let side = min(88, width)
+            var y: CGFloat = 0
+            func place(
+                _ child: UIView, width childWidth: CGFloat, height: CGFloat, gap: CGFloat = 6
+            ) {
+                y += gap
+                if apply {
+                    child.frame = CGRect(
+                        x: (width - childWidth) / 2, y: y, width: childWidth, height: height)
+                }
+                y += height
+            }
+            place(avatar, width: side, height: side, gap: 22)
+            for label in [name, bio] {
+                place(
+                    label, width: textWidth,
+                    height: GalleryLayout.height(of: label, width: textWidth))
+            }
+            place(details, width: textWidth, height: 44)
+            return y + 8
         }
     }
 

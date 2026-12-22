@@ -27,6 +27,7 @@
         }
 
         private lazy var context = view.hyDesignSource()
+        private let card = UIView()
         private let summary = UILabel()
         private let destination = UIImageView(image: UIImage(systemName: "map.fill"))
         private let flyingIcon = UIImageView()
@@ -57,14 +58,16 @@
                 config.image = UIImage(systemName: stop.symbol)
                 config.imagePadding = 14
                 config.title = name
-                config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
+                config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer {
+                    attributes in
                     var result = attributes
                     result.font = design.font(HYFont.f17.regular)
                     return result
                 }
                 config.titleLineBreakMode = .byTruncatingTail
                 config.baseForegroundColor = design.color(stop.selected ? .primary : .textPrimary)
-                config.background.backgroundColor = stop.selected ? design.color(.primary).withAlphaComponent(0.12) : .clear
+                config.background.backgroundColor =
+                    stop.selected ? design.color(.primary).withAlphaComponent(0.12) : .clear
                 row.configuration = config
                 row.accessibilityIdentifier = "trip.row.\(stop.id)"
                 row.accessibilityLabel = name
@@ -75,49 +78,34 @@
             super.viewDidLoad()
             summary.accessibilityIdentifier = "trip.summary"
             summary.numberOfLines = 2
-            let card = UIStackView(arrangedSubviews: [summary, destination])
-            card.alignment = .center
-            card.spacing = 12
             card.layer.cornerRadius = 20
-            card.isLayoutMarginsRelativeArrangement = true
-            card.directionalLayoutMargins = .init(top: 16, leading: 20, bottom: 16, trailing: 20)
+            card.addSubview(summary)
+            card.addSubview(destination)
             for icon in [destination, flyingIcon] {
                 icon.contentMode = .scaleAspectFit
                 icon.isAccessibilityElement = false
             }
             flyingIcon.isHidden = true
-            let column = UIStackView(arrangedSubviews: [card, list])
-            column.axis = .vertical
-            column.spacing = 12
-            column.translatesAutoresizingMaskIntoConstraints = false
-            view.addSubview(column)
+            view.addSubview(card)
+            view.addSubview(list)
             view.addSubview(flyingIcon)
-            let area = view.safeAreaLayoutGuide
-            let width = column.widthAnchor.constraint(equalTo: area.widthAnchor, constant: -32)
-            width.priority = .defaultHigh
-            NSLayoutConstraint.activate([
-                column.topAnchor.constraint(equalTo: area.topAnchor, constant: 12),
-                column.bottomAnchor.constraint(equalTo: area.bottomAnchor),
-                column.centerXAnchor.constraint(equalTo: area.centerXAnchor),
-                column.widthAnchor.constraint(lessThanOrEqualToConstant: 720), width,
-                destination.widthAnchor.constraint(equalToConstant: 52),
-                destination.heightAnchor.constraint(equalTo: destination.widthAnchor),
-            ])
             list.apply(stops)
-            context.bind(self) { [weak card] page, snapshot, _ in
+            context.bind(self) { page, snapshot, _ in
                 let design = snapshot.design
                 snapshot.apply(to: page.view)
                 page.title = snapshot.text("选择下一站")
                 page.view.backgroundColor = design.color(.canvas)
                 page.view.tintColor = design.color(.primary)
-                card?.backgroundColor = design.color(.background)
+                page.card.backgroundColor = design.color(.background)
                 page.summary.font = design.font(HYFont.f17.semibold, style: .headline)
                 page.summary.adjustsFontForContentSizeCategory = design.fonts.dynamicType
                 page.summary.textColor = design.color(.textPrimary)
-                page.summary.text = page.selectedID.map { page.stops[$0].name(in: snapshot) }
+                page.summary.text =
+                    page.selectedID.map { page.stops[$0].name(in: snapshot) }
                     ?? snapshot.text("点选地点，加入行程")
                 page.destination.tintColor = design.color(.primary)
                 page.flyingIcon.tintColor = design.color(.primary)
+                page.view.setNeedsLayout()
                 page.list.invalidatePresentation()
             }
         }
@@ -135,9 +123,12 @@
                 systemName: stops[id].symbol,
                 withConfiguration: UIImage.SymbolConfiguration(pointSize: 42))
             destination.image = icon
+            view.setNeedsLayout()
             view.layoutIfNeeded()
             cancelFlight()
-            guard context.snapshot.design.animation.enabled, !UIAccessibility.isReduceMotionEnabled, !start.isEmpty else { return }
+            guard context.snapshot.design.animation.enabled, !UIAccessibility.isReduceMotionEnabled,
+                !start.isEmpty
+            else { return }
 
             destination.alpha = 0
             flyingIcon.image = icon
@@ -154,6 +145,22 @@
 
         override func viewDidLayoutSubviews() {
             super.viewDidLayoutSubviews()
+            let area = GalleryLayout.content(in: view)
+            let side = min(52, area.width / 3, area.height / 3)
+            let textWidth = max(0, area.width - 52 - side)
+            let textHeight = GalleryLayout.height(of: summary, width: textWidth)
+            let height = min(area.height / 2, max(textHeight, side) + 32)
+            card.frame = CGRect(x: area.minX, y: area.minY, width: area.width, height: height)
+            let rtl = view.effectiveUserInterfaceLayoutDirection == .rightToLeft
+            let inset = min(20, max(0, (area.width - side) / 2))
+            destination.frame = CGRect(
+                x: rtl ? inset : area.width - side - inset, y: (height - side) / 2,
+                width: side, height: side)
+            summary.frame = CGRect(
+                x: rtl ? destination.frame.maxX + 12 : inset, y: 0,
+                width: textWidth, height: height)
+            let top = min(area.maxY, card.frame.maxY + 12)
+            list.frame = CGRect(x: area.minX, y: top, width: area.width, height: area.maxY - top)
             // 分屏或窗口调整导致落点变化时，直接展示当前选中项。
             if !flyingIcon.isHidden,
                 flyingIcon.frame != destination.convert(destination.bounds, to: view)

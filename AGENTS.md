@@ -4,7 +4,14 @@
 
 ## 组件质量规范
 
-开发、修复、重构或评审 HYUIKit 组件、公共样式和底层 Swift 代码时，使用本地项目技能 `$hyuikit-quality`。若未自动加载，读取 `.agents/skills/hyuikit-quality/SKILL.md`。该目录不随仓库提交，若本地缺失，按本指南继续工作。纯文档和工程维护无需启用。
+开发、修复、重构或评审 HYUIKit 组件、Demo 示例、公共样式和底层 Swift 代码时，使用本地项目技能 `$hyuikit-quality`。若未自动加载，读取 `.agents/skills/hyuikit-quality/SKILL.md`。该技能不随仓库提交，若本地缺失，按本指南继续工作。纯文档和工程维护无需启用。
+
+## 布局规范
+
+- **所有组件内部和 Demo 示例必须使用 Frame 布局。** 在 `layoutSubviews()` 或 `viewDidLayoutSubviews()` 中根据当前容器安排子视图。禁止用 Auto Layout 约束、约束 DSL 或 `UIStackView` 排版。示例中的组件也由页面设置 Frame。
+- **组件对外必须同时支持 Frame 和 Auto Layout。** 由宿主决定组件自身的位置、尺寸和 `translatesAutoresizingMaskIntoConstraints`。组件只布局自己管理的内容，不改写宿主分配的外框，不干预业务传入视图的内部布局。按需提供尺寸测量和固有尺寸失效通知。
+- iPhone、iPad、Mac Catalyst 共用布局逻辑。依据当前容器、安全区、可用空间和阅读方向动态重排，覆盖旋转、分屏、窗口连续缩放、动态字体和 RTL。禁止按设备型号或主屏尺寸推算布局。
+- 开发和评审时按[开发指南中的布局规范](Docs/Development.md#布局规范)检查内部实现和两种外部接入方式。历史实现不得作为新增约束布局的依据。
 
 ## 工程结构
 

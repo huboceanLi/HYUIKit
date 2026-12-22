@@ -20,6 +20,38 @@ struct ListRefreshTests {
         return list
     }
 
+    @Test("宿主直接设 Frame 或使用外部约束时，连续缩放后的加载指示器布局一致")
+    func hostLayoutCompatibility() {
+        let host = UIView()
+        let framed = makeList()
+        let constrained = makeList()
+        let first = Indicator()
+        let second = Indicator()
+        framed.loadMore = .init(makeIndicator: { first }, action: { _ in })
+        constrained.loadMore = .init(makeIndicator: { second }, action: { _ in })
+        host.addSubview(constrained)
+        constrained.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            constrained.leadingAnchor.constraint(equalTo: host.leadingAnchor),
+            constrained.trailingAnchor.constraint(equalTo: host.trailingAnchor),
+            constrained.topAnchor.constraint(equalTo: host.topAnchor),
+            constrained.bottomAnchor.constraint(equalTo: host.bottomAnchor),
+        ])
+        #expect(framed.beginLoadingMore())
+        #expect(constrained.beginLoadingMore())
+        for width: CGFloat in [720, 320, 1024, 720] {
+            host.frame = CGRect(x: 0, y: 0, width: width, height: 480)
+            framed.frame = host.bounds
+            framed.layoutIfNeeded()
+            host.layoutIfNeeded()
+            #expect(constrained.frame == host.bounds)
+            #expect(!constrained.translatesAutoresizingMaskIntoConstraints)
+            #expect(first.frame == second.frame)
+            #expect(second.frame.width == width)
+            #expect(second.frame.maxY == host.bounds.maxY)
+        }
+    }
+
     @Test("默认关闭，主动入口和重复回调都不会产生重复写入")
     func singleCommit() throws {
         let list = makeList()
