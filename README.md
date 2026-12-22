@@ -1,6 +1,6 @@
 # HYUIKit 0.2.0 · 总库、独立组件及统一设计配置
 
-iPhone、iPad 和 Mac Catalyst 共用一份 UIKit 源码。部署基线为 iOS / Catalyst 15。组件库与 HYGallery 统一使用 CocoaPods，ListView 和 TransitionKit 按需选装。本地开发时将 HYUIKit 与宿主项目放在同级目录。
+iPhone、iPad 和 Mac Catalyst 共用一份 UIKit 源码。部署基线为 iOS / Catalyst 15。组件库与 HYGallery 统一使用 CocoaPods，ListView、MediaPicker、Storage 和 TransitionKit 按需选装。本地开发时将 HYUIKit 与宿主项目放在同级目录。
 
 HYUIKit 采用 [Proprietary 专有许可](LICENSE)，仅限公司内部使用。
 
@@ -18,7 +18,7 @@ open Example/HYGallery.xcworkspace
 在 Xcode 中选择 `HYGallery` Scheme，选中 iPhone、iPad 模拟器或 My Mac（Mac Catalyst），按 `⌘R` 运行。需要签名时使用自己的开发团队。
 从旧版更新后，请关闭旧窗口，重新安装依赖并打开上述工作区。
 
-HYGallery 可独立运行。首页按设计系统、反馈组件、列表组件、基础组件、导航与转场、动画实验室、综合示例分组。在顶部切换「库默认」「琥珀」「森林」和明暗模式，当前窗口内的页面共享选择。
+HYGallery 可独立运行。首页按设计系统、反馈组件、列表组件、基础组件、导航与转场、动画实验室、媒体组件、文件存储和综合示例分组。在顶部切换「库默认」「琥珀」「森林」和明暗模式，当前窗口内的页面共享选择。
 
 先打开「设计系统 → [全局配置测试中心](Example/App/DesignContextGallery.swift)」。切换主题、明暗、字号、语言或方向，查看通知次数和差异。试着在输入、列表滚动、按钮加载和弹层展示期间切换。目录、测试中心、拖动排序和动画实验室支持跟随系统、简体中文、英语和阿拉伯语。全局设置在重启后恢复，当前窗口按场景保存，仅本页和局部预览临时生效。切回全局会清除当前窗口的覆盖。右上角重置选定范围。
 
@@ -109,6 +109,8 @@ hyui_pods 'HYUIKit'
 # hyui_pods 'TransitionKit'             # 独立转场
 # hyui_pods 'HYUIKit/TransitionKit'     # 从总库选装
 # hyui_pods 'HYUIKit/ListView', 'HYUIKit/TransitionKit'
+# hyui_pods 'HYUIMediaPicker'          # 独立安装图片选择器
+# hyui_pods 'HYUIKit', 'HYUIKit/MediaPicker'  # 默认组件和图片选择器
 # hyui_pods 'HYUIStorage'              # 独立安装沙盒存储
 # hyui_pods 'HYUIKit/Storage'          # 通过总库仅导出存储模块
 # hyui_pods 'HYUIKit', 'HYUIKit/ListView'  # 默认组件和列表
@@ -239,6 +241,22 @@ source.bind(self, key: "editor") { page, snapshot, changes in
 - `font.scale` 默认 1，配置文件接受 0.75 到 2。运行时倍率限制在这个范围。应用倍率先于系统动态字体，`HYFont.system.fixed` 同时跳过两种缩放。
 - 语言默认决定布局方向，可用 `direction: .rightToLeft` 等显式覆盖。输入值、富文本、菜单内容和自定义视图由宿主管理。
 - 自定义列表行通过宿主绑定配置，用 `invalidatePresentation()` 更新行高和内容，见[列表接入](Docs/ListView.md)。
+
+## HYMediaPicker 图片选择器
+
+单装 `HYUIMediaPicker` 时导入同名模块，选装 `HYUIKit/MediaPicker` 时导入 `HYUIKit`。宿主先在 Info.plist 填写 `NSPhotoLibraryUsageDescription`，再从当前页面调用。
+
+```swift
+import HYUIMediaPicker
+
+HYMediaPicker.show(from: self, configuration: .init(maximumCount: 9)) { result in
+    guard case let .selected(assets) = result else { return }
+    let identifiers = assets.map(\.localIdentifier)
+    print(identifiers.count)
+}
+```
+
+HYGallery → 媒体组件 → HYMediaPicker 可测试单选、多选、横滑连选、缩放和预览。预选回填、有限访问、原图获取及上游许可证见[接入指南](Docs/MediaPicker.md)。
 
 ## HYUIStorage 沙盒存储
 
@@ -619,6 +637,7 @@ Toast 直接依赖 Lottie，并通过 HYUIDesign 使用 HYSwiftSignalKit。由 [
 |---|---|
 | HYUIKit | 默认导出八个 UI 子库、Design 和 UIKitExtensions |
 | TransitionKit | 可选的视图、节点、分轴和交互式转场 |
+| HYUIMediaPicker | 可选的相册图片选择器，按点选顺序回传 PHAsset |
 | HYUIStorage | 可选的沙盒存储组件，提供媒体分类、自定义路径、文件读写、空间统计及清理 |
 | UIKitExtensions | 字符串处理、图标渲染与透明度归一化、视图和矩形几何属性、安全区、窗口信息与系统栏高度 |
 | HYUIToast | 图文提示、操作和容器队列，依赖 Design 和 Lottie |
@@ -679,6 +698,6 @@ HYToast.show("完成", in: view, design: page, duration: 5)
 
 - `./Scripts/check.sh` 检查工程格式、配置合并、字段错误、主题隔离、折叠布局和提交状态。
 - `./Scripts/check-pods.sh` 使用本地 CocoaPods 检查单装、组合、总库依赖和资源归属，并复核示例锁文件。
-- `./Scripts/typecheck.sh` 按示例锁文件安装依赖，检查默认组件在 iOS 和 Mac Catalyst 上的模块及示例，以及相应的 iOS 测试源码。选装的列表组件及其测试通过 HYGallery 工作区验证。
+- `./Scripts/typecheck.sh` 按示例锁文件安装依赖，检查默认组件、图片选择器和存储模块在 iOS 和 Mac Catalyst 上的模块及示例，以及相应的 iOS 测试源码。选装的列表组件及其测试通过 HYGallery 工作区验证。
 
 在 HYGallery 工作区选择 iOS 模拟器并按 `⌘U`，即可运行 `HYUIKitTests` 中的[设计测试](Tests/HYDesignTests/DesignTests.swift)、[Badge 测试](Tests/HYUIBadgeTests/BadgeTests.swift)、[Button 测试](Tests/HYUIButtonTests/ButtonTests.swift)、[Input 测试](Tests/HYUIInputTests/InputTests.swift)、[Navigation 测试](Tests/HYUINavigationTests/NavigationTests.swift)、[Keyboard 测试](Tests/HYUIKeyboardTests/KeyboardTests.swift)、[Alert 测试](Tests/HYUIAlertTests/AlertTests.swift)、[Sheet 测试](Tests/HYUISheetTests/SheetTests.swift)、[列表测试](Tests/HYUIListViewTests) 和 [Toast 测试](Tests/HYUIToastTests/ToastTests.swift)。最终仍需在运行环境确认资源查找、转场、辅助功能、横竖屏和多窗口效果。
