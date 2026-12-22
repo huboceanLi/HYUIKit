@@ -2470,6 +2470,52 @@
         }
       }
     },
+    "未读数量": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عدد الرسائل غير المقروءة"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unread count"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未读数量"
+          }
+        }
+      }
+    },
+    "未读角标": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "شارات غير المقروء"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unread badges"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未读角标"
+          }
+        }
+      }
+    },
     "本页设置不保存": {
       "extractionState": "manual",
       "localizations": {
@@ -2604,6 +2650,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "海边栈道"
+          }
+        }
+      }
+    },
+    "消息": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الرسائل"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Messages"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "消息"
+          }
+        }
+      }
+    },
+    "消息加载中": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ تحميل الرسائل"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading messages"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "消息加载中"
           }
         }
       }
@@ -2765,6 +2857,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "点选地点，加入行程"
+          }
+        }
+      }
+    },
+    "点铃铛切换红点，点消息清零。来回切换 1 和 12 查看数字滚动，选择 128 查看 99+。": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اضغط على الجرس لإظهار النقطة أو إخفائها، وعلى الرسائل لتصفير العدد. بدّل بين 1 و12 لمشاهدة حركة الأرقام، واختر 128 لعرض ‎99+‎."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap the bell to toggle the dot or Messages to clear the count. Switch between 1 and 12 to see the numbers roll. Choose 128 to see 99+."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "点铃铛切换红点，点消息清零。来回切换 1 和 12 查看数字滚动，选择 128 查看 99+。"
           }
         }
       }
@@ -3754,6 +3869,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "选择全局会清除当前窗口的覆盖。仅本页的修改不会影响其他页面。"
+          }
+        }
+      }
+    },
+    "通知": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الإشعارات"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notifications"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通知"
           }
         }
       }

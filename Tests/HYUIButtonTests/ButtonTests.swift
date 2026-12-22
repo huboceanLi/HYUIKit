@@ -4,6 +4,173 @@ import HYUIButton
 
 final class ButtonTests: XCTestCase {
     @MainActor
+    private func badgeView(in button: HYButton) throws -> UIView {
+        try XCTUnwrap(button.subviews.first { $0.accessibilityIdentifier == "HYButton.badge" })
+    }
+
+    @MainActor
+    private func badgeLabel(in view: UIView, previous: Bool = false) throws -> UILabel {
+        let id = previous ? "HYButton.badge.previous" : "HYButton.badge.current"
+        return try XCTUnwrap(view.subviews.first { $0.accessibilityIdentifier == id } as? UILabel)
+    }
+
+    @MainActor
+    func testBadgeRollAndInterruptedDismissal() throws {
+        try XCTSkipIf(UIAccessibility.isReduceMotionEnabled || !UIView.areAnimationsEnabled)
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 480))
+        let button = HYButton("消息", design: try HYDesign.defaults()) {}
+        button.frame = CGRect(x: 0, y: 20, width: 140, height: 48)
+        window.addSubview(button)
+        defer { withExtendedLifetime(window) { button.removeFromSuperview() } }
+        button.badge = .count(9)
+        button.layoutIfNeeded()
+        let bubble = try badgeView(in: button)
+        let current = try badgeLabel(in: bubble)
+        let previous = try badgeLabel(in: bubble, previous: true)
+        let appear = try XCTUnwrap(bubble.layer.animation(forKey: "transform.scale") as? CAKeyframeAnimation)
+        XCTAssertEqual(appear.values as? [Double], [0, 1.2, 1])
+        XCTAssertEqual(bubble.layer.animation(forKey: "opacity")?.duration, 0.1)
+        for (old, new) in [(9, 10), (10, 3)] {
+            button.badge = .count(new)
+            XCTAssertEqual(previous.text, String(old))
+            XCTAssertEqual(current.text, String(new))
+            let bounce = try XCTUnwrap(bubble.layer.animation(forKey: "transform.scale") as? CAKeyframeAnimation)
+            XCTAssertEqual(bounce.values as? [Double], [1, 1.1, 1])
+            XCTAssertEqual(bounce.duration, 0.2)
+            let enter = current.layer.animation(forKey: "transform.translation.y") as? CABasicAnimation
+            let exit = previous.layer.animation(forKey: "transform.translation.y") as? CABasicAnimation
+            XCTAssertEqual(enter?.fromValue as? CGFloat, 10)
+            XCTAssertEqual(exit?.toValue as? CGFloat, -10)
+            XCTAssertEqual(current.layer.animation(forKey: "opacity")?.duration, 0.2)
+            XCTAssertEqual(previous.layer.animation(forKey: "opacity")?.duration, 0.2)
+        }
+        button.badge = .count(0)
+        XCTAssertNotNil(bubble.layer.animation(forKey: "transform.scale") as? CABasicAnimation)
+        button.badge = .count(4)
+        XCTAssertNil(bubble.superview)
+        let replacement = try badgeView(in: button)
+        XCTAssertEqual(try badgeLabel(in: replacement).text, "4")
+        button.loading = true
+        XCTAssertNil(replacement.layer.animation(forKey: "transform.scale"))
+        button.badge = .count(8)
+        button.loading = false
+        let restored = try badgeLabel(in: replacement)
+        XCTAssertEqual(restored.text, "8")
+        XCTAssertNil(restored.layer.animation(forKey: "transform.translation.y"))
+    }
+
+    @MainActor
+    func testNoRollForSameDisplayOrDisabledAnimation() throws {
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 480))
+        let context = HYDesignContext(localization: .init("en"))
+        let button = HYButton("Messages", context: context) {}
+        button.frame = CGRect(x: 0, y: 20, width: 140, height: 48)
+        window.addSubview(button)
+        defer { withExtendedLifetime(window) { button.removeFromSuperview() } }
+        UIView.performWithoutAnimation { button.badge = .count(100) }
+        let bubble = try badgeView(in: button)
+        let label = try badgeLabel(in: bubble)
+        button.badge = .count(120)
+        XCTAssertEqual(label.text, "99+")
+        XCTAssertEqual(button.accessibilityValue, "Unread 120")
+        XCTAssertNil(bubble.layer.animation(forKey: "transform.scale"))
+        XCTAssertNil(label.layer.animation(forKey: "transform.translation.y"))
+        let still = try HYDesign.load(overrides: Data(#"{"animation":{"enabled":false}}"#.utf8))
+        context.update { $0.theme = still }
+        button.badge = .count(5)
+        XCTAssertEqual(label.text, "5")
+        XCTAssertNil(label.layer.animation(forKey: "opacity"))
+        button.badge = .none
+        XCTAssertNil(bubble.superview)
+    }
+
+    @MainActor
+    func testBadgeVisibilityCountAndAccessibility() throws {
+        let context = HYDesignContext(localization: .init("en"))
+        var taps = 0
+        let button = HYButton("Messages", context: context) { taps += 1 }
+        button.frame = CGRect(x: 0, y: 0, width: 160, height: 48)
+        button.accessibilityValue = "Work"
+        let size = button.intrinsicContentSize
+        func badges() -> [UIView] {
+            button.subviews.filter { $0.accessibilityIdentifier == "HYButton.badge" }
+        }
+        XCTAssertEqual(button.badge, .none)
+        XCTAssertTrue(badges().isEmpty)
+        button.badge = .dot
+        button.layoutIfNeeded()
+        let bubble = try XCTUnwrap(badges().first)
+        let label = try badgeLabel(in: bubble)
+        XCTAssertNil(label.text)
+        XCTAssertEqual(bubble.bounds.width, bubble.bounds.height)
+        XCTAssertFalse(bubble.isUserInteractionEnabled)
+        XCTAssertTrue(bubble.accessibilityElementsHidden)
+        XCTAssertEqual(button.accessibilityLabel, "Messages")
+        XCTAssertEqual(button.accessibilityValue, "Work, Unread")
+        XCTAssertGreaterThan(bubble.center.x, button.bounds.midX)
+
+        for count in [1, 9, 10, 99, 100, Int.max] {
+            button.badge = .count(count)
+            button.layoutIfNeeded()
+            XCTAssertEqual(badges().count, 1)
+            XCTAssertTrue(badges().first === bubble)
+            XCTAssertEqual(label.text, count > 99 ? "99+" : String(count))
+            XCTAssertGreaterThanOrEqual(label.bounds.width, label.intrinsicContentSize.width)
+            XCTAssertEqual(button.accessibilityValue, "Work, Unread \(count)")
+            XCTAssertEqual(button.intrinsicContentSize, size)
+        }
+        button.sendActions(for: .touchUpInside)
+        XCTAssertEqual(taps, 1)
+        XCTAssertEqual(button.badge, .count(Int.max))
+        for hidden in [HYButton.Badge.count(0), .count(-1), .none] {
+            button.badge = .dot
+            button.badge = hidden
+            XCTAssertTrue(badges().isEmpty)
+            XCTAssertEqual(button.accessibilityValue, "Work")
+        }
+    }
+
+    @MainActor
+    func testBadgeInheritsDirectionAndRestoresLatestCountAfterLoading() throws {
+        let context = HYDesignContext(localization: .init("en"))
+        let parent = UIView()
+        parent.hyDesignContext = context
+        let button = HYButton(image: try XCTUnwrap(UIImage(systemName: "bell")), accessibilityLabel: "Bell") {}
+        button.frame = CGRect(x: 0, y: 0, width: 48, height: 48)
+        parent.addSubview(button)
+        button.badge = .count(3)
+        button.layoutIfNeeded()
+        let bubble = try badgeView(in: button)
+        let label = try badgeLabel(in: bubble)
+        let inset = button.bounds.maxX - bubble.frame.maxX
+        button.loading = true
+        XCTAssertTrue(bubble.isHidden)
+        button.badge = .count(128)
+        let theme = try HYDesign.load(overrides: Data(##"{"colors":{"Error_1":{"light":"#A01234"}}}"##.utf8))
+        context.update {
+            $0.theme = theme
+            $0.fontScale = 2
+            $0.localization = .init("ar", strings: ["Bell": "جرس", "hy.status.unread": "غير مقروء"])
+        }
+        XCTAssertTrue(bubble.isHidden)
+        XCTAssertNotEqual(button.accessibilityValue, "غير مقروء 128")
+        button.loading = false
+        button.bounds.size.width = 96
+        button.layoutIfNeeded()
+        XCTAssertFalse(bubble.isHidden)
+        XCTAssertEqual(label.text, "99+")
+        let light = UITraitCollection(userInterfaceStyle: .light)
+        XCTAssertEqual(bubble.backgroundColor?.resolvedColor(with: light), theme.color(.destructive).resolvedColor(with: light))
+        XCTAssertEqual(button.accessibilityLabel, "جرس")
+        XCTAssertEqual(button.accessibilityValue, "غير مقروء 128")
+        XCTAssertEqual(bubble.frame.minX, inset, accuracy: 0.5)
+        button.loading = true
+        button.badge = .none
+        button.loading = false
+        XCTAssertNil(bubble.superview)
+    }
+
+    @MainActor
     func testOriginalInitializerAndLoadingGate() {
         var taps = 0
         let button = HYButton("保存") { taps += 1 }

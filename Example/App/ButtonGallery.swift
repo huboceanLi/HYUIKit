@@ -4,6 +4,9 @@ import HYUIKit
 /// 所有提交都在本页模拟。点击切换材质时重建示例，便于对比各主题的配置。
 final class ButtonGallery: GalleryPage {
     private var materialIndex = 0
+    private var showsDot = true
+    private var unreadCount = 12
+    private var messagesLoading = false
 
     override func render() {
         nav.configure(title: "HYButton", scroll: .fixed)
@@ -28,6 +31,7 @@ final class ButtonGallery: GalleryPage {
             sample("取消", role: .cancel, design: snapshot)
         ], gap: 12)
 
+        addBadges(snapshot)
         addSubmission(snapshot)
         let iconRow = UIStackView()
         iconRow.spacing = 12
@@ -65,6 +69,68 @@ final class ButtonGallery: GalleryPage {
                         spacing: CGFloat = 8, role: HYButton.Role = .secondary, design: HYDesign) -> HYButton {
         HYButton(title, image: icon.flatMap { UIImage(systemName: $0) }, position: position,
                  spacing: spacing, role: role, design: design) { [weak self] in self?.notify(title) }
+    }
+
+    private func addBadges(_ design: HYDesign) {
+        guard let icon = UIImage(systemName: "bell") else { return }
+        let counts = [0, 1, 12, 99, 128]
+        let titles = counts.map { String($0) }
+        let picker = UISegmentedControl(items: titles)
+        picker.selectedSegmentIndex = counts.firstIndex(of: unreadCount) ?? 0
+        settings.context.bind(picker) { control, value, _ in
+            control.accessibilityLabel = value.text("未读数量")
+            control.applyGalleryStyle(value, titles: titles)
+        }
+
+        weak var bellButton: HYButton?
+        let bell = HYButton(image: icon, accessibilityLabel: "通知") { [weak self] in
+            guard let self else { return }
+            self.showsDot.toggle()
+            bellButton?.badge = self.showsDot ? .dot : .none
+        }
+        bellButton = bell
+        bell.badge = showsDot ? .dot : .none
+        bell.widthAnchor.constraint(equalToConstant: 48).isActive = true
+
+        weak var messagesButton: HYButton?
+        let messages = HYButton("消息", image: UIImage(systemName: "envelope")) { [weak self, weak picker] in
+            self?.unreadCount = 0
+            picker?.selectedSegmentIndex = 0
+            messagesButton?.badge = .none
+        }
+        messagesButton = messages
+        messages.badge = .count(unreadCount)
+        messages.loading = messagesLoading
+        picker.addAction(UIAction { [weak self, weak picker, weak messages] _ in
+            guard let index = picker?.selectedSegmentIndex, counts.indices.contains(index) else { return }
+            self?.unreadCount = counts[index]
+            messages?.badge = .count(counts[index])
+        }, for: .valueChanged)
+
+        let preview = UIStackView(arrangedSubviews: [bell, messages])
+        preview.spacing = 16
+        preview.alignment = .center
+        let context = settings.context.child()
+        context.update { $0.theme = design }
+        preview.hyDesignContext = context
+
+        let toggle = UISwitch()
+        toggle.isOn = messagesLoading
+        settings.context.bind(toggle) { control, value, _ in
+            control.accessibilityLabel = value.text("消息加载中")
+        }
+        toggle.addAction(UIAction { [weak self, weak toggle, weak messages] _ in
+            guard let toggle else { return }
+            self?.messagesLoading = toggle.isOn
+            messages?.loading = toggle.isOn
+        }, for: .valueChanged)
+        let loading = UIStackView(arrangedSubviews: [hint("消息加载中"), toggle])
+        loading.alignment = .center
+        loading.spacing = 8
+        section("未读角标", [
+            preview, picker, loading,
+            hint("点铃铛切换红点，点消息清零。来回切换 1 和 12 查看数字滚动，选择 128 查看 99+。")
+        ], gap: 16)
     }
 
     private func addSubmission(_ design: HYDesign) {
