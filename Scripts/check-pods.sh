@@ -71,6 +71,9 @@ for state in ('Checked', 'Unchecked'):
         name = f'HYAlert{state}@{scale}x.png'
         assert project.count(name + ' in Resources */ =') == int(has_alert), name
 for s in specs:
+    if s['name'] == 'HYUIStorage':
+        assert s['pod_target_xcconfig']['APPLICATION_EXTENSION_API_ONLY'] == 'YES'
+        assert not s.get('dependencies')
     if s['name'] == 'HYUIKit':
         selected = set(re.findall(r'^  - HYUIKit/(\w+) \(', lock, re.M))
         assert 'Exports.swift in Sources' not in project
@@ -89,6 +92,8 @@ PY
 # 确认单装列表、总库按需导入和默认安装之间的依赖边界。
 verify ListView ''
 verify Kit/ListView ListView
+verify Storage ''
+verify Kit/Storage Storage
 verify Kit/Core Core
 verify Kit/Button 'Button Core Design'
 verify Kit/Input 'Input Core Design'
@@ -108,4 +113,5 @@ verify 'Toast Button' 'Core Design'
 defaults='Core Design Toast Button Input Keyboard Navigation Alert Sheet Overlay Presentation UIKitExtensions'
 verify Kit "$defaults"
 verify 'Kit Kit/ListView' "$defaults ListView"
+verify 'Kit Kit/ListView Kit/Storage' "$defaults ListView Storage"
 (cd Example && pod install --deployment --silent)

@@ -47,6 +47,11 @@ if ! awk '
   /UIApplication[.]shared[.]keyWindow/ { print FILENAME ":" FNR, $0; failed = 1 }
   /^[[:space:]]*(@_exported[[:space:]]+)?import[[:space:]]/ {
     module = ($1 == "@_exported" ? $3 : $2)
+    if (FILENAME ~ /^Sources\/HYUIStorage\// && module != "Foundation") {
+      print FILENAME ":" FNR, $0
+      failed = 1
+      next
+    }
     if (FILENAME ~ /^Sources\/HYUIListView\//) {
       if (module ~ /^(Foundation|UIKit|HYAsyncDisplayKit|HYSwiftSignalKit|HYUIKitRuntimeUtils)$/) next
       print FILENAME ":" FNR, $0

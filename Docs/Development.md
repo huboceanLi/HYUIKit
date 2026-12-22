@@ -9,6 +9,7 @@
 示例包含 [App.swift](../Example/App/App.swift)、[组件目录](../Example/App/Catalog.swift)、[页面与窗口设置](../Example/App/GalleryPage.swift) 和两份增量配置。
 
 - [ListView 专页](ListView.md) 使用选装的 `HYUIKit/ListView`。阅读清单和样式控制器共用列表实现。
+- [Storage 专页](../Example/App/StorageGallery.swift) 使用选装的 `HYUIKit/Storage`，在独立临时目录中演示写入、统计与清理。配置 App Groups 和运行环境变量 `HY_STORAGE_APP_GROUP` 后可额外只读检查共享目录，见[接入说明](Storage.md#app-group-共享文件)。
 - [Toast 专页](../Example/App/ToastGallery.swift) 使用主 Bundle 的 `toast_mute.json` 演示自定义动画。该文件只打包进示例 App，内置动画仍由组件资源包提供。
 - [Alert 专页](../Example/App/AlertGallery.swift) 提供 13 个弹窗示例，可切换主题、外观、材质、双按钮排列和遮罩行为。
 - [Sheet 专页](../Example/App/SheetGallery.swift) 提供 12 个示例，可对比自定义内容、贴底操作、选择器、系统面板和失效锚点回退。

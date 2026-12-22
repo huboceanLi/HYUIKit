@@ -47,6 +47,8 @@ PODS:
     - HYUINavigation (= 0.2.0)
   - HYUIKit/Sheet (0.2.0):
     - HYUISheet (= 0.2.0)
+  - HYUIKit/Storage (0.2.0):
+    - HYUIStorage (= 0.2.0)
   - HYUIKit/Toast (0.2.0):
     - HYUIToast (= 0.2.0)
   - HYUIKitRuntimeUtils (1.0.6)
@@ -67,6 +69,7 @@ PODS:
     - HYUIDesign (= 0.2.0)
     - HYUIOverlay (= 0.2.0)
     - HYUIPresentation (= 0.2.0)
+  - HYUIStorage (0.2.0)
   - HYUIToast (0.2.0):
     - HYUIDesign (= 0.2.0)
     - lottie-ios (~> 4.6.1)
@@ -83,11 +86,13 @@ DEPENDENCIES:
   - HYUIKeyboard (from `..`)
   - HYUIKit (from `..`)
   - HYUIKit/ListView (from `..`)
+  - HYUIKit/Storage (from `..`)
   - HYUIListView (from `..`)
   - HYUINavigation (from `..`)
   - HYUIOverlay (from `..`)
   - HYUIPresentation (from `..`)
   - HYUISheet (from `..`)
+  - HYUIStorage (from `..`)
   - HYUIToast (from `..`)
   - lottie-ios (~> 4.6.1)
   - UIKitExtensions (from `..`)
@@ -124,6 +129,8 @@ EXTERNAL SOURCES:
     :path: ".."
   HYUISheet:
     :path: ".."
+  HYUIStorage:
+    :path: ".."
   HYUIToast:
     :path: ".."
   UIKitExtensions:
@@ -138,17 +145,18 @@ SPEC CHECKSUMS:
   HYUIDesign: e03a26174d958b2b7f1f64a119d0904692758c4d
   HYUIInput: 88ba9e6ffe2537e8e2ca744d6ded5f62f51ce9ca
   HYUIKeyboard: d29fb9217be6e06bd8fb42e7a31cdbaea71d1008
-  HYUIKit: fed3b2a9527bf068b0722725e35f7d98fc1d140e
+  HYUIKit: 1a1606838f4ed4096c35c5afdc7cb5f728f127cb
   HYUIKitRuntimeUtils: 19409bdd4fa60b959e3bf5c57892ae33a1a012c8
   HYUIListView: d0b262fca6697395a8a6cd15e007e6e25a561552
   HYUINavigation: d332f3869d66a7bc4e19b4604eef1a065595b981
   HYUIOverlay: 2632254961c25f6a877e5d5dc848ce452433ba62
   HYUIPresentation: c5f69769bfc0734413206a38e1752ca93871c85a
   HYUISheet: 0cc9d9b9db4f99378bf2ae24f103bdedf35a1b0b
+  HYUIStorage: 19500db6d98754bf3da8154a49d069322a98b35a
   HYUIToast: 7ab42f8d964686ace63b950a7c4c1b4f3f64e23d
   lottie-ios: 6467ca7035120c5b0e0acee58bb679cf15875686
   UIKitExtensions: 0ff8aac000463254c1bb68deba93e9bba5cdfc3b
 
-PODFILE CHECKSUM: 0384e0c9f9df0857bf60db7b9ce0329696cb12f0
+PODFILE CHECKSUM: eee73ae7d640cfae5de36dfb1831ec08dcfbfddd
 
 COCOAPODS: 1.17.0

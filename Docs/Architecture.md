@@ -4,11 +4,12 @@
 
 ## 模块边界
 
-仓库维护 14 个模块，包含可选的 [ListView](ListView.md)，每个模块由独立的 podspec 描述依赖和资源。Overlay 和 Presentation 是内部共享模块，通常由组件引入。
+仓库维护 15 个模块，包含可选的 [ListView](ListView.md) 和 [Storage](Storage.md)，每个模块由独立的 podspec 描述依赖和资源。Overlay 和 Presentation 是内部共享模块，通常由组件引入。
 
 | 模块 | 直接依赖 | 职责 |
 |---|---|---|
 | HYUIKit | 默认导出 Design、UIKitExtensions 和七个 UI 子库 | CocoaPods 按 [Subspec](../Sources/HYUIKit/Subspecs) 编译导出文件 |
+| HYUIStorage | 无其他 Pod 依赖 | [沙盒存储](Storage.md) 使用 Foundation 管理媒体和自定义目录。进程内通过共享 actor 串行执行，App Group 文件操作额外使用 NSFileCoordinator 跨进程协调 |
 | UIKitExtensions | 无其他 Pod 依赖 | [String 扩展](../Sources/UIKitExtensions/String+UIKitExtensions.swift) 处理字符边界、编码、正则和格式化，使用系统 CryptoKit 生成兼容摘要。[UIImage 扩展](../Sources/UIKitExtensions/UIImage+UIKitExtensions.swift) 提供模板与原色渲染、染色及透明度归一化。布局相关扩展包括[视图](../Sources/UIKitExtensions/UIView+Geometry.swift)和[矩形](../Sources/UIKitExtensions/CGRect+Geometry.swift)的几何属性、[安全区](../Sources/UIKitExtensions/UIView+SafeArea.swift)、[窗口信息](../Sources/UIKitExtensions/UIWindow+Metrics.swift)及[系统栏高度](../Sources/UIKitExtensions/UIViewController+Metrics.swift) |
 | HYUIListView | HYAsyncDisplayKit、HYSwiftSignalKit、HYUIKitRuntimeUtils | 按需创建行视图、增量更新、滚动与节点布局 |
 | HYUIButton | Design | 原生按钮、图文排列和加载 |

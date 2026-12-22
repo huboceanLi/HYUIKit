@@ -62,6 +62,11 @@ final class Catalog: GalleryPage {
             link(NavigationGallery.self, "HYNavigation", "系统导航栏、Duo 侧栏、菜单和保存", "rectangle.stack"),
             link(PresentationGallery.self, "HYPresentation", "按钮与导航栏锚点", "arrow.up.left.and.arrow.down.right")
         ], gap: 2)
+        #if canImport(HYUIStorage)
+        section("文件存储", [
+            link(StorageGallery.self, "HYUIStorage", "媒体目录、文件读写与空间统计", "folder")
+        ])
+        #endif
         section("综合示例", [
             link(Gallery.self, "名片示例", "编辑、分享与页面配置覆盖", "person.crop.rectangle")
         ])

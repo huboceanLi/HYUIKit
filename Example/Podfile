@@ -4,7 +4,7 @@ platform :ios, minimum_ios
 
 target 'HYGallery' do
   use_frameworks!
-  hyui_pods 'HYUIKit', 'HYUIKit/ListView'
+  hyui_pods 'HYUIKit', 'HYUIKit/ListView', 'HYUIKit/Storage'
   # 侧滑示例由 Gallery 自行提供动画视图。
   pod 'lottie-ios', '~> 4.6.1'
 
@@ -17,13 +17,15 @@ end
 post_install do |installer|
   minimum_version = Gem::Version.new(minimum_ios)
   installer.pods_project.targets.each do |target|
-    # 只为 HYAsyncDisplayKit 的图层类型判断引入兼容头，避免修改 Pods 源码。
+    # 仅调整 ASDisplayNode，保留图层兼容头，并由示例在 UIKit 启动后初始化列表框架。
     if target.name == 'HYAsyncDisplayKit'
       source = target.source_build_phase.files.find { |file| file.file_ref.path.end_with?('ASDisplayNode.mm') }
       if source
         source.settings ||= {}
         header = '-include "$(PODS_ROOT)/../HYAsyncDisplayKitCatalyst.h"'
-        source.settings['COMPILER_FLAGS'] = [source.settings['COMPILER_FLAGS'], header].compact.join(' ')
+        source.settings['COMPILER_FLAGS'] = [
+          source.settings['COMPILER_FLAGS'], header, '-DAS_INITIALIZE_FRAMEWORK_MANUALLY=1'
+        ].compact.join(' ')
       end
     end
 

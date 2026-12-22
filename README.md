@@ -98,6 +98,8 @@ require_relative '../HYUIKit/Scripts/local_pods'
 # 以下调用放在现有 target 内，按需选择一行
 hyui_pods 'HYUIKit'
 # hyui_pods 'HYUIKit/ListView'         # 仅列表
+# hyui_pods 'HYUIStorage'              # 独立安装沙盒存储
+# hyui_pods 'HYUIKit/Storage'          # 通过总库仅导出存储模块
 # hyui_pods 'HYUIKit', 'HYUIKit/ListView'  # 默认组件和列表
 # hyui_pods 'HYUIToast'
 # hyui_pods 'UIKitExtensions'          # 仅安装扩展模块
@@ -197,6 +199,27 @@ source.bind(self, key: "editor") { page, snapshot, changes in
 - `font.scale` 默认 1，配置文件接受 0.75 到 2。运行时倍率限制在这个范围。应用倍率先于系统动态字体，`HYFont.system.fixed` 同时跳过两种缩放。
 - 宿主提供当前语言的词表、设置存储和账号切换。文本按原文或键查找，缺失时保留原值。语言默认决定布局方向，可用 `direction: .rightToLeft` 等显式覆盖。输入值、富文本、菜单内容和自定义视图由宿主管理。
 - 自定义列表行通过宿主绑定配置，用 `invalidatePresentation()` 更新行高和内容，见[列表接入](Docs/ListView.md)。
+
+## HYUIStorage 沙盒存储
+
+独立安装使用 `import HYUIStorage`，选装 `HYUIKit/Storage` 时使用 `import HYUIKit`。模块只依赖 Foundation，默认安装总库时不会引入。示例入口在 HYGallery 的「文件存储」分区。
+
+```swift
+import HYUIStorage
+import Foundation
+
+func savePreview(_ data: Data) async throws -> URL {
+    let storage = HYStorage.shared
+    let url = try await storage.save(data, named: "preview.jpg", in: .media(.image))
+    let images = try await storage.size(of: .media(.image))
+    print(images.fileCount, images.formatted)
+    return url
+}
+```
+
+默认写入 `Documents/media/image/preview.jpg`。可重新下载的内容可改用 `HYStorage(root: .caches)`。空间隔离、自定义目录、分类统计与清理保护见 [HYUIStorage 使用指南](Docs/Storage.md) 和 [单元测试](Tests/HYUIStorageTests/StorageTests.swift)。
+
+主应用和扩展可通过 `let shared = try HYStorage.appGroup(groupID)` 访问同一共享空间。各 Target 需要分别启用同一个 App Group，扩展建议只安装 `HYUIStorage`。共享文件统一放在组容器的 `storage/` 下，读取、保存、统计和清理沿用现有 API。详见 [App Group 接入与协调](Docs/Storage.md#app-group-共享文件)。
 
 ## UIKitExtensions 字符串扩展
 
@@ -518,6 +541,7 @@ Toast 直接依赖 Lottie，并通过 HYUIDesign 使用 HYSwiftSignalKit。由 [
 | 模块 | 职责 |
 |---|---|
 | HYUIKit | 默认导出七个 UI 子库、Design 和 UIKitExtensions |
+| HYUIStorage | 可选的沙盒存储组件，提供媒体分类、自定义路径、文件读写、空间统计及清理 |
 | UIKitExtensions | 字符串处理、图标渲染与透明度归一化、视图和矩形几何属性、安全区、窗口信息与系统栏高度 |
 | HYUIToast | 图文提示、操作和容器队列，依赖 Design 和 Lottie |
 | HYUIButton、HYUIInput、HYUIKeyboard | 按钮、输入框、键盘联动，各自只依赖 Design |
