@@ -65,6 +65,67 @@ list.hyDesignSource().bind(list, key: "reading") { list, snapshot, _ in
 
 组件默认不吸顶。在初始化时传入 `isPinnedHeader: { $0.isPinnedHeader }` 标记每组的起始行。标记行和后续行共享一个组头，直到下一个标记行。组头沿用原行的高度和绑定闭包，背景应不透明。切换开关后重新提交快照即可，调用 `scrollToItem` 定位到组内时会为吸顶组头留出空间。
 
+## 左右侧滑
+
+默认不开启。为普通行提供 `swipeActions` 即可启用，返回 `nil` 或空的 `HYListSwipeActions()` 可禁用某一行。吸顶组头不参与侧滑。下面沿用前面的 `Entry`，在控制器里按 ID 处理操作。
+
+```swift
+let list = HYListView<Entry, UILabel>(
+    swipeActions: { [weak self] entry in
+        let read = HYListSwipeAction(title: "已读") { [weak self] in
+            self?.markRead(id: entry.id)
+        }
+        let remove = HYListSwipeAction(title: "删除", backgroundColor: .systemRed) { [weak self] in
+            self?.remove(id: entry.id)
+        }
+        return HYListSwipeActions(leading: [read], trailing: [remove])
+    },
+    makeView: { UILabel() },
+    configure: { label, entry in label.text = entry.title }
+)
+```
+
+- 在从左到右的界面里，右滑显示 `leading`，左滑显示 `trailing`。从右到左时自动镜像。只传一侧就只允许这一侧起滑。
+- 每侧按从外向内的顺序排列。默认需要点按按钮。开启 `allowsFullSwipe` 后，滑过行宽的 75% 且超出操作区至少 32 点，松手可执行该侧首个操作。建议把可逆操作放在首位。
+- 操作触发后，业务更新自己的数据并调用 `apply`。模型的等值比较要覆盖影响操作的字段。行重新绑定时会移除旧回调和列表追加的 VoiceOver 辅助操作。
+- 点按正文、纵向滚动、改变列表尺寸或调用 `list.closeSwipeActions()` 都能收起操作区。手势取消不会执行操作。
+
+### 自定义操作内容
+
+系统按钮可直接设置图标、前景色、背景色和宽度。提供 `makeContentView` 可以完全替换按钮内容。工厂仅在用户滑出对应一侧时调用，每次返回独立视图。外层按钮负责点击和读屏名称。业务若要接入 Lottie，在应用中导入它并返回动画视图即可，单装 ListView 不会引入该依赖。
+
+```swift
+let mute = HYListSwipeAction(
+    title: "静音", backgroundColor: .systemOrange, width: 96,
+    makeContentView: {
+        let icon = LottieAnimationView(name: "toast_mute")
+        icon.contentMode = .scaleAspectFit
+        if UIAccessibility.isReduceMotionEnabled {
+            icon.currentProgress = 1
+        } else {
+            icon.play()
+        }
+        return icon
+    },
+    handler: { [weak self] in self?.mute(id: entry.id) }
+)
+```
+
+普通视图无需遵守协议。要让动画跟随手指，像 [Gallery 的 MuteContent](../Example/App/ListViewGallery.swift) 一样实现 `HYListSwipeActionContent.updateRevealProgress(_:)`，将 0 到 1 的展开进度赋给动画视图的 `currentProgress`。收起时进度回到 0。建议提前缓存动画数据，开启「减弱动态效果」时显示静态图标。
+
+### 多指规则
+
+默认只允许单指操作一行，展开下一行时收起上一行。两项限制可以独立更改，改变规则会收起当前操作区。
+
+```swift
+list.swipeTouchPolicy = HYListSwipeTouchPolicy(
+    touchesPerRow: 1...2,
+    allowsSimultaneousRows: true
+)
+```
+
+`touchesPerRow` 限制同一行的触点数量。传入 `2...2` 可要求双指起滑。超过上限会取消本次侧滑。`allowsSimultaneousRows` 控制不同行能否同时拖动和保持展开。仅需多行单指操作时，保留默认的 `1...1` 即可。
+
 ## 节点与事务
 
 需要异步测量、倒置列表或多层浮动头部时，直接使用 [HYListViewNode](../Sources/HYUIListView/ListView/ListViewNode.swift) 与 [HYListViewItem](../Sources/HYUIListView/Item/ListViewItem.swift)。节点模式下由宿主提交尺寸、留白和更新事务，删除使用旧索引，插入使用新索引，更新同时提供两个索引。具体测量与绑定时机可参考 [HostedListItem](../Sources/HYUIListView/Item/HostedListItem.swift)。
@@ -79,3 +140,5 @@ list.hyDesignSource().bind(list, key: "reading") { list, snapshot, _ in
 4. 在 iPhone 横竖屏、iPad 分屏以及 Mac Catalyst 窗口中改变可用宽度，确认内容宽度和行高更新且阅读状态保留。用指针、键盘和 VoiceOver 激活按钮，每次只触发一次操作。
 5. 恢复示例数据后，在分组模式下切到「已读」。第一辑只剩第 4 期，应显示完整圆角。点按该行后第一辑应消失。收起第二辑，切到「全部」，第二辑应保持收起并显示 5 篇。
 6. 滚动到第三辑中间，在「样式」里关闭再开启「组头吸顶」。确认开关不会将列表滚回第一辑，顶部只有一个可点击的组头，继续滚动时第四辑自然顶替第三辑。
+7. 从首页进入「左右侧滑」，右滑切换已读，左滑查看跟手的静音动画和删除按钮。开启「全滑执行首个操作」后，向左全滑只切换静音。切换到分组布局后，组头仍能折叠和吸顶。
+8. 在支持多点触控的设备上，先单独开启「同一行允许双指」，再单独开启「允许多行同时侧滑」，最后同时开启。分别验证同一行和不同文章的拖动，确认手势取消或收起时没有触发操作。

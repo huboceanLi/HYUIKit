@@ -2,11 +2,18 @@ import HYAsyncDisplayKit
 import HYSwiftSignalKit
 import UIKit
 
+/// 操作由当前行的模型决定，手势规则由同一列表内的行共享。
+struct ListSwipeBinding<Model> {
+    let coordinator: ListSwipeCoordinator
+    let actions: (Model) -> HYListSwipeActions?
+}
+
 /// 持有一行的创建和绑定逻辑。只有进入加载范围后才会创建 UIView。
 final class HostedListItem<Model: Identifiable & Equatable, Content: UIView>: HYListViewItem {
     private let model: Model
     private let header: HostedListHeader<Model, Content>?
     private let height: (Model, CGFloat) -> CGFloat
+    private let swipe: ListSwipeBinding<Model>?
     private let makeView: () -> Content
     private let configure: (Content, Model) -> Void
     var neighborDescriptor: HYAnyEquatable { .noNeighborInfluence }
@@ -15,12 +22,14 @@ final class HostedListItem<Model: Identifiable & Equatable, Content: UIView>: HY
         model: Model,
         header: HostedListHeader<Model, Content>?,
         height: @escaping (Model, CGFloat) -> CGFloat,
+        swipe: ListSwipeBinding<Model>?,
         makeView: @escaping () -> Content,
         configure: @escaping (Content, Model) -> Void
     ) {
         self.model = model
         self.header = header
         self.height = height
+        self.swipe = swipe
         self.makeView = makeView
         self.configure = configure
     }
@@ -75,29 +84,54 @@ final class HostedListItem<Model: Identifiable & Equatable, Content: UIView>: HY
 
     // 节点更新按需执行。把 UIKit 的工作留在主线程的 apply 阶段。
     private func bind(_ node: HostedNode<Content>, size: CGSize) {
+        node.swipeRow?.unbind()
         node.groupHeaders = header.map { [$0] }
         if let header {
             header.measuredHeight(for: size.width)
             // 原行只保留高度。唯一的组头视图由引擎定位，避免重复响应点击或读屏。
             if header.model.id == model.id {
+                node.removeSwipeRow()
                 node.content?.removeFromSuperview()
                 node.content = nil
                 return
             }
         }
         let content = node.content ?? makeView()
-        if node.content == nil {
-            node.content = content
-            node.view.addSubview(content)
+        node.content = content
+        let actions = swipe?.actions(model)
+        if let swipe, let actions, !actions.isEmpty {
+            let row =
+                node.swipeRow ?? ListSwipeRow(content: content, coordinator: swipe.coordinator)
+            if node.swipeRow == nil {
+                node.swipeRow = row
+                node.view.addSubview(row)
+            }
+            row.frame = CGRect(origin: .zero, size: size)
+        } else {
+            node.removeSwipeRow()
+            if content.superview !== node.view { node.view.addSubview(content) }
         }
         content.frame = CGRect(origin: .zero, size: size)
         configure(content, model)
+        if let actions { node.swipeRow?.bind(actions) }
     }
 }
 
 private final class HostedNode<Content: UIView>: HYListViewItemNode {
     var content: Content?
+    var swipeRow: ListSwipeRow?
     var groupHeaders: [HYListViewItemHeader]?
+
+    override var visibility: HYListViewItemNodeVisibility {
+        didSet {
+            if case .none = visibility { swipeRow?.close(animated: false) }
+        }
+    }
+
+    func removeSwipeRow() {
+        swipeRow?.removeFromSuperview()
+        swipeRow = nil
+    }
 
     override func headers() -> [HYListViewItemHeader]? { groupHeaders }
 }

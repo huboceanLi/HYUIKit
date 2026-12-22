@@ -27,7 +27,14 @@ final class Catalog: GalleryPage {
             nav.push(ListViewGallery(design: design, layout: .grouped), source: .anchor(source))
         }
         groupedPage.accessibilityIdentifier = "gallery.HYListView.grouped"
-        section("列表组件", [listPage, groupedPage], gap: 2)
+        let swipePage = row(
+            "左右侧滑", icon: "arrow.left.and.right", subtitle: "已读、静音与删除 · 自定义动画和多指操作"
+        ) { [weak self] source in
+            guard let self else { return }
+            nav.push(ListViewGallery(design: design, swipeEnabled: true), source: .anchor(source))
+        }
+        swipePage.accessibilityIdentifier = "gallery.HYListView.swipe"
+        section("列表组件", [listPage, groupedPage, swipePage], gap: 2)
         #endif
         section("基础组件", [
             link(ButtonGallery.self, "HYButton", "玻璃按钮、图文排列、按压与加载", "hand.tap"),

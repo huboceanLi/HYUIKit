@@ -85,6 +85,7 @@ DEPENDENCIES:
   - HYUIPresentation (from `..`)
   - HYUISheet (from `..`)
   - HYUIToast (from `..`)
+  - lottie-ios (~> 4.6.1)
 
 SPEC REPOS:
   trunk:
@@ -140,6 +141,6 @@ SPEC CHECKSUMS:
   HYUIToast: 7ab42f8d964686ace63b950a7c4c1b4f3f64e23d
   lottie-ios: 6467ca7035120c5b0e0acee58bb679cf15875686
 
-PODFILE CHECKSUM: 0250a45279e3d567b2a7c927f2e32be4ea66fc6f
+PODFILE CHECKSUM: 0384e0c9f9df0857bf60db7b9ce0329696cb12f0
 
 COCOAPODS: 1.17.0

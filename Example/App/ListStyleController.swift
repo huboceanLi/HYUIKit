@@ -23,6 +23,10 @@
         var icons = true
         var separators = true
         var animates = true
+        var swipeEnabled = false
+        var allowsFullSwipe = false
+        var allowsTwoFingers = false
+        var allowsSimultaneousRows = false
 
         func rowHeight(in traits: UITraitCollection) -> CGFloat {
             let title = UIFont.preferredFont(forTextStyle: .headline, compatibleWith: traits)
@@ -39,6 +43,7 @@
         private enum Option: Hashable {
             case layout(ReadingStyle.Layout)
             case icons, separators, animation
+            case swipe, fullSwipe, twoFingers, simultaneousRows
 
             var title: String {
                 switch self {
@@ -46,6 +51,10 @@
                 case .icons: return "显示图标"
                 case .separators: return "显示分隔线"
                 case .animation: return "增删动画"
+                case .swipe: return "左右侧滑"
+                case .fullSwipe: return "全滑执行首个操作"
+                case .twoFingers: return "同一行允许双指"
+                case .simultaneousRows: return "允许多行同时侧滑"
                 }
             }
 
@@ -58,6 +67,10 @@
                 case .icons: return "photo"
                 case .separators: return "minus"
                 case .animation: return "sparkles"
+                case .swipe: return "arrow.left.and.right"
+                case .fullSwipe: return "arrow.right.to.line"
+                case .twoFingers: return "hand.draw"
+                case .simultaneousRows: return "rectangle.stack"
                 }
             }
         }
@@ -172,6 +185,17 @@
                 choices.append(Choice(id: .separators, enabled: style.separators, height: height))
             }
             choices.append(Choice(id: .animation, enabled: style.animates, height: height))
+            choices.append(Choice(id: .swipe, enabled: style.swipeEnabled, height: height))
+            if style.swipeEnabled {
+                choices.append(
+                    Choice(id: .fullSwipe, enabled: style.allowsFullSwipe, height: height))
+                choices.append(
+                    Choice(id: .twoFingers, enabled: style.allowsTwoFingers, height: height))
+                choices.append(
+                    Choice(
+                        id: .simultaneousRows, enabled: style.allowsSimultaneousRows, height: height
+                    ))
+            }
             list.apply(choices)
         }
 
@@ -204,6 +228,10 @@
             case .icons: updated.icons.toggle()
             case .separators: updated.separators.toggle()
             case .animation: updated.animates.toggle()
+            case .swipe: updated.swipeEnabled.toggle()
+            case .fullSwipe: updated.allowsFullSwipe.toggle()
+            case .twoFingers: updated.allowsTwoFingers.toggle()
+            case .simultaneousRows: updated.allowsSimultaneousRows.toggle()
             }
             apply(updated)
         }

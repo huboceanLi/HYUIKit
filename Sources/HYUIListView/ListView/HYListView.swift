@@ -14,6 +14,7 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
     }
 
     private let list = HYListViewNode()
+    private let swipeCoordinator: ListSwipeCoordinator?
     private let makeEntries: ([Model]) -> [Entry]
     private let makeItem: (Entry) -> HYListViewItem
     private var submitted: [Entry] = []
@@ -26,20 +27,32 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
     /// 最近一次被接受的数据快照。实际节点在下一次布局时更新。
     public private(set) var items: [Model] = []
 
+    /// 默认单指、单行。变更规则时收起当前操作区，下一次起滑使用新规则。
+    public var swipeTouchPolicy = HYListSwipeTouchPolicy() {
+        didSet { swipeCoordinator?.policy = swipeTouchPolicy }
+    }
+
     /// 创建一个内容视图由调用方提供的列表。闭包会被列表持有，引用宿主时注意避免循环引用。
     ///
     /// - Parameters:
     ///   - height: 按模型和可用宽度计算行高（点），默认 52。非正值或非有限值回退到默认高度。
     ///   - isPinnedHeader: 标记吸顶组头。每个组头覆盖自身到下一组头之前的行。
     ///     默认不吸顶。组头使用同一套视图和绑定逻辑，应提供不透明背景以遮住下方内容。
+    ///   - swipeActions: 在绑定普通行时提供两侧操作。省略、返回 nil 或两侧均为空时不安装行手势。
+    ///     吸顶组头不参与侧滑。请用稳定 ID 处理回调，并在模型等值比较中包含影响操作的字段。
     ///   - makeView: 按需创建行视图，适合安装一次性的布局和事件。
     ///   - configure: 在首次显示、内容变化和重新布局时绑定数据。应覆盖上一条数据留下的状态。
     public init(
         height: @escaping (Model, CGFloat) -> CGFloat = { _, _ in 52 },
         isPinnedHeader: ((Model) -> Bool)? = nil,
+        swipeActions: ((Model) -> HYListSwipeActions?)? = nil,
         makeView: @escaping () -> Content,
         configure: @escaping (Content, Model) -> Void
     ) {
+        let swipe = swipeActions.map {
+            ListSwipeBinding(coordinator: ListSwipeCoordinator(), actions: $0)
+        }
+        swipeCoordinator = swipe?.coordinator
         makeEntries = { models in
             var header: HostedListHeader<Model, Content>?
             return models.map { model in
@@ -53,6 +66,7 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
         makeItem = { entry in
             HostedListItem(
                 model: entry.model, header: entry.header, height: height,
+                swipe: swipe,
                 makeView: makeView,
                 configure: configure
             )
@@ -63,6 +77,12 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
         list.synchronizesFrameWithLayout = true
         list.verticalScrollIndicatorColor = .tertiaryLabel
         addSubview(list.view)
+        if let swipeCoordinator {
+            swipeCoordinator.attach(to: list.view, scrollPan: list.scroller.panGestureRecognizer)
+            list.beganInteractiveDragging = { [weak swipeCoordinator] _ in
+                swipeCoordinator?.closeAll(animated: true)
+            }
+        }
     }
 
     @available(*, unavailable)
@@ -83,6 +103,11 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
         pendingAnimation = animated
         setNeedsLayout()
         return true
+    }
+
+    /// 收起列表中所有展开或正在拖动的操作区，不触发任何操作。
+    public func closeSwipeActions(animated: Bool = true) {
+        swipeCoordinator?.closeAll(animated: animated)
     }
 
     /// 将指定行尽量靠近可视区域顶部，为吸顶组头预留空间。末尾空间不足时贴底，布局前该行已被移除时忽略请求。
@@ -138,6 +163,9 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
         needsPresentationUpdate = false
         pendingAnimation = false
         guard resize || !changes.isEmpty || target != nil else { return }
+        if resize || target != nil || !changes.removed.isEmpty {
+            closeSwipeActions(animated: false)
+        }
 
         list.transaction(
             deleteIndices: changes.removed.map {

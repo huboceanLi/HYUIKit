@@ -1,6 +1,7 @@
 #if canImport(HYUIListView)
     import HYUIKit
     import HYUIListView
+    import Lottie
     import UIKit
 
     /// 阅读清单与样式面板共用 HYListView。所有数据只属于当前窗口。
@@ -11,6 +12,7 @@
             let symbol: String
             let detail: String
             var read: Bool
+            var muted = false
 
             // 每五期一辑。按期号分组，筛选或删除后文章仍属于原来的一辑。
             var volume: Int { (id - 1) / 5 + 1 }
@@ -57,6 +59,7 @@
         private lazy var list = HYListView<Row, ReadingButton>(
             height: { row, _ in row.height },
             isPinnedHeader: { $0.isPinnedHeader },
+            swipeActions: { [weak self] row in self?.swipeActions(for: row) },
             makeView: { [weak self] in
                 ReadingButton { id in self?.toggle(id) }
             },
@@ -66,9 +69,10 @@
             }
         )
 
-        init(design: HYDesign, layout: ReadingStyle.Layout = .standard) {
+        init(design: HYDesign, layout: ReadingStyle.Layout = .standard, swipeEnabled: Bool = false)
+        {
             self.design = design
-            style = ReadingStyle(layout: layout)
+            style = ReadingStyle(layout: layout, swipeEnabled: swipeEnabled)
             super.init(nibName: nil, bundle: nil)
         }
 
@@ -174,8 +178,15 @@
             let visible = articles.filter { selected == 0 || $0.read == (selected == 2) }
             let grouped = style.layout == .grouped
             title = grouped ? "分组列表" : "阅读清单"
+            list.swipeTouchPolicy = HYListSwipeTouchPolicy(
+                touchesPerRow: style.allowsTwoFingers ? 1...2 : 1...1,
+                allowsSimultaneousRows: style.allowsSimultaneousRows)
             list.apply(rows(for: visible), animated: animated && style.animates)
-            let hint = grouped ? "点按组头展开或收起" : "点按切换已读状态"
+            var hint = grouped ? "点按组头展开或收起" : "点按切换已读状态"
+            if style.swipeEnabled {
+                let rtl = list.effectiveUserInterfaceLayoutDirection == .rightToLeft
+                hint = rtl ? "左滑切换已读，右滑静音或删除" : "右滑切换已读，左滑静音或删除"
+            }
             summary.text = "\(visible.count) 篇  ·  \(style.layout.title)  ·  \(hint)"
             empty.text = articles.isEmpty ? "清单为空，请从右上角添加文章" : (selected == 1 ? "已全部读完" : "还没有已读文章")
             empty.isHidden = !visible.isEmpty
@@ -234,6 +245,42 @@
             refresh(animated: true)
         }
 
+        private func swipeActions(for row: Row) -> HYListSwipeActions? {
+            guard row.style.swipeEnabled, case .article(let article, _, _) = row.content else {
+                return nil
+            }
+            let id = article.id
+            let read = HYListSwipeAction(
+                title: article.read ? "标为未读" : "标为已读",
+                image: UIImage(systemName: article.read ? "envelope" : "envelope.open"),
+                width: 96
+            ) { [weak self] in
+                self?.toggle(.article(id))
+            }
+            let mute = HYListSwipeAction(
+                title: article.muted ? "取消静音" : "静音",
+                backgroundColor: .systemOrange, width: 96,
+                makeContentView: { MuteContent(muted: article.muted) },
+                handler: { [weak self] in
+                    guard let self, let index = self.articles.firstIndex(where: { $0.id == id })
+                    else {
+                        return
+                    }
+                    self.articles[index].muted.toggle()
+                    self.refresh()
+                })
+            let remove = HYListSwipeAction(
+                title: "删除", image: UIImage(systemName: "trash"), backgroundColor: .systemRed
+            ) { [weak self] in
+                self?.articles.removeAll { $0.id == id }
+                self?.refresh(animated: true)
+            }
+            // 两侧的第一个操作都可逆。删除始终需要点按按钮。
+            return HYListSwipeActions(
+                leading: [read], trailing: [mute, remove],
+                allowsFullSwipe: row.style.allowsFullSwipe)
+        }
+
         private func menu() -> UIMenu {
             UIMenu(children: [
                 UIAction(title: "插入一篇", image: UIImage(systemName: "plus")) { [weak self] _ in
@@ -285,6 +332,49 @@
                 id: id, title: topic.0, symbol: topic.1,
                 detail: "\(topic.2)  ·  第 \(id) 期  ·  \(3 + id % 9) 分钟",
                 read: read ?? id.isMultiple(of: 4))
+        }
+
+        /// 业务侧将手势进度映射到动画帧，列表只需要拿到一个普通视图。
+        private final class MuteContent: UIView, HYListSwipeActionContent {
+            private static let animation = LottieAnimation.named("toast_mute", bundle: .main)
+            private let icon: UIView
+            private let label = UILabel()
+
+            init(muted: Bool) {
+                if !muted, !UIAccessibility.isReduceMotionEnabled, let animation = Self.animation {
+                    icon = LottieAnimationView(animation: animation)
+                } else {
+                    icon = UIImageView(image: UIImage(systemName: muted ? "bell" : "bell.slash"))
+                }
+                super.init(frame: .zero)
+                icon.tintColor = .white
+                icon.contentMode = .scaleAspectFit
+                label.text = muted ? "取消静音" : "静音"
+                label.font = .preferredFont(forTextStyle: .subheadline)
+                label.adjustsFontForContentSizeCategory = true
+                label.textColor = .white
+                label.textAlignment = .center
+                addSubview(icon)
+                addSubview(label)
+            }
+
+            @available(*, unavailable)
+            required init?(coder: NSCoder) { fatalError() }
+
+            override func layoutSubviews() {
+                super.layoutSubviews()
+                let height = min(bounds.height, ceil(label.font.lineHeight))
+                let side = min(32, bounds.height - height - 4)
+                icon.isHidden = side < 20
+                let top = icon.isHidden ? 0 : side
+                let y = (bounds.height - top - height) / 2
+                icon.frame = CGRect(x: bounds.midX - top / 2, y: y, width: top, height: top)
+                label.frame = CGRect(x: 0, y: y + top, width: bounds.width, height: height)
+            }
+
+            func updateRevealProgress(_ progress: CGFloat) {
+                (icon as? LottieAnimationView)?.currentProgress = progress
+            }
         }
 
         /// 点击只读取当前绑定的 ID。复用或调整样式不会增加事件监听。
@@ -401,9 +491,10 @@
                 icon.image = UIImage(systemName: item.symbol) ?? UIImage(systemName: "book")
                 icon.tintColor = design.color(.primary)
                 icon.isHidden = !style.icons
-                headline.text = item.title
+                headline.text =
+                    item.muted && style.layout == .compact ? "已静音 · " + item.title : item.title
                 headline.textColor = design.color(item.read ? .textSecondary : .textPrimary)
-                detail.text = item.detail
+                detail.text = item.muted ? "已静音  ·  " + item.detail : item.detail
                 detail.isHidden = style.layout == .compact
                 detail.textColor = design.color(.textSecondary)
                 mark.image = UIImage(systemName: item.read ? "checkmark.circle.fill" : "circle")
@@ -411,6 +502,7 @@
                 accessibilityTraits.remove(.header)
                 accessibilityLabel = item.title + "，" + item.detail
                 accessibilityValue = item.read ? "已读" : "未读"
+                if item.muted { accessibilityValue = (accessibilityValue ?? "") + "，已静音" }
                 accessibilityHint = item.read ? "标为未读" : "标为已读"
             }
         }
