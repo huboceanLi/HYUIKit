@@ -3,6 +3,148 @@ import XCTest
 @testable import HYUINavigation
 
 final class NavigationTests: XCTestCase {
+    private final class PageContainer: UIViewController, HYNavigationHosting {
+        var activeNavigationChild: UIViewController?
+
+        func install(_ page: UIViewController) {
+            addChild(page)
+            view.addSubview(page.view)
+            page.didMove(toParent: self)
+        }
+
+        func select(_ page: UIViewController?) {
+            activeNavigationChild = page
+            for child in children { child.view.isHidden = child !== page }
+            refreshNavigation()
+        }
+    }
+
+    @MainActor
+    func testNavigationHostKeepsItemsAndLoadingSeparate() throws {
+        let container = PageContainer()
+        let first = UIViewController(), second = UIViewController()
+        container.install(first)
+        container.install(second)
+        let stack = HYNavigationController(rootViewController: container)
+        stack.loadViewIfNeeded()
+        let context = HYDesignContext()
+        let messages = HYNavigation(first, context: context)
+        let contacts = HYNavigation(second, context: context)
+        let titleView = UILabel()
+        let action = HYNavigation.Item("add", title: "新增") { _ in }
+        messages.configure(title: "消息", titleView: titleView, trailing: [action])
+        contacts.configure(title: "通讯录", trailing: [action])
+        container.select(first)
+        let button = try XCTUnwrap(messages.item("add"))
+        messages.setLoading(true, for: "add")
+        XCTAssertTrue(container.navigationItem.titleView === titleView)
+        XCTAssertTrue(container.navigationItem.rightBarButtonItem === button)
+        XCTAssertTrue(button.customView is UIActivityIndicatorView)
+        XCTAssertTrue(stack.childForStatusBarStyle === first)
+
+        container.select(second)
+        context.update { $0.localization = .init("en", strings: ["通讯录": "Contacts", "新增": "Add"]) }
+        messages.configure(title: "未读", trailing: [action])
+        XCTAssertEqual(container.navigationItem.title, "Contacts")
+        XCTAssertNil(container.navigationItem.titleView)
+        XCTAssertTrue(container.navigationItem.rightBarButtonItem === contacts.item("add"))
+        XCTAssertEqual(container.navigationItem.rightBarButtonItem?.title, "Add")
+        XCTAssertTrue(container.navigationItem.rightBarButtonItem?.isEnabled == true)
+        XCTAssertTrue(stack.childForStatusBarHidden === second)
+
+        container.select(first)
+        XCTAssertEqual(container.navigationItem.title, "未读")
+        XCTAssertTrue(container.navigationItem.rightBarButtonItem === button)
+        XCTAssertFalse(button.isEnabled)
+        container.select(nil)
+        XCTAssertNil(container.navigationItem.title)
+        XCTAssertNil(container.navigationItem.rightBarButtonItem)
+    }
+
+    @MainActor
+    func testInactiveChildCannotReuseActionOrTransitionSource() throws {
+        let container = PageContainer()
+        let first = UIViewController(), second = UIViewController()
+        container.install(first)
+        container.install(second)
+        let stack = HYNavigationController(rootViewController: container)
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        window.rootViewController = stack
+        window.isHidden = false
+        defer { window.isHidden = true }
+        var sources: [HYPresentationSource] = []
+        var action = HYNavigation.Item("more", title: "更多") { sources.append($0) }
+        action.allowsRapidTaps = true
+        HYNavigation(first).configure(title: "消息", trailing: [action])
+        HYNavigation(second).configure(title: "联系人", trailing: [action])
+        container.select(first)
+        let button = try XCTUnwrap(container.navigationItem.rightBarButtonItem)
+        try tap(button)
+        guard case let .item(resolve)? = sources.first else { return XCTFail("缺少按钮来源") }
+        XCTAssertTrue(resolve() === button)
+        container.select(second)
+        XCTAssertNil(resolve())
+        try tap(button)
+        XCTAssertEqual(sources.count, 1)
+    }
+
+    @MainActor
+    func testNavigationOnlyRoutesFromSelectedChildOfVisibleHost() {
+        let root = UIViewController(), container = PageContainer()
+        let first = UIViewController(), second = UIViewController()
+        container.install(first)
+        container.install(second)
+        container.select(first)
+        let stack = HYNavigationController(rootViewController: root)
+        stack.pushViewController(container, animated: false)
+        HYNavigation(second).push(UIViewController())
+        HYNavigation(second).back(animated: false)
+        HYNavigation(first).push(second)
+        XCTAssertEqual(stack.viewControllers, [root, container])
+        HYNavigation(first).back(animated: false)
+        XCTAssertEqual(stack.viewControllers, [root])
+        stack.pushViewController(container, animated: false)
+        stack.pushViewController(root, animated: false)
+        XCTAssertEqual(stack.viewControllers, [root, container])
+        let detail = UIViewController()
+        HYNavigation(first).push(detail)
+        XCTAssertTrue(stack.topViewController === detail)
+        HYNavigation(first).back(animated: false)
+        XCTAssertEqual(stack.viewControllers, [root, container, detail])
+    }
+
+    @MainActor
+    func testHiddenBarFollowsSelectedPageAndRestoresAfterPop() {
+        let container = PageContainer()
+        let profile = UIViewController(), contacts = UIViewController()
+        HYNavigation(profile).setHidden(true)
+        container.install(profile)
+        container.install(contacts)
+        container.select(profile)
+        let stack = HYNavigationController(rootViewController: container)
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        window.rootViewController = stack
+        window.isHidden = false
+        defer { window.isHidden = true }
+        XCTAssertTrue(stack.isNavigationBarHidden)
+        container.select(contacts)
+        XCTAssertFalse(stack.isNavigationBarHidden)
+        HYNavigation(profile).setHidden(true)
+        XCTAssertFalse(stack.isNavigationBarHidden)
+        container.select(profile)
+        let detail = UIViewController()
+        HYNavigation(detail).configure(title: "设置")
+        stack.pushViewController(detail, animated: false)
+        XCTAssertFalse(stack.isNavigationBarHidden)
+        HYNavigation(profile).configure(title: "我的")
+        XCTAssertEqual(stack.navigationBar.topItem?.title, "设置")
+        stack.popViewController(animated: false)
+        XCTAssertTrue(stack.isNavigationBarHidden)
+        XCTAssertEqual(container.navigationItem.title, "我的")
+        HYNavigation(profile).setHidden(false)
+        XCTAssertFalse(stack.isNavigationBarHidden)
+    }
+
     @MainActor
     func testOriginalEntryAndSystemBackSurviveReconfiguration() throws {
         let page = UIViewController()

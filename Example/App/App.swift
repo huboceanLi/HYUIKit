@@ -46,7 +46,7 @@ final class GalleryScene: UIResponder, UIWindowSceneDelegate {
         do {
             let settings = try GallerySettings(session: session)
             settings.context.attach(to: window)
-            let navigation = UINavigationController(rootViewController: Catalog(settings: settings))
+            let navigation = HYNavigationController(rootViewController: Catalog(settings: settings))
             settings.context.bind(navigation.navigationBar) { bar, snapshot, _ in
                 snapshot.apply(to: bar)
                 bar.tintColor = snapshot.design.color(.primary)
