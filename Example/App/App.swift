@@ -26,7 +26,13 @@ final class GalleryScene: UIResponder, UIWindowSceneDelegate {
                 try HYDesign.load(from: directory.appendingPathComponent($0))
             }
             let settings = try GallerySettings(designs)
-            window.rootViewController = UINavigationController(rootViewController: Catalog(settings: settings))
+            settings.context.attach(to: window)
+            let navigation = UINavigationController(rootViewController: Catalog(settings: settings))
+            settings.context.bind(navigation.navigationBar) { bar, snapshot, _ in
+                snapshot.apply(to: bar)
+                bar.tintColor = snapshot.design.color(.primary)
+            }
+            window.rootViewController = navigation
         } catch {
             // 示例显式报告资源错误，避免打包失败时误把回退样式当成项目配置。
             let errorPage = UIViewController()

@@ -7,6 +7,7 @@
   "font": {
     "defaultFamily": "system",
     "dynamicType": true,
+    "scale": 1,
     "families": {}
   },
   "animation": {

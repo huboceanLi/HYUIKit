@@ -17,7 +17,7 @@ end
 
 - 同时需要默认组件时使用 `hyui_pods 'HYUIKit', 'HYUIKit/ListView'`，Swift 文件中使用 `import HYUIKit`。
 - 单独接入实现模块可使用 `hyui_pods 'HYUIListView'`，对应 `import HYUIListView`。
-- 单装列表会引入 HYAsyncDisplayKit、HYSwiftSignalKit 和 HYUIKitRuntimeUtils。默认总库和 Core 不引入这些依赖。
+- 单装列表会引入 HYAsyncDisplayKit、HYSwiftSignalKit 和 HYUIKitRuntimeUtils。默认总库通过 HYUIDesign 共用 HYSwiftSignalKit。Core 保持独立。
 
 ## 创建列表
 
@@ -43,6 +43,17 @@ list.apply([Entry(id: 1, title: "第一篇"), Entry(id: 2, title: "第二篇")])
 - `makeView` 只在行进入加载范围时创建视图，适合安装子视图、约束和事件。`configure` 可能多次执行，需覆盖所有可变状态。列表会持有闭包，回调宿主时按需使用弱引用。
 - `apply(_:animated:)` 接收完整快照。同一轮布局前只提交最后一份有效数据。ID 必须稳定且唯一，重复时返回 false 并保留原快照。推荐值类型，等值比较应覆盖影响显示及高度的字段，包括样式。
 - `items` 是最近接受的快照。调用 `scrollToItem(id:animated:)` 时可直接提供刚插入的 ID。目标在布局前被筛掉时忽略请求。若已开启减弱动态效果，列表跳过增删和定位动画。
+
+## 实时更新字号和主题
+
+同时使用 HYUIDesign 时，让 `height` 和 `configure` 闭包从页面的 `view.hyDesignSource().snapshot` 读取最新字体和颜色。订阅后，即使模型内容相同，列表也会在下一次布局重算行高并重新绑定可见行和组头。无需清空模型或重建列表。完整示例见[全局配置测试中心](../Example/App/DesignContextGallery.swift)。
+
+```swift
+list.hyDesignSource().bind(list, key: "reading") { list, snapshot, _ in
+    snapshot.apply(to: list)
+    list.invalidatePresentation()
+}
+```
 
 ## 分组列表
 

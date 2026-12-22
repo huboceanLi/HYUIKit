@@ -30,6 +30,8 @@ for platform in ios catalyst; do
   checkSwift() {
     swiftc -D COCOAPODS -sdk "$sdk" -target "$target" -I "$out" "${extra[@]}" "$@"
   }
+  echo "$platform HYSwiftSignalKit"
+  checkSwift -suppress-warnings -whole-module-optimization -emit-module -module-name HYSwiftSignalKit -emit-module-path "$out/HYSwiftSignalKit.swiftmodule" Example/Pods/HYSwiftSignalKit/HYSwiftSignalKit/Classes/SwiftSignalKit/*.swift
   echo "$platform Lottie"
   checkSwift -suppress-warnings -whole-module-optimization -emit-module -module-name Lottie -emit-module-path "$out/Lottie.swiftmodule" "${lottie[@]}"
   # 按照依赖顺序生成模块接口，最后通过总库检查示例能否访问所有公开组件。

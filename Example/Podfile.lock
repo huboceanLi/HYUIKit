@@ -10,8 +10,10 @@ PODS:
     - HYUIDesign/ButtonLoading (= 0.2.0)
   - HYUICore (0.2.0)
   - HYUIDesign (0.2.0):
+    - HYSwiftSignalKit (= 0.1.2)
     - HYUICore (= 0.2.0)
   - HYUIDesign/ButtonLoading (0.2.0):
+    - HYSwiftSignalKit (= 0.1.2)
     - HYUICore (= 0.2.0)
   - HYUIInput (0.2.0):
     - HYUIDesign (= 0.2.0)
@@ -133,7 +135,7 @@ SPEC CHECKSUMS:
   HYUIAlert: e37b748b03c69c8424d1876330c26370217cba2b
   HYUIButton: e623fb9f4dfdcadb284db0e3b932dfb42b4a0ff3
   HYUICore: 2f09db99ffebd96269846755f1438988ae9409bc
-  HYUIDesign: 35e62b8d628ec49b5df5abe7a1f9ce54cec19267
+  HYUIDesign: e03a26174d958b2b7f1f64a119d0904692758c4d
   HYUIInput: 88ba9e6ffe2537e8e2ca744d6ded5f62f51ce9ca
   HYUIKeyboard: d29fb9217be6e06bd8fb42e7a31cdbaea71d1008
   HYUIKit: fed3b2a9527bf068b0722725e35f7d98fc1d140e

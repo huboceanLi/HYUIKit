@@ -53,6 +53,7 @@ if ! awk '
       failed = 1
       next
     }
+    if (module == "HYSwiftSignalKit" && FILENAME ~ /^Sources\/HYUIDesign\//) next
     if (module == "Lottie" && FILENAME ~ /^Sources\/HYUIToast\//) next
     if (module == "CryptoKit" && FILENAME ~ /^Sources\/UIKitExtensions\//) next
     if (module !~ /^(Foundation|CoreGraphics|UIKit|UIKitExtensions|HYUI[A-Za-z0-9_]+)$/) {

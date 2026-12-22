@@ -10,7 +10,7 @@ final class Gallery: GalleryPage {
     private var name = "林也"
     private var status = "在线"
     override var design: HYDesign {
-        local.isOn ? settings.rounded[settings.theme] : super.design
+        local.isOn ? settings.rounded : super.design
     }
 
     override func viewDidLoad() {
@@ -254,8 +254,8 @@ private final class Editor: UIViewController, UITextFieldDelegate {
         if #unavailable(iOS 26) { view.backgroundColor = design.color(.background) }
         field.delegate = self
         field.returnKeyType = .done
-        let cancel = HYButton("取消", role: .cancel, design: design) { [weak self] in self?.dismiss(animated: true) }
-        let done = HYButton("保存", design: design) { [weak self] in self?.submit() }
+        let cancel = HYButton("取消", role: .cancel) { [weak self] in self?.dismiss(animated: true) }
+        let done = HYButton("保存") { [weak self] in self?.submit() }
         let actions = UIStackView(arrangedSubviews: [cancel, done])
         actions.distribution = .fillEqually
         actions.spacing = 12

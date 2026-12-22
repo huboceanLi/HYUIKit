@@ -38,6 +38,8 @@ has_alert = 'HYUIAlert' in names
 lock = (folder/'Podfile.lock').read_text().split('DEPENDENCIES:')[0]
 installed = set(re.findall(r'^  - ([\w-]+)(?:/[\w/-]+)? \(', lock, re.M))
 external = {'lottie-ios'} if has_toast else set()
+if 'HYUIDesign' in names:
+    external.add('HYSwiftSignalKit')
 if 'HYUIListView' in names:
     external.update({'HYAsyncDisplayKit', 'HYSwiftSignalKit', 'HYUIKitRuntimeUtils'})
 assert installed == names | external, installed

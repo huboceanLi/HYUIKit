@@ -40,6 +40,54 @@ final class SheetTests: XCTestCase {
         return try XCTUnwrap(nil as T?, "缺少 \(id)")
     }
 
+    @MainActor
+    func testSystemSheetRespectsControllerScope() {
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        let page = host(window)
+        let controller = UIViewController()
+        let own = HYDesignContext()
+        controller.view.hyDesignContext = own
+        XCTAssertTrue(HYSheet.show(from: page, controller: controller))
+        XCTAssertTrue(controller.view.hyResolvedDesignContext === own)
+    }
+
+    @MainActor
+    func testSystemSheetCarriesHostEnvironmentIntoCustomContent() throws {
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        let page = host(window)
+        let context = HYDesignContext(localization: .init("en", strings: ["确认": "OK"]))
+        page.view.hyDesignContext = context
+        let label = UILabel()
+        XCTAssertTrue(HYSheet.show(from: page, content: label))
+        let sheet = try XCTUnwrap(page.captured)
+        XCTAssertEqual(label.hyResolvedDesignContext.snapshot.text("确认"), "OK")
+        context.update { $0.appearance = .dark }
+        XCTAssertEqual(sheet.view.overrideUserInterfaceStyle, .dark)
+        page.view.hyDesignContext = HYDesignContext(localization: .init("fr", strings: ["确认": "Valider"]))
+        XCTAssertEqual(label.hyResolvedDesignContext.snapshot.text("确认"), "Valider")
+    }
+
+    @MainActor
+    func testDynamicSheetKeepsContentAndUpdatesActions() throws {
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        let page = host(window)
+        let context = HYDesignContext()
+        let input = UITextField()
+        input.text = "未提交"
+        let card = try XCTUnwrap(HYSheet.actions(from: page, context: context, title: "标题", content: input,
+                                                actions: [HYAction("关闭", role: .cancel)]))
+        let button = try find("HYOverlay.action.0", in: card.view, as: UIButton.self)
+        context.update {
+            $0.appearance = .dark
+            $0.localization = .init("ar", strings: ["关闭": "إغلاق"])
+        }
+        XCTAssertTrue(input.isDescendant(of: card.view))
+        XCTAssertEqual(input.text, "未提交")
+        XCTAssertEqual(button.configuration?.title, "إغلاق")
+        XCTAssertEqual(card.view.overrideUserInterfaceStyle, .dark)
+        XCTAssertEqual(card.view.semanticContentAttribute, .forceRightToLeft)
+    }
+
     func testPanelGeometryUsesAvailableWidthAndSeparateCorners() {
         func panel(_ w: CGFloat, _ h: CGFloat, _ idiom: UIUserInterfaceIdiom = .phone,
                    _ style: HYSheetPanelStyle = .standard, insets: UIEdgeInsets = .zero,

@@ -2,10 +2,15 @@ import UIKit
 import HYUIKit
 
 final class Catalog: GalleryPage {
+    override var updatesInPlace: Bool { true }
     override func render() {
         nav.configure(title: "HYUIKit", scroll: .fixed)
         navigationItem.backButtonDisplayMode = .minimal
         addThemeControls()
+        section("设计系统", [
+            link(DesignContextGallery.self, "全局配置测试中心", "全局、窗口和页面 · 主题、字号与语言", "slider.horizontal.3"),
+            link(DesignGallery.self, "HYUIDesign", "主题、语义颜色与字体", "paintpalette")
+        ])
         section("反馈组件", [
             link(ToastGallery.self, "HYToast", "消息提示 · 样式、布局、队列、交互与避让", "text.bubble"),
             link(AlertGallery.self, "HYAlert", "确认、图文、输入校验与提交重试", "exclamationmark.bubble"),
@@ -36,16 +41,13 @@ final class Catalog: GalleryPage {
             link(InputGallery.self, "HYInput", "单行、多行、组词与字数校验", "character.cursor.ibeam"),
             // 使用普通入栈，避免缩放转场的下拖返回和交互式收键盘争抢手势。
             link("HYKeyboard", "手机号登录 · 从 Continue 下滑收起键盘", "keyboard", zoom: false) {
-                KeyboardGallery(design: $0.designs[$0.theme])
+                KeyboardGallery(design: $0.context.snapshot.design)
             }
         ], gap: 2)
         section("导航与转场", [
             link(NavigationGallery.self, "HYNavigation", "系统导航栏、Duo 侧栏、菜单和保存", "rectangle.stack"),
             link(PresentationGallery.self, "HYPresentation", "按钮与导航栏锚点", "arrow.up.left.and.arrow.down.right")
         ], gap: 2)
-        section("设计系统", [
-            link(DesignGallery.self, "HYUIDesign", "主题、语义颜色与字体", "paintpalette")
-        ])
         section("综合示例", [
             link(Gallery.self, "名片示例", "编辑、分享与页面配置覆盖", "person.crop.rectangle")
         ])
@@ -62,7 +64,6 @@ final class Catalog: GalleryPage {
             nav.push(makePage(settings), source: zoom ? .anchor(source) : nil)
         }
         button.accessibilityIdentifier = "gallery." + name
-        button.configuration?.imageColorTransformer = UIConfigurationColorTransformer { [color = design.color(.primary)] _ in color }
         let arrow = UIImageView(image: UIImage(systemName: "chevron.forward"))
         arrow.tintColor = .tertiaryLabel
         arrow.setContentHuggingPriority(.required, for: .horizontal)

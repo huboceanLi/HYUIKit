@@ -20,6 +20,7 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
     private var submitted: [Entry] = []
     private var viewport = CGSize.zero
     private var hasPendingData = false
+    private var needsPresentationUpdate = false
     private var pendingAnimation = false
     private var pendingScroll: (id: Model.ID, animated: Bool)?
 
@@ -115,6 +116,13 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
         setNeedsLayout()
     }
 
+    /// 字体、语言或颜色变化时重新测量并绑定现有行及吸顶组头，保留模型标识和滚动容器。
+    public func invalidatePresentation() {
+        needsPresentationUpdate = true
+        hasPendingData = true
+        setNeedsLayout()
+    }
+
     /// 将尺寸和内容合并在同一笔事务里，首次获得有效宽度后才测量行。
     public override func layoutSubviews() {
         super.layoutSubviews()
@@ -123,7 +131,9 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
 
         guard size != viewport || hasPendingData || pendingScroll != nil else { return }
         let snapshot = hasPendingData ? makeEntries(items) : submitted
-        let changes = hasPendingData ? ListChanges(from: submitted, to: snapshot) : ListChanges()
+        let changes = hasPendingData
+            ? ListChanges(from: submitted, to: snapshot, reconfigureAll: needsPresentationUpdate)
+            : ListChanges()
         let resize = viewport != size
         let motion = UIView.areAnimationsEnabled && !UIAccessibility.isReduceMotionEnabled
         let target = pendingScroll.flatMap { request -> HYListViewScrollToItem? in
@@ -150,6 +160,7 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
         viewport = size
         pendingScroll = nil
         hasPendingData = false
+        needsPresentationUpdate = false
         pendingAnimation = false
         guard resize || !changes.isEmpty || target != nil else { return }
         if resize || target != nil || !changes.removed.isEmpty {

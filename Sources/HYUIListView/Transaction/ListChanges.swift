@@ -7,7 +7,7 @@ struct ListChanges {
 
     init() {}
 
-    init<Model: Identifiable & Equatable>(from old: [Model], to new: [Model]) {
+    init<Model: Identifiable & Equatable>(from old: [Model], to new: [Model], reconfigureAll: Bool = false) {
         if old.isEmpty {
             inserted = Array(new.indices)
             return
@@ -32,7 +32,7 @@ struct ListChanges {
             }
             retained[previous] = true
             lastRetained = previous
-            if old[previous] != model {
+            if reconfigureAll || old[previous] != model {
                 updated.append((previous, index))
             }
         }
