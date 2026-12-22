@@ -91,7 +91,7 @@
         override func viewDidLayoutSubviews() {
             super.viewDidLayoutSubviews()
             if let icon = launch.imageView, timeline.value < 0.18 {
-                sky.origin = icon.convert(
+                sky.launchPoint = icon.convert(
                     CGPoint(x: icon.bounds.midX, y: icon.bounds.midY), to: sky)
             }
         }
@@ -108,7 +108,7 @@
                 return
             }
             if timeline.value == 0, let icon = launch.imageView {
-                sky.origin = icon.convert(
+                sky.launchPoint = icon.convert(
                     CGPoint(x: icon.bounds.midX, y: icon.bounds.midY), to: sky)
             }
             let start = CGFloat(timeline.value)
@@ -171,7 +171,7 @@
     }
 
     private final class OrbitCanvas: UIView {
-        var origin = CGPoint.zero { didSet { if origin != oldValue { render() } } }
+        var launchPoint = CGPoint.zero { didSet { if launchPoint != oldValue { render() } } }
         var progress: CGFloat = 0 { didSet { render() } }
         private let sky = CAGradientLayer()
         private let planet = CAGradientLayer()
@@ -185,7 +185,7 @@
         private let turquoise = UIColor(red: 0.32, green: 1, blue: 0.91, alpha: 1)
         private var centerPoint = CGPoint.zero
         private var radius: CGFloat = 0
-        private var size = CGSize.zero
+        private var lastLayoutSize = CGSize.zero
 
         override init(frame: CGRect) {
             super.init(frame: frame)
@@ -242,8 +242,9 @@
 
         override func layoutSubviews() {
             super.layoutSubviews()
-            guard size != bounds.size else { return }
-            size = bounds.size
+            let size = bounds.size
+            guard size != lastLayoutSize else { return }
+            lastLayoutSize = size
             radius = min(size.width, size.height) * 0.31
             centerPoint = CGPoint(x: bounds.midX, y: bounds.midY + radius * 0.12)
             CATransaction.begin()
@@ -299,7 +300,7 @@
                 x: centerPoint.x + cos(angle) * radius, y: centerPoint.y + sin(angle) * radius)
             CATransaction.begin()
             CATransaction.setDisableActions(true)
-            let start = origin == .zero ? CGPoint(x: bounds.midX, y: bounds.maxY) : origin
+            let start = launchPoint == .zero ? CGPoint(x: bounds.midX, y: bounds.maxY) : launchPoint
             plane.center = CGPoint(
                 x: start.x + (end.x - start.x) * lift + sin(.pi * lift) * radius * 0.38,
                 y: start.y + (end.y - start.y) * lift)

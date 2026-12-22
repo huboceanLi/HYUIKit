@@ -41,6 +41,13 @@ final class Catalog: GalleryPage {
             nav.push(ReorderListGallery(design: design), source: .anchor(source))
         }
         reorderPage.accessibilityIdentifier = "gallery.HYListView.reorder"
+        let groupedReorderPage = row(
+            "分组拖动排序", icon: "rectangle.3.group", subtitle: "行程安排 · 跨组移动、空组插入与吸顶组头"
+        ) { [weak self] source in
+            guard let self else { return }
+            nav.push(GroupedReorderListGallery(design: design), source: .anchor(source))
+        }
+        groupedReorderPage.accessibilityIdentifier = "gallery.HYListView.groupedReorder"
         let segmentedPage = row(
             "分段列表", icon: "rectangle.split.3x1", subtitle: "频道切换 · 跟手指示器、分页复用与阅读位置"
         ) { [weak self] source in
@@ -55,7 +62,9 @@ final class Catalog: GalleryPage {
             nav.push(ProfileListGallery(design: design), source: .anchor(source))
         }
         profilePage.accessibilityIdentifier = "gallery.HYListView.profile"
-        section("列表组件", [listPage, groupedPage, swipePage, reorderPage, segmentedPage, profilePage], gap: 2)
+        section("列表组件", [
+            listPage, groupedPage, swipePage, reorderPage, groupedReorderPage, segmentedPage, profilePage
+        ], gap: 2)
         #endif
         section("基础组件", [
             link(ButtonGallery.self, "HYButton", "玻璃按钮、图文排列、按压与加载", "hand.tap"),
