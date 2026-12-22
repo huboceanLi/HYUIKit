@@ -1,6 +1,6 @@
 # HYUIKit 0.2.0 · 总库、独立组件及统一设计配置
 
-iPhone、iPad 和 Mac Catalyst 共用一份 UIKit 源码。部署基线为 iOS / Catalyst 15。组件库与 HYGallery 统一使用 CocoaPods，ListView、Storage 和 Localization 按需选装。本地开发时将 HYUIKit 与宿主项目放在同级目录。
+iPhone、iPad 和 Mac Catalyst 共用一份 UIKit 源码。部署基线为 iOS / Catalyst 15。组件库与 HYGallery 统一使用 CocoaPods，ListView 按需选装。本地开发时将 HYUIKit 与宿主项目放在同级目录。
 
 HYUIKit 采用 [Proprietary 专有许可](LICENSE)，仅限公司内部使用。
 
@@ -98,8 +98,6 @@ require_relative '../HYUIKit/Scripts/local_pods'
 # 以下调用放在现有 target 内，按需选择一行
 hyui_pods 'HYUIKit'
 # hyui_pods 'HYUIKit/ListView'         # 仅列表
-# hyui_pods 'HYUILocalization'         # 独立安装国际化
-# hyui_pods 'HYUIKit/Localization'     # 通过总库仅导出国际化模块
 # hyui_pods 'HYUIStorage'              # 独立安装沙盒存储
 # hyui_pods 'HYUIKit/Storage'          # 通过总库仅导出存储模块
 # hyui_pods 'HYUIKit', 'HYUIKit/ListView'  # 默认组件和列表
@@ -201,29 +199,6 @@ source.bind(self, key: "editor") { page, snapshot, changes in
 - `font.scale` 默认 1，配置文件接受 0.75 到 2。运行时倍率限制在这个范围。应用倍率先于系统动态字体，`HYFont.system.fixed` 同时跳过两种缩放。
 - 宿主提供当前语言的词表、设置存储和账号切换。文本按原文或键查找，缺失时保留原值。语言默认决定布局方向，可用 `direction: .rightToLeft` 等显式覆盖。输入值、富文本、菜单内容和自定义视图由宿主管理。
 - 自定义列表行通过宿主绑定配置，用 `invalidatePresentation()` 更新行高和内容，见[列表接入](Docs/ListView.md)。
-
-## HYUILocalization 国际化
-
-业务提供支持的语言和词表，组件管理选择、持久化和跟随系统。可独立导入 `HYUILocalization`，也可选装 `HYUIKit/Localization` 后导入 `HYUIKit`。默认安装总库时不会引入。
-
-```swift
-import HYUILocalization
-
-// 在应用启动时于主线程配置。资源位于业务的 en.lproj 和 zh-Hans.lproj。
-let english = HYLanguage(identifier: "en", name: "English")
-let chinese = HYLanguage(identifier: "zh-Hans", name: "简体中文")
-HYLanguageManager.shared.configure(.init(
-    supportedLanguages: [chinese, english],
-    fallbackLanguage: english,
-    provider: HYBundleLocalizationProvider(bundle: .main)
-))
-
-label.text = "settings.title".localized
-HYLanguageManager.shared.setLanguage(.custom(chinese))
-HYLanguageManager.shared.setLanguage(.system)
-```
-
-已显示的页面要在语言变化时重新赋值。参见 [资源配置和订阅](Docs/Localization.md) 及 HYGallery 的[国际化示例](Example/App/LocalizationGallery.swift)。
 
 ## HYUIStorage 沙盒存储
 
@@ -566,7 +541,6 @@ Toast 直接依赖 Lottie，并通过 HYUIDesign 使用 HYSwiftSignalKit。由 [
 | 模块 | 职责 |
 |---|---|
 | HYUIKit | 默认导出七个 UI 子库、Design 和 UIKitExtensions |
-| HYUILocalization | 可选的国际化组件，支持业务词表、语言匹配、持久化与变更通知 |
 | HYUIStorage | 可选的沙盒存储组件，提供媒体分类、自定义路径、文件读写、空间统计及清理 |
 | UIKitExtensions | 字符串处理、图标渲染与透明度归一化、视图和矩形几何属性、安全区、窗口信息与系统栏高度 |
 | HYUIToast | 图文提示、操作和容器队列，依赖 Design 和 Lottie |
