@@ -82,6 +82,10 @@ public final class HYListSegmentedView<
         }
     }
 
+    /// 首次创建或跨分类复用列表时绑定当前分类的加载操作。在首次布局前设置。
+    /// 设置后，每次绑定前清空旧上下拉配置。相同分类重新显示时保留请求和末页状态。
+    public var onPageBind: ((Segment, HYListView<Row, Content>) -> Void)?
+
     /// 点击、翻页或代码切换到不同分类时回调一次。提交快照不触发回调。
     public var onSelectionChange: ((Segment.ID) -> Void)?
 
@@ -141,6 +145,7 @@ public final class HYListSegmentedView<
         // 仅更新已创建且数据变化的页面，重排不会重建列表。
         for (id, list) in pages {
             guard let index = next[id], let old = indices[id] else {
+                list.cancelLoading()
                 list.routeVerticalPan(to: nil)
                 list.onPageOffsetChange = nil
                 list.removeFromSuperview()
@@ -367,6 +372,12 @@ public final class HYListSegmentedView<
         list.prepareHeader(travel: header?.travel ?? 0, offset: header?.offset ?? 0)
         let anchor = positions.removeValue(forKey: id)
         list.replacePage(with: items(segment), restoring: anchor)
+        if let onPageBind {
+            list.pullToRefresh = nil
+            list.loadMore = nil
+            list.loadMorePreloadDistance = nil
+            onPageBind(segment, list)
+        }
         if let header {
             if header.offset < header.travel, id != selectedID { positions[id] = anchor }
             list.alignHeader(to: header.offset)

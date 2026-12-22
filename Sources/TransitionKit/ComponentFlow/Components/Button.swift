@@ -78,6 +78,7 @@ public final class Button: Component {
         )
     }
 
+    /// 分别调整四边的触控范围。正值向内收缩，负值向外扩展。
     public func withHitTestEdgeInsets(_ hitTestEdgeInsets: UIEdgeInsets?) -> Button {
         return Button(
             content: self.content,
@@ -142,32 +143,9 @@ public final class Button: Component {
         )
     }
 
+    /// 新实例可能仅替换了点击、长按或高亮回调。只有原实例可跳过绑定。
     public static func == (lhs: Button, rhs: Button) -> Bool {
-        if lhs.content != rhs.content {
-            return false
-        }
-        if lhs.contentInsets != rhs.contentInsets {
-            return false
-        }
-        if lhs.minSize != rhs.minSize {
-            return false
-        }
-        if lhs.hitTestEdgeInsets != rhs.hitTestEdgeInsets {
-            return false
-        }
-        if lhs.tag !== rhs.tag {
-            return false
-        }
-        if lhs.automaticHighlight != rhs.automaticHighlight {
-            return false
-        }
-        if lhs.isEnabled != rhs.isEnabled {
-            return false
-        }
-        if lhs.isExclusive != rhs.isExclusive {
-            return false
-        }
-        return true
+        lhs === rhs
     }
 
     public final class View: UIButton, ComponentTaggedView {
@@ -215,9 +193,9 @@ public final class Button: Component {
         public override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
             var bounds = self.bounds
             if let hitTestEdgeInsets = self.component?.hitTestEdgeInsets {
-                bounds = bounds.insetBy(dx: hitTestEdgeInsets.left, dy: hitTestEdgeInsets.top)
+                bounds = bounds.inset(by: hitTestEdgeInsets)
             }
-            return bounds.contains(point)
+            return bounds.size.width > 0 && bounds.size.height > 0 && bounds.contains(point)
         }
 
         override init(frame: CGRect) {
@@ -233,7 +211,7 @@ public final class Button: Component {
         }
 
         required init?(coder: NSCoder) {
-            fatalError("init(coder:) has not been implemented")
+            return nil
         }
 
         deinit {

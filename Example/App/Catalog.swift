@@ -34,6 +34,13 @@ final class Catalog: GalleryPage {
             nav.push(ListViewGallery(design: design, swipeEnabled: true), source: .anchor(source))
         }
         swipePage.accessibilityIdentifier = "gallery.HYListView.swipe"
+        let refreshPage = row(
+            "上下拉加载", icon: "arrow.triangle.2.circlepath", subtitle: "自定义进度、提前加载与晚回调"
+        ) { [weak self] source in
+            guard let self else { return }
+            nav.push(RefreshListGallery(), source: .anchor(source))
+        }
+        refreshPage.accessibilityIdentifier = "gallery.HYListView.refresh"
         let reorderPage = row(
             "拖动排序", icon: "arrow.up.arrow.down", subtitle: "播放队列 · 锁定行、边缘滚动与触觉反馈"
         ) { [weak self] source in
@@ -62,9 +69,12 @@ final class Catalog: GalleryPage {
             nav.push(ProfileListGallery(design: design), source: .anchor(source))
         }
         profilePage.accessibilityIdentifier = "gallery.HYListView.profile"
-        section("列表组件", [
-            listPage, groupedPage, swipePage, reorderPage, groupedReorderPage, segmentedPage, profilePage
-        ], gap: 2)
+        section(
+            "列表组件",
+            [
+                listPage, groupedPage, swipePage, refreshPage, reorderPage, groupedReorderPage,
+                segmentedPage, profilePage,
+            ], gap: 2)
         #endif
         section("基础组件", [
             link(ButtonGallery.self, "HYButton", "玻璃按钮、图文排列、按压与加载", "hand.tap"),

@@ -158,6 +158,10 @@ public final class HYOverlayHandle: UIViewController {
     private weak var bodyLabel: UILabel?
     private weak var headingIcon: UIImageView?
     private var errorKey: String?
+    // 与错误标签共用当前译文。每次提交失败只播报一次，切换语言仅更新可见内容。
+    var announceError: (String) -> Void = { message in
+        UIAccessibility.post(notification: .announcement, argument: message)
+    }
     private var alertWidth: NSLayoutConstraint?
     private var heightLimit: NSLayoutConstraint?
     private var actionHeights: [NSLayoutConstraint] = []
@@ -299,7 +303,6 @@ public final class HYOverlayHandle: UIViewController {
         actionsBox.spacing = metrics.spacing
         for (i, action) in actions.enumerated() {
             let button = OverlayActionButton(frame: .zero)
-            button.accessibilityLabel = action.title
             if bottom { button.accessibilityIdentifierForLoading = "HYSheet.loading" }
             styleButton(button, action: action)
             button.accessibilityIdentifier = "HYOverlay.action.\(i)"
@@ -755,7 +758,7 @@ public final class HYOverlayHandle: UIViewController {
                     if self.scroll.contentSize.height > self.scroll.bounds.height {
                         self.scroll.scrollRectToVisible(self.errorLabel.convert(self.errorLabel.bounds, to: self.scroll), animated: true)
                     }
-                    UIAccessibility.post(notification: .announcement, argument: error)
+                    if let message = self.errorLabel.text { self.announceError(message) }
                 } else { self.close(.action(i)) }
             }
         }

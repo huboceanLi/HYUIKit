@@ -393,6 +393,9 @@ open class HYListViewNode: ASDisplayNode, HYListViewProtocol {
     public final var visibleBottomContentOffsetChanged: (HYListViewVisibleContentOffset) -> Void = {
         _ in
     }
+    // 只报告用户拖动和随后的惯性滚动，排除布局、事务定位和拖动排序的位移。
+    var onUserScroll: ((CGFloat) -> Void)?
+
     /// 开始拖动时通知宿主，可在此取消自定义上下文手势。
     public final var beganInteractiveDragging: (CGPoint) -> Void = { _ in }
     public final var endedInteractiveDragging: (CGPoint) -> Void = { _ in }
@@ -1049,8 +1052,10 @@ open class HYListViewNode: ASDisplayNode, HYListViewProtocol {
     public var defaultToSynchronousTransactionWhileScrolling: Bool = false
 
     @objc public func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        let coasting = self.isDeceleratingAfterTracking && scrollView.isDecelerating
         self.updateScrollViewDidScroll(
-            scrollView, synchronous: self.defaultToSynchronousTransactionWhileScrolling)
+            scrollView, synchronous: self.defaultToSynchronousTransactionWhileScrolling,
+            userScroll: self.isDragging || coasting)
         scrollView.fixScrollDisplayLink()
     }
 
@@ -1059,7 +1064,9 @@ open class HYListViewNode: ASDisplayNode, HYListViewProtocol {
 
     private var ignoreNextScrollAdjustment: Bool = false
 
-    private func updateScrollViewDidScroll(_ scrollView: UIScrollView, synchronous: Bool) {
+    private func updateScrollViewDidScroll(
+        _ scrollView: UIScrollView, synchronous: Bool, userScroll: Bool = false
+    ) {
         if self.ignoreScrollingEvents || scroller !== self.scroller {
             return
         }
@@ -1120,6 +1127,7 @@ open class HYListViewNode: ASDisplayNode, HYListViewProtocol {
         self.updateVisibleItemRange()
         self.updateItemNodesVisibilities(onlyPositive: false)
         self.onContentsUpdated?(.immediate)
+        if userScroll { self.onUserScroll?(deltaY) }
     }
 
     private func calculateAdditionalTopInverseInset() -> CGFloat {

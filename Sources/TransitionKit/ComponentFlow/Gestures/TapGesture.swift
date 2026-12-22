@@ -33,8 +33,14 @@ extension Gesture {
         }
 
         override func update(gesture: UIGestureRecognizer) {
-            (gesture as! Impl).action = action
+            (gesture as? Impl)?.action = action
         }
+    }
+
+    /// 兼容 ComponentGesture.tap(action:)。尾随闭包优先匹配无标签入口。
+    @_disfavoredOverload
+    public static func tap(action: @escaping () -> Void) -> Gesture {
+        tap(action)
     }
 
     public static func tap(_ action: @escaping () -> Void) -> Gesture {

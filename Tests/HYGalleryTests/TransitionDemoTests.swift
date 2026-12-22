@@ -1,11 +1,20 @@
 #if DEBUG && canImport(TransitionKit) && canImport(HYUIListView)
     import HYUIDesign
+    import TransitionKit
+    import UIKitExtensions
     import UIKit
     import XCTest
     @testable import HYGallery
 
     @MainActor
     final class TransitionDemoTests: XCTestCase {
+        func testCombinedPodsKeepRectangleCenterReadableAndWritable() {
+            var rect = CGRect(x: 20, y: 40, width: 60, height: 80)
+            XCTAssertEqual(rect.center, CGPoint(x: 50, y: 80))
+            rect.center = .zero
+            XCTAssertEqual(rect.origin, CGPoint(x: -30, y: -40))
+        }
+
         func testOrbitCanScrubPauseAndReset() throws {
             let page = OrbitTransitionGallery()
             let context = HYDesignContext(localization: .init("zh-Hans"))

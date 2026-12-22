@@ -99,19 +99,15 @@ public final class _ConcreteChildComponent<ComponentType: Component>: _AnyChildC
         var transition = transition
 
         let view: ComponentType.View
-        if let current = parentContext.childViews[self.id] {
-            // TODO: Check if the type is the same
-            view = current.view as! ComponentType.View
+        if let current = parentContext.childViews[self.id]?.view as? ComponentType.View {
+            view = current
         } else {
             view = component.makeView()
             transition = transition.withAnimation(.none)
         }
 
         let context = view.context(component: component)
-        EnvironmentBuilder._environment = context.erasedEnvironment
-        let environmentResult = environment()
-        EnvironmentBuilder._environment = nil
-        context.erasedEnvironment = environmentResult
+        context.environment = EnvironmentBuilder.build(in: context.environment, environment)
 
         return updateChildAnyComponent(
             id: self.id,
@@ -331,8 +327,7 @@ public final class _EnvironmentChildComponent<EnvironmentType>: _AnyChildCompone
         var transition = transition
 
         let view: UIView
-        if let current = parentContext.childViews[self.id] {
-            // Check if the type is the same
+        if let current = parentContext.childViews[self.id], current.view.canReuse(for: component) {
             view = current.view
         } else {
             view = component._makeView()
@@ -340,10 +335,7 @@ public final class _EnvironmentChildComponent<EnvironmentType>: _AnyChildCompone
         }
 
         let viewContext = view.context(component: component)
-        EnvironmentBuilder._environment = viewContext.erasedEnvironment
-        let environmentResult = environment()
-        EnvironmentBuilder._environment = nil
-        viewContext.erasedEnvironment = environmentResult
+        viewContext.environment = EnvironmentBuilder.build(in: viewContext.environment, environment)
 
         return updateChildAnyComponent(
             id: self.id,
@@ -419,8 +411,7 @@ public final class _EnvironmentChildComponentFromMap<EnvironmentType>: _AnyChild
         var transition = transition
 
         let view: UIView
-        if let current = parentContext.childViews[self.id] {
-            // Check if the type is the same
+        if let current = parentContext.childViews[self.id], current.view.canReuse(for: component) {
             view = current.view
         } else {
             view = component._makeView()
@@ -428,10 +419,7 @@ public final class _EnvironmentChildComponentFromMap<EnvironmentType>: _AnyChild
         }
 
         let viewContext = view.context(component: component)
-        EnvironmentBuilder._environment = viewContext.erasedEnvironment
-        let environmentResult = environment()
-        EnvironmentBuilder._environment = nil
-        viewContext.erasedEnvironment = environmentResult
+        viewContext.environment = EnvironmentBuilder.build(in: viewContext.environment, environment)
 
         return updateChildAnyComponent(
             id: self.id,
@@ -779,41 +767,37 @@ extension CombinedComponent {
                     let index = nextChildIndex
                     nextChildIndex += 1
 
-                    if let previousView = context.childViews[updatedChild.id] {
-                        precondition(updatedChild.view === previousView.view)
+                    let previous = context.childViews[updatedChild.id]
+                    let oldIndex = previous?.index ?? context.childViewIndices.count
+                    if oldIndex != index || previous == nil {
+                        // 同 ID 换类型仍占用原来的位置。只有换序和新增才移动其它子项。
+                        for i in index..<oldIndex {
+                            context.childViews[context.childViewIndices[i]]?.index += 1
+                        }
+                        if previous != nil { context.childViewIndices.remove(at: oldIndex) }
+                        context.childViewIndices.insert(updatedChild.id, at: index)
+                    }
 
-                        if index != previousView.index {
-                            assert(index < previousView.index)
-                            for i in index..<previousView.index {
-                                if let moveView = context.childViews[context.childViewIndices[i]] {
-                                    moveView.index += 1
-                                }
-                            }
-                            context.childViewIndices.remove(at: previousView.index)
-                            context.childViewIndices.insert(updatedChild.id, at: index)
-                            previousView.index = index
+                    if let previous, previous.view === updatedChild.view {
+                        if index != oldIndex {
+                            previous.index = index
                             if let optionalContainer {
-                                optionalContainer.addSubview(previousView.view)
+                                optionalContainer.addSubview(previous.view)
                             } else {
-                                view.insertSubview(previousView.view, at: index)
+                                view.insertSubview(previous.view, at: index)
                             }
                         }
-
-                        previousView.updateGestures(updatedChild.gestures)
-                        previousView.transition = updatedChild.transitionDisappear
-                        previousView.transitionWithGuide = updatedChild.transitionDisappearWithGuide
+                        previous.updateGestures(updatedChild.gestures)
+                        previous.transition = updatedChild.transitionDisappear
+                        previous.transitionWithGuide = updatedChild.transitionDisappearWithGuide
 
                         (updatedChild.transitionUpdate ?? ComponentTransition.Update.default)(
                             component: updatedChild, view: updatedChild.view, transition: transition
                         )
                     } else {
-                        for i in index..<context.childViewIndices.count {
-                            if let moveView = context.childViews[context.childViewIndices[i]] {
-                                moveView.index += 1
-                            }
-                        }
-
-                        context.childViewIndices.insert(updatedChild.id, at: index)
+                        previous?.view.disconnectComponentState()
+                        previous?.updateGestures([])
+                        previous?.view.removeFromSuperview()
                         let childView = _AnyCombinedComponentContext.ChildView(
                             view: updatedChild.view, index: index)
                         context.childViews[updatedChild.id] = childView
@@ -869,13 +853,13 @@ extension CombinedComponent {
                             updatedChild.view.layer.shadowRadius = 0.0
                             updatedChild.view.layer.shadowOpacity = 0.0
                         }
-                        updatedChild.view.context(typeErasedComponent: updatedChild.component)
-                            .erasedState._updated = { [weak viewContext] transition, isLocal in
-                                guard let viewContext = viewContext else {
-                                    return
-                                }
-                                viewContext.state.updated(transition: transition, isLocal: isLocal)
+                        updatedChild.context.erasedState._updated = {
+                            [weak viewContext] transition, isLocal in
+                            guard let viewContext = viewContext else {
+                                return
                             }
+                            viewContext.state.updated(transition: transition, isLocal: isLocal)
+                        }
 
                         if let transitionAppearWithGuide = updatedChild.transitionAppearWithGuide {
                             guard
@@ -912,6 +896,7 @@ extension CombinedComponent {
                 let id = context.childViewIndices[i]
                 if let childView = context.childViews.removeValue(forKey: id) {
                     let view = childView.view
+                    view.disconnectComponentState()
                     let completion: () -> Void = { [weak context, weak view] in
                         view?.removeFromSuperview()
 
