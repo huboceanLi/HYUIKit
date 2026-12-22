@@ -200,17 +200,77 @@ source.bind(self, key: "editor") { page, snapshot, changes in
 
 独立安装后使用 `import UIKitExtensions`，通过总库或 `HYUIKit/Extensions` 安装时使用 `import HYUIKit`。公开接口和边界约定见 [String 扩展](Sources/UIKitExtensions/String+UIKitExtensions.swift) 和 [测试用例](Tests/UIKitExtensionsTests/StringExtensionsTests.swift)。
 
+UIKitExtensions 的方法和属性统一使用无前缀命名。升级时请移除原有调用的 `hy` 前缀并将首字母改为小写。字符串的字符数组使用 `characterArray`，摘要使用 `md5`。类型名 `HYStringUnit` 和 `HYStringRounding` 保持不变。
+
 ```swift
-let title = "  示例😊  ".hyTrimmed
-let prefix = title.hySubstring(to: 3)                       // "示例"
-let expanded = title.hySubstring(to: 3, rounding: .outward) // "示例😊"
-let length = "A中😊".hyWeightedLength                        // 7
-let part = "A中😊".hySubstring(to: 3, unit: .weighted)       // "A中"
-let value = "item42".hyFirstMatch(pattern: #"item(\d+)"#, group: 1)
-let duration = String.hyMinutesAndSeconds(100)              // "01:40"
+let title = "  示例😊  ".trimmed
+let characters = title.characterArray                     // ["示", "例", "😊"]
+let prefix = title.substring(to: 3)                       // "示例"
+let expanded = title.substring(to: 3, rounding: .outward) // "示例😊"
+let length = "A中😊".weightedLength                        // 7
+let part = "A中😊".substring(to: 3, unit: .weighted)       // "A中"
+let value = "item42".firstMatch(pattern: #"item(\d+)"#, group: 1)
+let duration = String.minutesAndSeconds(100)              // "01:40"
 ```
 
 截取默认使用 UIKit 的 UTF-16 偏移。加权模式按每个 ASCII 单元 1、非 ASCII 单元 2 计数。两种模式都保留完整字符。越界返回 `nil`，合法空范围返回空字符串。查询参数编码针对单个值，MD5 仅供已有摘要格式兼容。
+
+## UIKitExtensions 图标渲染
+
+单独安装时导入 `UIKitExtensions`，通过总库使用时导入 `HYUIKit`。以下示例各自独立，完整说明见 [UIImage 扩展](Sources/UIKitExtensions/UIImage+UIKitExtensions.swift) 和 [测试用例](Tests/UIKitExtensionsTests/UIImageExtensionsTests.swift)。
+
+```swift
+// 单色图标跟随控件的 tintColor。
+imageView.image = icon.templateImage()
+imageView.tintColor = .label
+
+// 多色图标保留原色。
+imageView.image = icon.originalImage()
+
+// 按钮各状态分别染色。
+button.setImage(icon.tinted(with: .systemGray), for: .normal)
+button.setImage(icon.tinted(with: .systemBlue), for: .selected)
+
+// 仅当资源整体偏淡时，先归一化再转为模板图。
+imageView.image = icon.normalizedAlpha().templateImage()
+```
+
+归一化会扫描静态位图，将最不透明的像素提升到完全不透明，保留其他像素的相对透明度。建议复用处理后的图标。设计上需要保留半透明效果时可直接使用原图或模板图。
+
+## UIKitExtensions 视图布局与窗口信息
+
+手动布局时使用 [UIView 几何属性](Sources/UIKitExtensions/UIView+Geometry.swift)。位置、边缘和中心点使用父视图坐标系。设置边缘只平移视图，保持尺寸不变。
+
+```swift
+iconView.size = CGSize(width: 24, height: 24)
+iconView.origin = CGPoint(x: 16, y: 12)
+titleLabel.left = iconView.right + 8
+titleLabel.centerY = iconView.centerY
+```
+
+[CGRect 几何属性](Sources/UIKitExtensions/CGRect+Geometry.swift) 使用 `originX`、`originY` 读写原点，使用 `signedWidth`、`signedHeight` 读写带符号的尺寸。系统的 `width` 和 `height` 保持只读。边缘和中心点的移动方式与视图一致。
+
+```swift
+let row = bounds.replacing(y: 12, height: 44)
+var icon = CGRect(x: 0, y: 0, width: 24, height: 24)
+icon.center = row.center
+icon.left = row.left + 16
+```
+
+在控制器的 `viewDidLayoutSubviews()` 中可通过 [UIViewController 扩展](Sources/UIKitExtensions/UIViewController+Metrics.swift) 读取 `navigationBarHeight` 和 `tabBarHeight`。这两个属性读取系统栏自身的高度。容器缺失、视图未加载或系统栏隐藏时返回 0。
+
+在布局回调中读取[当前视图安全区](Sources/UIKitExtensions/UIView+SafeArea.swift)和[所属窗口信息](Sources/UIKitExtensions/UIWindow+Metrics.swift)。这些值随视图层级和场景变化，每次读取时重新获取。
+
+```swift
+let safeFrame = view.safeAreaFrame        // 当前视图坐标系
+let windowSize = view.windowSize          // 分屏或缩放后的窗口尺寸
+let statusHeight = view.statusBarHeight   // 状态栏隐藏或没有场景时为 0
+if let window = view.window {
+    divider.height = window.pixel         // 一个渲染像素对应的点数
+}
+```
+
+用 Auto Layout 时优先约束到 `safeAreaLayoutGuide`。安全区可能已经包含系统栏的避让距离，避免重复扣减。使用 HYUIDesign 且需要同时避让键盘时，可使用 `HYViewport.resolve(in: view).frame`。
 
 ## Button 按钮
 
@@ -456,7 +516,7 @@ Toast 直接依赖 Lottie，并通过 HYUIDesign 使用 HYSwiftSignalKit。由 [
 | 模块 | 职责 |
 |---|---|
 | HYUIKit | 默认导出七个 UI 子库、Design 和 UIKitExtensions |
-| UIKitExtensions | 字符串截取与清理、查询参数编码、摘要、正则匹配和数值格式化 |
+| UIKitExtensions | 字符串处理、图标渲染与透明度归一化、视图和矩形几何属性、安全区、窗口信息与系统栏高度 |
 | HYUIToast | 图文提示、操作和容器队列，依赖 Design 和 Lottie |
 | HYUIButton、HYUIInput、HYUIKeyboard | 按钮、输入框、键盘联动，各自只依赖 Design |
 | HYUIAlert、HYUISheet | 公用 HYUIOverlay 的卡片、原生操作按钮和提交状态。单装弹窗不引入按钮子库 |
