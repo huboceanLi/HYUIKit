@@ -62,6 +62,27 @@ final class Catalog: GalleryPage {
             link(NavigationGallery.self, "HYNavigation", "系统导航栏、Duo 侧栏、菜单和保存", "rectangle.stack"),
             link(PresentationGallery.self, "HYPresentation", "按钮与导航栏锚点", "arrow.up.left.and.arrow.down.right")
         ], gap: 2)
+        #if canImport(TransitionKit)
+        var transitions = [
+            link("TransitionKit", "独立使用 · 弹簧、分轴、手动进度与组件生命周期", "curvepath") { _ in
+                TransitionGallery()
+            },
+            link("星轨信使", "图文 HYButton · 发射、环绕、星光绽放与倒放", "paperplane.fill") {
+                OrbitTransitionGallery(context: $0.context)
+            }
+        ]
+        #if canImport(HYUIListView)
+        transitions.append(
+            link("TransitionKit + ListView", "从列表选取地点，观察图标飞入行程卡片", "map") { _ in
+                TransitionListGallery()
+            })
+        transitions.append(
+            link("黑胶唱片架", "HYListView + HYButton · 封面展开、唱片旋转与模拟声波", "opticaldisc") {
+                RecordTransitionGallery(context: $0.context)
+            })
+        #endif
+        section("动画实验室", transitions, gap: 2)
+        #endif
         section("综合示例", [
             link(Gallery.self, "名片示例", "编辑、分享与页面配置覆盖", "person.crop.rectangle")
         ])

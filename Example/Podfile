@@ -4,7 +4,7 @@ platform :ios, minimum_ios
 
 target 'HYGallery' do
   use_frameworks!
-  hyui_pods 'HYUIKit', 'HYUIKit/ListView'
+  hyui_pods 'HYUIKit', 'HYUIKit/ListView', 'HYUIKit/TransitionKit'
   # 侧滑示例由 Gallery 自行提供动画视图。
   pod 'lottie-ios', '~> 4.6.1'
 
@@ -13,26 +13,13 @@ target 'HYGallery' do
   end
 end
 
-# 部分第三方库和资源包保留了较低的部署版本。安装时与示例的最低版本对齐，保留更高的要求。
 post_install do |installer|
-  minimum_version = Gem::Version.new(minimum_ios)
-  installer.pods_project.targets.each do |target|
-    # 只为 HYAsyncDisplayKit 的图层类型判断引入兼容头，避免修改 Pods 源码。
-    if target.name == 'HYAsyncDisplayKit'
-      source = target.source_build_phase.files.find { |file| file.file_ref.path.end_with?('ASDisplayNode.mm') }
-      if source
-        source.settings ||= {}
-        header = '-include "$(PODS_ROOT)/../HYAsyncDisplayKitCatalyst.h"'
-        source.settings['COMPILER_FLAGS'] = [source.settings['COMPILER_FLAGS'], header].compact.join(' ')
-      end
-    end
-
-    target.build_configurations.each do |config|
-      current = config.build_settings['IPHONEOS_DEPLOYMENT_TARGET']
-      next unless current && Gem::Version.correct?(current)
-      next if Gem::Version.new(current) >= minimum_version
-
-      config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = minimum_ios
-    end
+  hyui_configure_pods(installer, minimum_ios: minimum_ios)
+  # XCTest 注入时 +load 仍持有加载器锁，提前创建 UIView 可能与 UIKit 初始化互相等待。
+  # 仅 Gallery 改为在 AppDelegate 的启动回调中初始化节点库。
+  nodes = installer.pods_project.targets.find { |target| target.name == 'HYAsyncDisplayKit' }
+  nodes&.build_configurations&.each do |config|
+    key = 'GCC_PREPROCESSOR_DEFINITIONS'
+    config.build_settings[key] = Array(config.build_settings[key] || '$(inherited)') + ['AS_INITIALIZE_FRAMEWORK_MANUALLY=1']
   end
 end

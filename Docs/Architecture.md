@@ -4,12 +4,13 @@
 
 ## 模块边界
 
-仓库维护 14 个模块，包含可选的 [ListView](ListView.md)，每个模块由独立的 podspec 描述依赖和资源。Overlay 和 Presentation 是内部共享模块，通常由组件引入。
+仓库维护 15 个模块，包含可选的 [ListView](ListView.md) 和 [TransitionKit](TransitionKit.md)，每个模块由独立的 podspec 描述依赖和资源。Overlay 和 Presentation 是内部共享模块，通常由组件引入。
 
 | 模块 | 直接依赖 | 职责 |
 |---|---|---|
 | HYUIKit | 默认导出 Design、UIKitExtensions 和七个 UI 子库 | CocoaPods 按 [Subspec](../Sources/HYUIKit/Subspecs) 编译导出文件 |
 | UIKitExtensions | 无其他 Pod 依赖 | [String 扩展](../Sources/UIKitExtensions/String+UIKitExtensions.swift) 处理字符边界、编码、正则和格式化，使用系统 CryptoKit 生成兼容摘要 |
+| TransitionKit | HYAsyncDisplayKit、HYUIKitRuntimeUtils | 视图、节点和图层动画，交互进度及组件生命周期 |
 | HYUIListView | HYAsyncDisplayKit、HYSwiftSignalKit、HYUIKitRuntimeUtils | 按需创建行视图、增量更新、滚动与节点布局 |
 | HYUIButton | Design | 原生按钮、图文排列和加载 |
 | HYUIInput | Design | 原生输入框、单行与多行表单、清除图标 |
@@ -23,7 +24,7 @@
 | HYUIDesign | Core、HYSwiftSignalKit | 配置订阅、设计快照、布局计算、UIKit 样式和唯一默认资源 |
 | HYUICore | 无 | Foundation 配置合并和操作状态 |
 
-`HYUIKit/Core` 和 `HYUIKit/ListView` 分别导出独立 Swift 模块。列表的动画、手势、节点布局与辅助函数留在列表模块内。只有示例层负责把主题快照应用到行视图。
+`HYUIKit/Core`、`HYUIKit/ListView` 和 `HYUIKit/TransitionKit` 分别导出独立 Swift 模块。ListView 与 TransitionKit 共用节点和运行时依赖，互不导入。组合由宿主页面负责。列表的动画、手势、节点布局与辅助函数留在列表模块内。只有示例层负责把主题快照应用到行视图。
 
 组件通过参数、闭包、视图或控制器接收宿主内容。业务 SDK、路由、接口、项目判断及演示文案留在宿主或 Example。共享能力下沉到对应模块。例如弹窗和独立按钮都使用 Design 的原生按钮样式，因此单装 Alert 无需安装 Button。
 

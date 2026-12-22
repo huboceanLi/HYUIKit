@@ -53,6 +53,13 @@ if ! awk '
       failed = 1
       next
     }
+    if (FILENAME ~ /^Sources\/TransitionKit\//) {
+      if (module ~ /^(Foundation|UIKit|CoreMedia|Accelerate|AVFoundation|ObjectiveC|HYAsyncDisplayKit|HYUIKitRuntimeUtils)$/) next
+      print FILENAME ":" FNR, $0
+      failed = 1
+      next
+    }
+    if (module == "TransitionKit" && FILENAME == "Sources/HYUIKit/Subspecs/ExportTransitionKit.swift") next
     if (module == "HYSwiftSignalKit" && FILENAME ~ /^Sources\/HYUIDesign\//) next
     if (module == "Lottie" && FILENAME ~ /^Sources\/HYUIToast\//) next
     if (module == "CryptoKit" && FILENAME ~ /^Sources\/UIKitExtensions\//) next
@@ -62,7 +69,8 @@ if ! awk '
     }
   }
   END { exit failed }
-' Sources/*/*.swift Sources/HYUIListView/*/*.swift Sources/HYUIKit/Subspecs/*.swift; then
+' Sources/*/*.swift Sources/HYUIListView/*/*.swift Sources/HYUIKit/Subspecs/*.swift \
+  Sources/TransitionKit/*/*.swift Sources/TransitionKit/ComponentFlow/*/*.swift; then
   echo '请检查公共库新增的模块依赖或全局窗口访问' >&2
   exit 1
 fi

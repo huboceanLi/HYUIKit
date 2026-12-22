@@ -1,9 +1,22 @@
 import UIKit
 import HYUIKit
+#if canImport(HYAsyncDisplayKit)
+import HYAsyncDisplayKit
+#endif
 
 /// 示例应用入口。每个新场景交由独立的窗口代理管理。
 @main
 final class AppDelegate: UIResponder, UIApplicationDelegate {
+    func application(
+        _ application: UIApplication,
+        didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+    ) -> Bool {
+        #if canImport(HYAsyncDisplayKit)
+        ASInitializeFrameworkMainThread()
+        #endif
+        return true
+    }
+
     func application(_ application: UIApplication, configurationForConnecting session: UISceneSession,
                      options: UIScene.ConnectionOptions) -> UISceneConfiguration {
         let configuration = UISceneConfiguration(name: nil, sessionRole: session.role)

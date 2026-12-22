@@ -24,3 +24,39 @@ def hyui_pods(*names)
   end
   names.each { |name| visit.call(name) }
 end
+
+# 在宿主的 post_install 中调用。仅提升本库使用的旧依赖，保留更高的部署要求。
+def hyui_configure_pods(installer, minimum_ios: '15.0')
+  minimum_version = Gem::Version.new(minimum_ios)
+  dependencies = %w[HYAsyncDisplayKit HYUIKitRuntimeUtils HYSwiftSignalKit lottie-ios lottie-ios-LottiePrivacyInfo]
+  installer.pods_project.targets.each do |target|
+    next unless dependencies.include?(target.name)
+
+    target.build_configurations.each do |config|
+      current = config.build_settings['IPHONEOS_DEPLOYMENT_TARGET']
+      next unless current && Gem::Version.correct?(current)
+      next if Gem::Version.new(current) >= minimum_version
+
+      config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = minimum_ios
+    end
+  end
+  hyui_configure_catalyst(installer)
+end
+
+# HYAsyncDisplayKit 0.3.9 在 Catalyst 下缺少 CAEAGLLayer 声明。
+# 只为实际使用该类的翻译单元补头文件，宿主无需复制 Gallery 的工程配置。
+def hyui_configure_catalyst(installer)
+  target = installer.pods_project.targets.find { |item| item.name == 'HYAsyncDisplayKit' }
+  return unless target
+
+  source = target.source_build_phase.files.find { |file| file.file_ref.path.end_with?('ASDisplayNode.mm') }
+  return unless source
+
+  path = Pathname.new(__dir__).join('HYAsyncDisplayKitCatalyst.h').relative_path_from(installer.sandbox.root)
+  header = %(-include "$(PODS_ROOT)/#{path}")
+  source.settings ||= {}
+  flags = source.settings['COMPILER_FLAGS']
+  return if flags&.include?(header)
+
+  source.settings['COMPILER_FLAGS'] = [flags, header].compact.join(' ')
+end

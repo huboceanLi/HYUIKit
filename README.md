@@ -1,6 +1,6 @@
 # HYUIKit 0.2.0 · 总库、独立组件及统一设计配置
 
-iPhone、iPad 和 Mac Catalyst 共用一份 UIKit 源码。部署基线为 iOS / Catalyst 15。组件库与 HYGallery 统一使用 CocoaPods，ListView 按需选装。本地开发时将 HYUIKit 与宿主项目放在同级目录。
+iPhone、iPad 和 Mac Catalyst 共用一份 UIKit 源码。部署基线为 iOS / Catalyst 15。组件库与 HYGallery 统一使用 CocoaPods，ListView 和 TransitionKit 按需选装。本地开发时将 HYUIKit 与宿主项目放在同级目录。
 
 HYUIKit 采用 [Proprietary 专有许可](LICENSE)，仅限公司内部使用。
 
@@ -18,13 +18,15 @@ open Example/HYGallery.xcworkspace
 在 Xcode 中选择 `HYGallery` Scheme，选中 iPhone、iPad 模拟器或 My Mac（Mac Catalyst），按 `⌘R` 运行。需要签名时使用自己的开发团队。
 从旧版更新后，请关闭旧窗口，重新安装依赖并打开上述工作区。
 
-HYGallery 可独立运行。首页按设计系统、反馈组件、列表组件、基础组件、导航与转场、综合示例分组。在顶部切换「库默认」「琥珀」「森林」和明暗模式，当前窗口内的页面共享选择。
+HYGallery 可独立运行。首页按设计系统、反馈组件、列表组件、基础组件、导航与转场、动画实验室、综合示例分组。在顶部切换「库默认」「琥珀」「森林」和明暗模式，当前窗口内的页面共享选择。
 
 先打开「设计系统 → [全局配置测试中心](Example/App/DesignContextGallery.swift)」。切换主题、明暗、字号、语言或方向，查看通知次数和差异。试着在输入、列表滚动、按钮加载和弹层展示期间切换。控制区保留中文，预览文案支持中文、英文和阿拉伯文。可选全局、当前窗口或仅本页。切回全局会清除当前窗口的覆盖。右上角重置选定范围。
 
 在 CocoaPods 示例中，进入「列表组件 → HYListView」打开阅读清单，或选「分组列表」直接体验组头吸顶、折叠和筛选。点右上角「样式」可切换标准、紧凑、卡片和分组布局，并在分组模式下开关「组头吸顶」。「左右侧滑」示例提供已读、静音和删除操作，可在样式中分别切换全滑、同一行双指与多行同时侧滑。阅读清单和样式控制器都使用 [HYListView](Docs/ListView.md)。
 
 「[分段列表](Docs/ListView.md#分段列表)」支持点击标题、左右翻页、下划线或胶囊指示器。每页使用 HYListView，按需加载并复用最多 3 个列表实例。「[个人主页](Docs/ListView.md#连续滚动的资料头)」可体验顶部资料连续收起、分段栏吸顶和自定义伸缩指示器。普通列表也能独立设置页头。
+
+进入「动画实验室 → [TransitionKit](Docs/TransitionKit.md)」可体验转场接续、父子叠加、分轴、手动进度、节点、组件生命周期和原生动画。选择「TransitionKit + ListView」可连续点选地点，观察图标飞入行程卡片。另有两个[组合动画示例](Docs/TransitionKit.md#组合动画)，「星轨信使」支持发射和手动倒放，「黑胶唱片架」支持从列表展开唱片、暂停和收起。
 
 进入「基础组件 → HYInput」打开[输入框示例](Example/App/InputGallery.swift)，体验单行清除、多行增长、中文组词、超限计数和粘贴过滤。
 
@@ -98,6 +100,9 @@ require_relative '../HYUIKit/Scripts/local_pods'
 # 以下调用放在现有 target 内，按需选择一行
 hyui_pods 'HYUIKit'
 # hyui_pods 'HYUIKit/ListView'         # 仅列表
+# hyui_pods 'TransitionKit'             # 独立转场
+# hyui_pods 'HYUIKit/TransitionKit'     # 从总库选装
+# hyui_pods 'HYUIKit/ListView', 'HYUIKit/TransitionKit'
 # hyui_pods 'HYUIKit', 'HYUIKit/ListView'  # 默认组件和列表
 # hyui_pods 'HYUIToast'
 # hyui_pods 'UIKitExtensions'          # 仅安装扩展模块
@@ -105,6 +110,8 @@ hyui_pods 'HYUIKit'
 ```
 
 [本地脚本](Scripts/local_pods.rb) 读取各 podspec，将所需的传递依赖指向同一工作副本。每个 target 用一次调用列出所需模块。宿主 target 的最低部署版本应为 iOS 15 或更高。使用 `use_frameworks!` 时各 Pod 生成静态 framework。
+
+使用 ListView 或 TransitionKit 时，在 post_install 回调中调用 `hyui_configure_pods(installer)`，可统一底层依赖部署版本并适配 Mac Catalyst，参见[接入示例](Docs/TransitionKit.md#选装)。
 
 执行 `pod install` 后打开宿主工作区。原先使用模板中 `pod 'HYUIKit', :path => '../'` 的工程，请改用上述脚本，并按 Podfile 所在目录调整相对路径。仅声明总库的本地路径无法指定全部独立 Pod 的本地来源。远端依赖规格和版本标签尚未发布。
 
@@ -458,6 +465,7 @@ Toast 直接依赖 Lottie，并通过 HYUIDesign 使用 HYSwiftSignalKit。由 [
 | 模块 | 职责 |
 |---|---|
 | HYUIKit | 默认导出七个 UI 子库、Design 和 UIKitExtensions |
+| TransitionKit | 可选的视图、节点、分轴和交互式转场 |
 | UIKitExtensions | 字符串截取与清理、查询参数编码、摘要、正则匹配和数值格式化 |
 | HYUIToast | 图文提示、操作和容器队列，依赖 Design 和 Lottie |
 | HYUIButton、HYUIInput、HYUIKeyboard | 按钮、输入框、键盘联动，各自只依赖 Design |

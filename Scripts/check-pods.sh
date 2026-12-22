@@ -16,7 +16,10 @@ install! 'cocoapods', :integrate_targets => false
 platform :ios, '15.0'
 target 'Client' do
   use_frameworks!
-  hyui_pods *%w[$selection].map { |name| name == 'UIKitExtensions' ? name : "HYUI#{name}" }
+  hyui_pods *%w[$selection].map { |name| %w[UIKitExtensions TransitionKit].include?(name) ? name : "HYUI#{name}" }
+end
+post_install do |installer|
+  hyui_configure_pods(installer)
 end
 RUBY
   (cd "$dir"; pod install --silent)
@@ -27,7 +30,7 @@ folder, selection, expected = Path(sys.argv[1]), *sys.argv[2:]
 pods = folder/'Pods'
 specs = [json.loads(p.read_text()) for p in (pods/'Local Podspecs').glob('*.podspec.json')]
 names = {s['name'] for s in specs}
-required = {n if n == 'UIKitExtensions' else 'HYUI'+n.split('/')[0] for n in (selection+' '+expected).split()}
+required = {n if n in ('UIKitExtensions', 'TransitionKit') else 'HYUI'+n.split('/')[0] for n in (selection+' '+expected).split()}
 assert required == names, (required, names)
 assert len({s['version'] for s in specs}) == 1
 has_toast = 'HYUIToast' in names
@@ -41,11 +44,23 @@ external = {'lottie-ios'} if has_toast else set()
 if 'HYUIDesign' in names:
     external.add('HYSwiftSignalKit')
 if 'HYUIListView' in names:
-    external.update({'HYAsyncDisplayKit', 'HYSwiftSignalKit', 'HYUIKitRuntimeUtils'})
+    external.add('HYSwiftSignalKit')
+if names & {'HYUIListView', 'TransitionKit'}:
+    external.update({'HYAsyncDisplayKit', 'HYUIKitRuntimeUtils'})
+    for shared in ('HYAsyncDisplayKit', 'HYUIKitRuntimeUtils'):
+        assert len(re.findall(r'^  - '+shared+r' \(', lock, re.M)) == 1
+if 'TransitionKit' in names:
+    spec = next(s for s in specs if s['name'] == 'TransitionKit')
+    assert set(spec['dependencies']) == {'HYAsyncDisplayKit', 'HYUIKitRuntimeUtils'}
+    assert 'vendored_frameworks' not in spec
 assert installed == names | external, installed
 project = (pods/'Pods.xcodeproj/project.pbxproj').read_text()
 assert project.count('HYUIConfig.json in Resources */ =') == int('HYUIDesign' in names)
 assert 'Gallery.swift in Sources' not in project
+assert ('HYAsyncDisplayKitCatalyst.h' in project) == ('HYAsyncDisplayKit' in installed)
+if 'TransitionKit' in names:
+    assert 'IPHONEOS_DEPLOYMENT_TARGET = 14.0;' not in project
+    assert 'NativeAnimationScope.swift in Sources' in project
 for icon in ('Success', 'Warning', 'Error'):
     assert project.count(f'HYToast{icon}.json in Resources */ =') == int(has_toast)
 assert ('HYUIToastResources.bundle' in project) == has_toast
@@ -81,12 +96,16 @@ for s in specs:
         continue
     for source in Path('Sources',s['name']).rglob('*.swift'):
         assert source.name+' in Sources' in project, source
-        for dep in re.findall(r'import (HY\w+|UIKitExtensions)',source.read_text()):
+        for dep in re.findall(r'import (HY\w+|UIKitExtensions|TransitionKit)',source.read_text()):
             assert dep in s.get('dependencies', {}), (source,dep)
 print(selection, '→', ', '.join(sorted(names)))
 PY
 }
 # 确认单装列表、总库按需导入和默认安装之间的依赖边界。
+verify TransitionKit ''
+verify Kit/TransitionKit TransitionKit
+verify 'TransitionKit ListView' ''
+verify 'Kit/ListView Kit/TransitionKit' 'ListView TransitionKit'
 verify ListView ''
 verify Kit/ListView ListView
 verify Kit/Core Core
