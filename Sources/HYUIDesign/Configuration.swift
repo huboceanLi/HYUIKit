@@ -125,6 +125,7 @@ private extension HYDesign {
         for (role, key) in semantic {
             try check(colors[key] != nil, "semantic." + role)
         }
+        try check((0.75...2).contains(font.appScale), "font.scale")
         try check(font.defaultFamily == "system" || font.families[font.defaultFamily] != nil, "font.defaultFamily")
         for (name, weights) in font.families {
             try check(!weights.isEmpty && weights.values.allSatisfy { !$0.isEmpty }, "font.families." + name)

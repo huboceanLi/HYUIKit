@@ -18,7 +18,9 @@ open Example/HYGallery.xcworkspace
 在 Xcode 中选择 `HYGallery` Scheme，选中 iPhone、iPad 模拟器或 My Mac（Mac Catalyst），按 `⌘R` 运行。需要签名时使用自己的开发团队。
 从旧版更新后，请关闭旧窗口，重新安装依赖并打开上述工作区。
 
-HYGallery 可独立运行。首页按反馈组件、列表组件、基础组件、导航与转场、设计系统、综合示例分组。在顶部切换「库默认」「琥珀」「森林」和明暗模式，当前窗口内的页面共享选择。
+HYGallery 可独立运行。首页按设计系统、反馈组件、列表组件、基础组件、导航与转场、综合示例分组。在顶部切换「库默认」「琥珀」「森林」和明暗模式，当前窗口内的页面共享选择。
+
+先打开「设计系统 → [全局配置测试中心](Example/App/DesignContextGallery.swift)」。切换主题、明暗、字号、语言或方向，查看通知次数和差异。试着在输入、列表滚动、按钮加载和弹层展示期间切换。控制区保留中文，预览文案支持中文、英文和阿拉伯文。可选全局、当前窗口或仅本页。切回全局会清除当前窗口的覆盖。右上角重置选定范围。
 
 在 CocoaPods 示例中，进入「列表组件 → HYListView」打开阅读清单，或选「分组列表」直接体验组头吸顶、折叠和筛选。点右上角「样式」可切换标准、紧凑、卡片和分组布局，并在分组模式下开关「组头吸顶」。阅读清单和样式控制器都使用 [HYListView](Docs/ListView.md)。
 
@@ -116,6 +118,82 @@ let input = HYInput.make(placeholder: "姓名")
 ```
 
 只装提示子库时使用 `import HYUIToast`，调用方式保持一致。CocoaPods 通过 [Subspecs](Sources/HYUIKit/Subspecs) 分别导出所选模块。ListView 目前仅支持 CocoaPods。这里使用 Swift 的 `@_exported import`，升级编译器时需回归导入行为。
+
+## 全局配置与自动继承
+
+升级后在宿主执行一次 `pod install`，HYUIDesign 会引入 HYSwiftSignalKit 0.1.2。标准组件省略配置即可使用应用默认值。建议在每个窗口创建时绑定一次，让 UIKit 的外观、布局方向和强调色一起切换。
+
+```swift
+// 窗口创建时
+HYDesignContext.shared.attach(to: window)
+
+// 在页面中创建组件
+let field = HYInput.singleLine(title: "姓名", placeholder: "填写姓名")
+let save = HYButton("保存") { /* 提交 */ }
+HYNavigation(self).configure(title: "编辑")
+HYToast.success("已保存", in: view)
+```
+
+在设置页统一更新。主题、字号、语言可单独修改，也能一次提交。
+
+```swift
+let context = HYDesignContext.shared
+let next = try context.snapshot.design.applying(
+    overrides: Data(##"{"colors":{"Brand_1":{"light":"#126751","dark":"#92D8A5"}}}"##.utf8))
+context.update {
+    $0.theme = next
+    $0.appearance = .dark
+    $0.fontScale = 1.25
+    $0.localization = HYLocalization("en", strings: [
+        "编辑": "Edit", "姓名": "Name", "填写姓名": "Enter a name",
+        "保存": "Save", "已保存": "Saved"
+    ])
+}
+```
+
+### 覆盖某个窗口、页面或容器
+
+```swift
+// 窗口需要独立选择时，在窗口创建处改用子级
+let scene = HYDesignContext.shared.child()
+scene.attach(to: window)
+
+// 页面挂载后，从当前生效的配置派生局部偏好
+let local = view.hyResolvedDesignContext.child()
+local.update { $0.appearance = .dark }
+view.hyDesignContext = local
+
+// 移除本层覆盖，恢复继承
+view.hyDesignContext = nil
+```
+
+| 调用方式 | 配置来源 |
+|---|---|
+| 不传参数 | 从组件所在视图向上查找最近的 `hyDesignContext`，再回退到窗口和 `HYDesignContext.shared` |
+| `context: local` | 只订阅指定配置，跨容器移动时继续使用它 |
+| `design: .current` 或显式设计包 | 使用固定快照，系统动态颜色和动态字号仍由 UIKit 处理 |
+
+同时接受两个参数的入口以 `context:` 优先。HYNavigation 跟随所属页面。Toast 跟随展示容器，Alert 和 Sheet 将来源页的配置传递给弹层及其中的默认组件。
+
+### 自定义页面和列表
+
+普通 UIKit 视图可用 `hyDesignSource()` 订阅层级变化。`hyResolvedDesignContext` 适合一次性读取或派生子级。组件库不会改写业务输入值、富文本或自定义菜单。
+
+```swift
+let source = view.hyDesignSource()
+let label = source.label("姓名", HYFont.f17.regular)
+source.bind(self, key: "editor") { page, snapshot, changes in
+    if changes.contains(.theme) {
+        page.view.backgroundColor = snapshot.design.color(.canvas)
+    }
+}
+```
+
+- `bind` 通过第一个参数传回对象。闭包里直接使用该参数，避免强引用页面。对象释放后自动取消，同一对象上的同名绑定会替换旧绑定。需要手动管理时，用 `observe` 并保存返回值，调用 `cancel()` 停止接收。
+- `context.child()` 可单独覆盖主题、明暗模式、字号或语言。子级的明暗模式和字号独立继承父级，显式设置的字段保持本地选择。设为 `nil` 恢复单项继承，`reset()` 清空当前作用域所有覆盖。
+- `font.scale` 默认 1，配置文件接受 0.75 到 2。运行时倍率限制在这个范围。应用倍率先于系统动态字体，`HYFont.system.fixed` 同时跳过两种缩放。
+- 宿主提供当前语言的词表、设置存储和账号切换。文本按原文或键查找，缺失时保留原值。语言默认决定布局方向，可用 `direction: .rightToLeft` 等显式覆盖。输入值、富文本、菜单内容和自定义视图由宿主管理。
+- 自定义列表行通过宿主绑定配置，用 `invalidatePresentation()` 更新行高和内容，见[列表接入](Docs/ListView.md)。
 
 ## Button 按钮
 
@@ -354,7 +432,7 @@ HYToast.hide(in: view)
 
 通过 `components.toast` 调整时长、同时显示数量和圆角，通过 `semantic.toastTint`、`semantic.toastText` 选择叠加色和文字色。降低透明度时采用实色背景，减弱动态效果时显示动画终帧。
 
-Toast 的唯一外部依赖是 Lottie。由 [HYUIToast.podspec](HYUIToast.podspec) 声明 `lottie-ios ~> 4.6.1`。从旧版升级时请在接入总库或 Toast 的宿主重新执行 `pod install`，确保包含新增源码及 `HYUIToastResources.bundle`。
+Toast 直接依赖 Lottie，并通过 HYUIDesign 使用 HYSwiftSignalKit。由 [HYUIToast.podspec](HYUIToast.podspec) 声明 `lottie-ios ~> 4.6.1`。从旧版升级时请在接入总库或 Toast 的宿主重新执行 `pod install`，确保包含新增源码及 `HYUIToastResources.bundle`。
 
 ## 模块边界
 
@@ -391,7 +469,7 @@ let page = try scene.applying(overrides: pageJSONData)   // 继承当前窗口�
 HYToast.show("完成", in: view, design: page, duration: 5)
 ```
 
-配置优先级从高到低为单次参数、页面或窗口快照、项目增量文件、库默认值。自定义快照通过 `design:` 参数传入组件。宿主负责将主题模式应用到对应窗口或页面。没有跨窗口的可变全局主题。示例为了在同一 App 对比两套示例主题，显式从 Design 子目录读取两份同名文件。
+配置优先级从高到低为单次参数、页面或窗口快照、项目增量文件、库默认值。自定义快照通过 `design:` 参数传入组件。宿主负责将主题模式应用到对应窗口或页面。不传配置时按视图层级继承，最终使用应用共享配置。示例为了在同一 App 对比两套示例主题，显式从 Design 子目录读取两份同名文件。
 
 ### 早期五文件配置的迁移对照
 

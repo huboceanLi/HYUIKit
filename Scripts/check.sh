@@ -53,6 +53,7 @@ if ! awk '
       failed = 1
       next
     }
+    if (module == "HYSwiftSignalKit" && FILENAME ~ /^Sources\/HYUIDesign\//) next
     if (module == "Lottie" && FILENAME ~ /^Sources\/HYUIToast\//) next
     if (module !~ /^(Foundation|CoreGraphics|UIKit|HYUI[A-Za-z0-9_]+)$/) {
       print FILENAME ":" FNR, $0

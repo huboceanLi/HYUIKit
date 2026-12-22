@@ -39,14 +39,21 @@ Podfile、Podfile.lock、工作区、工程及共享 Scheme 纳入版本管理�
 git diff --check
 ```
 
-[基础检查](../Scripts/check.sh) 使用合成几何和临时命名资源包验证配置、布局与状态。[类型检查](../Scripts/typecheck.sh) 按示例锁文件执行 `pod install --deployment`，使用 lottie-ios 的源码生成临时模块接口，检查两个平台的默认组件、示例以及对应的 iOS 测试源码。列表依赖的第三方模块由 CocoaPods 集成，在 HYGallery 工作区验证。[Pod 检查](../Scripts/check-pods.sh) 在 .build 内安装不同依赖组合，并对示例执行 `pod install --deployment`。后两项会写入本地生成文件。
+[基础检查](../Scripts/check.sh) 使用合成几何和临时命名资源包验证配置、布局与状态。[类型检查](../Scripts/typecheck.sh) 按示例锁文件执行 `pod install --deployment`，使用 HYSwiftSignalKit 和 lottie-ios 的源码生成临时模块接口，检查两个平台的默认组件、示例以及对应的 iOS 测试源码。列表依赖的第三方模块由 CocoaPods 集成，在 HYGallery 工作区验证。[Pod 检查](../Scripts/check-pods.sh) 在 .build 内安装不同依赖组合，并对示例执行 `pod install --deployment`。后两项会写入本地生成文件。
 
-在 HYGallery 工作区选择模拟器，按 `⌘U` 运行 [Design](../Tests/HYDesignTests/DesignTests.swift)、[Button](../Tests/HYUIButtonTests/ButtonTests.swift)、[Input](../Tests/HYUIInputTests/InputTests.swift)、[Navigation](../Tests/HYUINavigationTests/NavigationTests.swift)、[Keyboard](../Tests/HYUIKeyboardTests/KeyboardTests.swift)、[Alert](../Tests/HYUIAlertTests/AlertTests.swift)、[Sheet](../Tests/HYUISheetTests/SheetTests.swift)、[ListView](../Tests/HYUIListViewTests) 和 [Toast](../Tests/HYUIToastTests/ToastTests.swift) 单元测试。界面交互按下表验证。
+在 HYGallery 工作区选择模拟器，按 `⌘U` 运行 [DesignContext](../Tests/HYDesignTests/DesignContextTests.swift)、[Design](../Tests/HYDesignTests/DesignTests.swift)、[Button](../Tests/HYUIButtonTests/ButtonTests.swift)、[Input](../Tests/HYUIInputTests/InputTests.swift)、[Navigation](../Tests/HYUINavigationTests/NavigationTests.swift)、[Keyboard](../Tests/HYUIKeyboardTests/KeyboardTests.swift)、[Alert](../Tests/HYUIAlertTests/AlertTests.swift)、[Sheet](../Tests/HYUISheetTests/SheetTests.swift)、[ListView](../Tests/HYUIListViewTests) 和 [Toast](../Tests/HYUIToastTests/ToastTests.swift) 单元测试。界面交互按下表验证。
 
 ## 界面回归场景
 
 | 操作 | 预期 |
 |---|---|
+| 全局配置测试中心 → 两个窗口跟随全局，再给一个窗口覆盖字号 | 主题继续联动，字号仅在未覆盖的窗口联动。切回全局后恢复同步 |
+| 仅本页 → 修改语言和外观 → 打开弹层 → 返回目录 | 导航和弹层跟随当前页，其他页面保留窗口配置 |
+| 点击局部预览两次，检查同组按钮和输入框 | 两个组件一起切换和恢复，其他区域不变 |
+| 全局配置测试中心 → 切换主题、深浅色、字号、语言和方向，重复选择相同配置 | 首次完整通知，后续显示实际变化项，相同配置不重复分发 |
+| 输入中文组词，切换字号和颜色。列表滚动后改变字号 | 输入框保留文本和焦点，组词结束后更新编辑器，列表行高和内容更新 |
+| 显示常驻提示，切换阿拉伯语和方向。在弹窗内勾选并提交 | 提示文案和操作随语言切换，确认状态不丢失，提交时只出现一个加载指示器 |
+| 在底部面板和系统面板中输入，再点击切换配置。打开局部覆盖并切换全局主题 | 面板保留输入，局部预览维持森林主题和 125% 字号，关闭覆盖后继承当前窗口 |
 | 两个窗口分别选择不同配置，开关本页 24 pt 圆角 | 品牌色与圆角互不影响，关闭后恢复当前主题的值 |
 | HYNavigation → 选择长标题与双图标，在 Duo 上切换外屏、内屏和横竖屏 | 标题不遮挡控件，叠层图标和更多菜单由系统分组，图标周围没有额外的小圆圈，两个入口都能点击 |
 | HYNavigation → 切换图标和文字、仅文字，再切回双图标 | 详情入口显示对应的图标或文字且能打开页面，菜单可切换标题，返回正常 |

@@ -113,12 +113,12 @@ final class AlertGallery: GalleryPage {
     private func show(_ title: String, _ message: String? = nil, content: UIView? = nil,
                       image: UIImage? = nil, attributed: NSAttributedString? = nil,
                       alignment: NSTextAlignment = .center, actions: [HYAction]) -> HYOverlayHandle? {
-        let snapshot: HYDesign
+        let snapshot: HYDesign?
         do {
             let materials: [HYDesign.Material] = [design.theme.material, .glass, .blur, .solid]
             let selected = materials[materialPicker.selectedSegmentIndex]
             let data = Data(#"{"theme":{"material":"\#(selected.rawValue)"}}"#.utf8)
-            snapshot = selected == design.theme.material ? design : try design.applying(overrides: data)
+            snapshot = materialPicker.selectedSegmentIndex == 0 ? nil : try design.applying(overrides: data)
         } catch {
             notify("材质配置加载失败")
             return nil
@@ -174,7 +174,7 @@ final class AlertGallery: GalleryPage {
     }
 
     private func consent() {
-        let checkbox = HYAlertCheckbox("我已阅读并同意以上说明", design: design)
+        let checkbox = HYAlertCheckbox("我已阅读并同意以上说明")
         let handle = show("确认阅读", "请先勾选下方选项，再点击确认。", content: checkbox, alignment: .natural, actions: [
             HYAction("确认", role: .primary, behavior: .submit(Self.simulateSuccess)),
             HYAction("取消", role: .cancel)
@@ -183,7 +183,7 @@ final class AlertGallery: GalleryPage {
     }
 
     private func optionalCheck() {
-        let checkbox = HYAlertCheckbox("下次进入此页面时不再显示这条提醒", selected: true, design: design)
+        let checkbox = HYAlertCheckbox("下次进入此页面时不再显示这条提醒", selected: true)
         var first = true
         show("提醒设置", "可选项不限制提交。首次提交会模拟失败，请观察勾选状态。", content: checkbox,
              alignment: .natural, actions: [

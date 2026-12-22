@@ -1,8 +1,8 @@
 import Foundation
 import CoreGraphics
 
-/// 设计包只传递数据。不同窗口可持有不同快照，库内没有品牌判断或可变全局状态。
-public struct HYDesign: Codable {
+/// 设计包只传递数据。运行时配置由 HYDesignContext 管理，不同窗口可持有不同快照。
+public struct HYDesign: Codable, Equatable {
     /// 主题偏好。宿主将其应用到对应窗口或控制器，`system` 跟随系统。
     public enum Scheme: String, Codable { case system, light, dark }
 
@@ -13,7 +13,7 @@ public struct HYDesign: Codable {
     public enum Material: String, Codable { case automatic, solid, blur, glass }
 
     /// 同一设计色的浅色和深色取值，支持 `#RRGGBB` 和 `#AARRGGBB`。
-    public struct Pair: Codable {
+    public struct Pair: Codable, Equatable {
         /// 浅色外观对应的色值。
         public let light: String
 
@@ -22,7 +22,7 @@ public struct HYDesign: Codable {
     }
 
     /// 颜色查询表。组件使用语义角色，项目可以保留 Figma 原始键名。
-    public struct Palette: Codable {
+    public struct Palette: Codable, Equatable {
         /// 按设计键索引的明暗色对。
         public let colors: [String: Pair]
 
@@ -34,16 +34,16 @@ public struct HYDesign: Codable {
     }
 
     /// 当前快照的界面外观和弹层材质。
-    public struct Theme: Codable {
+    public struct Theme: Codable, Equatable {
         /// 窗口或页面使用的明暗偏好。
-        public let mode: Scheme
+        public internal(set) var mode: Scheme
 
         /// 按钮、居中弹窗与贴底面板共用的材质偏好。
         public let material: Material
     }
 
     /// 字体族、字重映射和动态字号开关。宿主负责注册自定义字体文件。
-    public struct Fonts: Codable {
+    public struct Fonts: Codable, Equatable {
         /// 没有显式指定字体族时使用的名称，`system` 表示系统字体。
         public let defaultFamily: String
 
@@ -52,10 +52,14 @@ public struct HYDesign: Codable {
 
         /// 是否按系统文字大小缩放。显式固定字号的规格不参与缩放。
         public let dynamicType: Bool
+
+        /// 应用内倍率，在系统动态字体之前应用。旧版快照缺省为 1。
+        var scale: CGFloat?
+        public var appScale: CGFloat { scale ?? 1 }
     }
 
     /// 公共布局尺寸，单位为点。组件专用尺寸在 `components` 中配置。
-    public struct Metrics: Codable {
+    public struct Metrics: Codable, Equatable {
         /// 内容边距，允许 0 至 48 pt。
         public let margin: CGFloat
 
@@ -67,14 +71,14 @@ public struct HYDesign: Codable {
     }
 
     /// 各组件的强类型参数。模型与校验集中在 Design，单装子库时也能使用同一份配置。
-    public struct Components: Codable {
+    public struct Components: Codable, Equatable {
         /// 居中卡片的宽高上限、圆角和操作区布局。
-        public struct Alert: Codable {
+        public struct Alert: Codable, Equatable {
             /// 本次展示没有传入 `layout` 时采用的排列偏好。
             public let buttonLayout: Layout
 
             /// 卡片操作区的尺寸类型。居中弹窗与贴底列表分别配置。
-            public struct Actions: Codable {
+            public struct Actions: Codable, Equatable {
                 /// 操作按钮最小高度，允许 44 至 96 pt。
                 public let height: CGFloat
 
@@ -96,7 +100,7 @@ public struct HYDesign: Codable {
         }
 
         /// 系统面板、锚定面板与贴底卡片使用的展示参数。
-        public struct Sheet: Codable {
+        public struct Sheet: Codable, Equatable {
             /// 宽窗口锚定面板的首选宽度上限。
             public let maxWidth: CGFloat
 
@@ -114,7 +118,7 @@ public struct HYDesign: Codable {
         }
 
         /// 控制提示的停留时间、同时可见数量及外观。
-        public struct Toast: Codable {
+        public struct Toast: Codable, Equatable {
             /// 提示实际出现后的停留秒数，允许 0.5 至 30 秒。
             public let duration: Double
 
@@ -126,7 +130,7 @@ public struct HYDesign: Codable {
         }
 
         /// 按钮的最小高度、外观和主操作背景色。
-        public struct Button: Codable {
+        public struct Button: Codable, Equatable {
             /// 独立按钮最小高度，允许 44 至 96 pt。
             public let height: CGFloat
 
@@ -138,7 +142,7 @@ public struct HYDesign: Codable {
         }
 
         /// 原生输入框的布局参数。
-        public struct Input: Codable {
+        public struct Input: Codable, Equatable {
             /// 输入框最小高度，允许 44 至 96 pt。
             public let height: CGFloat
         }
@@ -160,7 +164,7 @@ public struct HYDesign: Codable {
     }
 
     /// 自定义弹层入场动画参数。系统转场还受平台能力和辅助功能影响。
-    public struct Animation: Codable {
+    public struct Animation: Codable, Equatable {
         /// 是否允许自定义入场动画。系统开启减弱动态效果时跳过该动画。
         public let enabled: Bool
 
@@ -172,7 +176,7 @@ public struct HYDesign: Codable {
     public let schemaVersion: Int
 
     /// 明暗模式与弹层材质。
-    public let theme: Theme
+    public internal(set) var theme: Theme
 
     /// 自定义动画偏好。
     public let animation: Animation
@@ -187,7 +191,7 @@ public struct HYDesign: Codable {
     public var palette: Palette { Palette(colors: colors, semantic: semantic) }
 
     /// JSON 中 `font` 节点的字体配置。
-    public let font: Fonts
+    public internal(set) var font: Fonts
 
     /// 字体配置的只读别名，供字体解析逻辑使用。
     public var fonts: Fonts { font }
@@ -202,7 +206,7 @@ public struct HYDesign: Codable {
     static let emergency = HYDesign(
         schemaVersion: 1, theme: .init(mode: .system, material: .solid),
         animation: .init(enabled: false, duration: 0), colors: [:], semantic: [:],
-        font: .init(defaultFamily: "system", families: [:], dynamicType: true),
+        font: .init(defaultFamily: "system", families: [:], dynamicType: true, scale: 1),
         metrics: .init(margin: 16, radius: 12, spacing: 8),
         components: .init(
             alert: .init(buttonLayout: .automatic, maxWidth: 300, maxHeightRatio: 0.7,

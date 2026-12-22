@@ -52,37 +52,39 @@ public enum HYToast {
     ///   - width: full 强制整行，compact 按内容收缩。
     ///   - policy: 默认排队，需立即替换时传入 replace。
     ///   - action: 右侧操作，仅按钮拦截触摸。
-    public static func show(_ message: String, in host: UIView, design: HYDesign = .current,
-                            duration: TimeInterval? = nil, icon: Icon? = nil, position: Position = .bottom,
+    public static func show(_ message: String, in host: UIView, design: HYDesign? = nil,
+                            context: HYDesignContext? = nil, duration: TimeInterval? = nil, icon: Icon? = nil, position: Position = .bottom,
                             bottomSpacing: CGFloat = 20, bottomGuide: UILayoutGuide? = nil,
                             width: Width = .automatic, policy: Policy = .enqueue, action: Action? = nil) {
         guard !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         let rail = host.subviews.compactMap { $0 as? ToastRail }.first ?? ToastRail(in: host)
         let guide = position == .bottom ? bottomGuide : nil
         let spacing = bottomSpacing.isFinite ? max(0, bottomSpacing) : 20
-        let request = ToastRequest(message: message, design: design, duration: duration, icon: icon,
+        let source = context ?? (design == nil ? rail.hyDesignSource(tracksHierarchy: false) : nil)
+        let request = ToastRequest(message: message, design: source?.snapshot.design ?? design ?? .current,
+                                   duration: duration, icon: icon,
                                    position: position, spacing: spacing, guide: guide,
-                                   width: width, action: action)
+                                   width: width, action: action, context: source)
         host.bringSubviewToFront(rail)
         rail.enqueue(request, policy: policy)
     }
 
     /// 带勾选动画的成功提示，使用当前容器的队列。
-    public static func success(_ message: String, in host: UIView, design: HYDesign = .current,
-                               duration: TimeInterval? = nil) {
-        show(message, in: host, design: design, duration: duration, icon: .success)
+    public static func success(_ message: String, in host: UIView, design: HYDesign? = nil,
+                            context: HYDesignContext? = nil, duration: TimeInterval? = nil) {
+        show(message, in: host, design: design, context: context, duration: duration, icon: .success)
     }
 
     /// 错误提示，默认与警告使用相同的提示动画。
-    public static func error(_ message: String, in host: UIView, design: HYDesign = .current,
-                             duration: TimeInterval? = nil) {
-        show(message, in: host, design: design, duration: duration, icon: .error)
+    public static func error(_ message: String, in host: UIView, design: HYDesign? = nil,
+                            context: HYDesignContext? = nil, duration: TimeInterval? = nil) {
+        show(message, in: host, design: design, context: context, duration: duration, icon: .error)
     }
 
     /// 带提示动画的警告。
-    public static func warning(_ message: String, in host: UIView, design: HYDesign = .current,
-                               duration: TimeInterval? = nil) {
-        show(message, in: host, design: design, duration: duration, icon: .warning)
+    public static func warning(_ message: String, in host: UIView, design: HYDesign? = nil,
+                            context: HYDesignContext? = nil, duration: TimeInterval? = nil) {
+        show(message, in: host, design: design, context: context, duration: duration, icon: .warning)
     }
 
     /// 立即移除指定容器内的全部提示（含常驻和等待项），不影响其他容器。
@@ -102,6 +104,7 @@ struct ToastRequest {
     weak var guide: UILayoutGuide?
     let width: HYToast.Width
     let action: HYToast.Action?
+    var context: HYDesignContext? = nil
 }
 
 /// 布局和定时由容器持有。等待项只保存请求，进入可见候选范围才创建卡片。
@@ -130,6 +133,11 @@ private final class ToastRail: UIView {
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
+    override func didMoveToSuperview() {
+        super.didMoveToSuperview()
+        hyRefreshDesignContext()
+    }
+
     override func willMove(toSuperview newSuperview: UIView?) {
         if newSuperview == nil {
             reset()
@@ -140,6 +148,7 @@ private final class ToastRail: UIView {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
+        hyRefreshDesignContext()
         if window == nil { cards.forEach { $0.suspend() } }
         setNeedsLayout()
     }
@@ -192,7 +201,7 @@ private final class ToastRail: UIView {
         setGuide(guide)
         while cards.count < requests.count {
             let next = requests[cards.count]
-            guard cards.count < next.design.components.toast.maxCount,
+            guard cards.count < (next.context?.snapshot.design ?? next.design).components.toast.maxCount,
                   next.position == first.position, next.guide === first.guide else { break }
             let card = ToastCard(request: next)
             card.onDismiss = { [weak self, weak card] in
@@ -210,6 +219,7 @@ private final class ToastRail: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        hyRefreshDesignContext()
         guard window != nil, let first = requests.first else { return }
         let spacing = first.position == .bottom ? (cards.map { $0.request.spacing }.max() ?? 0) : 20
         let frames = ToastLayout.frames(in: bounds.size, spacing: spacing,
@@ -219,7 +229,7 @@ private final class ToastRail: UIView {
         for (index, card) in cards.enumerated() {
             guard index < frames.count else { card.suspend(); continue }
             var frame = frames[index]
-            if effectiveUserInterfaceLayoutDirection == .rightToLeft { frame.origin.x = bounds.width - frame.maxX }
+            if cards.first?.effectiveUserInterfaceLayoutDirection == .rightToLeft { frame.origin.x = bounds.width - frame.maxX }
             card.frame = frame
             if card.isHidden { card.layoutIfNeeded() }
             card.present()

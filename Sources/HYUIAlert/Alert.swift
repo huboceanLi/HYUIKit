@@ -25,11 +25,11 @@ public enum HYAlert {
     ///   - onClose: 关闭结束后接收原因。闭包需要访问宿主时建议弱引用。
     /// - Returns: 可主动关闭的句柄。宿主忙碌、内容已有父视图或操作列表为空时返回 `nil`。
     @discardableResult
-    public static func show(from host: UIViewController, design: HYDesign = .current, title: String? = nil,
+    public static func show(from host: UIViewController, design: HYDesign? = nil, context: HYDesignContext? = nil, title: String? = nil,
                             message: String? = nil, content: UIView? = nil,
                             layout: HYDesign.Layout? = nil, actions: [HYAction],
                             onClose: ((HYOverlayHandle.Reason) -> Void)? = nil) -> HYOverlayHandle? {
-        show(from: host, design: design, title: title, message: message, content: content,
+        show(from: host, design: design, context: context, title: title, message: message, content: content,
              layout: layout, options: .init(), actions: actions, onClose: onClose)
     }
 
@@ -37,12 +37,12 @@ public enum HYAlert {
     /// 富文本优先于普通正文。点遮罩关闭只回传 backdrop，不执行取消按钮上的操作。
     /// 返回的句柄可通过 setActionEnabled(_:at:) 联动输入校验和操作按钮。
     @discardableResult
-    public static func show(from host: UIViewController, design: HYDesign = .current, title: String? = nil,
+    public static func show(from host: UIViewController, design: HYDesign? = nil, context: HYDesignContext? = nil, title: String? = nil,
                             message: String? = nil, content: UIView? = nil,
                             layout: HYDesign.Layout? = nil, options: HYAlertOptions, actions: [HYAction],
                             onClose: ((HYOverlayHandle.Reason) -> Void)? = nil) -> HYOverlayHandle? {
         let indicator = HYOverlayHandle.loadingIndicator(compact: content is HYAlertCheckbox)
-        return HYOverlayHandle.presentCard(from: host, design: design, bottom: false, title: title,
+        return HYOverlayHandle.presentCard(from: host, design: design, context: context, bottom: false, title: title,
                                            message: message, content: content, layout: layout,
                                            options: options, actions: actions, submitIndicator: indicator, onClose: onClose)
     }

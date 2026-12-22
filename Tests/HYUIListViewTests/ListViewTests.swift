@@ -44,6 +44,25 @@ struct ListViewTests {
     }
 
     @MainActor
+    @Test("展示配置更新时，相同模型也会重新绑定和测量")
+    func refreshPresentation() {
+        var height: CGFloat = 48
+        var lastHeight: CGFloat = 0
+        let list = HYListView<Row, UILabel>(height: { _, _ in height }, makeView: { UILabel() },
+                                             configure: { view, _ in lastHeight = view.bounds.height })
+        list.frame = CGRect(x: 0, y: 0, width: 320, height: 120)
+        let rows = [Row(id: 1)]
+        list.apply(rows)
+        list.layoutIfNeeded()
+        #expect(lastHeight == 48)
+        height = 80
+        list.invalidatePresentation()
+        list.layoutIfNeeded()
+        #expect(lastHeight == 80)
+        #expect(list.items == rows)
+    }
+
+    @MainActor
     @Test("首屏按需创建视图，非有限行高回退到默认值")
     func visibleRowsOnly() {
         var sizes = [CGSize]()

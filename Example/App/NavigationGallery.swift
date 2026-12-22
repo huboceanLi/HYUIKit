@@ -2,6 +2,7 @@ import UIKit
 import HYUIKit
 
 final class NavigationGallery: GalleryPage {
+    override var updatesInPlace: Bool { true }
     private var titleMode = 0
     private var actionMode = 0
     private var taps = 0
@@ -72,7 +73,7 @@ final class NavigationGallery: GalleryPage {
             }
         })
         let title = titleMode == 1 ? "长标题在窄窗口中应当截断并为操作按钮留出空间" : "HYNavigation"
-        let custom = titleMode == 2 ? design.label("● 在线", HYFont.f15.medium, color: .primary) : nil
+        let custom = titleMode == 2 ? view.hyDesignSource().label("● 在线", HYFont.f15.medium, color: .primary) : nil
         let openDetail: (HYPresentationSource) -> Void = { [weak self] in self?.open($0) }
         let detail = actionMode == 0
             ? HYNavigation.Item("detail", symbol: "rectangle.stack", label: "查看详情", handler: openDetail)
@@ -101,7 +102,7 @@ final class NavigationGallery: GalleryPage {
         override func render() {
             nav.configure(title: "二级页面")
             section("系统返回", [
-                HYButton("返回上一页", design: design) { [weak self] in self?.nav.back() }
+                HYButton("返回上一页") { [weak self] in self?.nav.back() }
             ])
         }
     }
@@ -128,7 +129,7 @@ final class NavigationGallery: GalleryPage {
             }, for: .valueChanged)
             let line = UIStackView(arrangedSubviews: [design.label("允许保存", HYFont.f17.regular), toggle])
             line.alignment = .center
-            let name = HYInput.make(placeholder: "昵称", design: design)
+            let name = HYInput.make(placeholder: "昵称")
             name.text = "林一"
             section("本地演示", [
                 name, line,

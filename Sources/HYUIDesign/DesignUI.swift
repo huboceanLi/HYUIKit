@@ -141,8 +141,9 @@ public extension HYDesign {
         default: weight = "regular"
         }
         let family = spec.family ?? fonts.defaultFamily
-        let base = fonts.families[family]?[weight].flatMap { UIFont(name: $0, size: spec.size) }
-            ?? UIFont.systemFont(ofSize: spec.size, weight: spec.weight)
+        let size = spec.size * (spec.fixed ? 1 : fonts.appScale)
+        let base = fonts.families[family]?[weight].flatMap { UIFont(name: $0, size: size) }
+            ?? UIFont.systemFont(ofSize: size, weight: spec.weight)
         return spec.fixed || !fonts.dynamicType ? base : UIFontMetrics(forTextStyle: style).scaledFont(for: base)
     }
 

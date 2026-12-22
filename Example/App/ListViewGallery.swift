@@ -45,7 +45,7 @@
             }
         }
 
-        private let design: HYDesign
+        private var design: HYDesign
         private var style: ReadingStyle
         private var collapsedVolumes: Set<Int> = []
         private var articles = (1...120).map { ListViewGallery.article($0) }
@@ -60,7 +60,8 @@
             makeView: { [weak self] in
                 ReadingButton { id in self?.toggle(id) }
             },
-            configure: { [design] button, row in
+            configure: { [weak self] button, row in
+                guard let self else { return }
                 button.display(row, design: design)
             }
         )
@@ -124,7 +125,19 @@
                 empty.leadingAnchor.constraint(equalTo: filter.leadingAnchor),
                 empty.trailingAnchor.constraint(equalTo: filter.trailingAnchor),
             ])
-            refresh()
+            list.hyDesignSource().bind(self, key: "readingList") { page, snapshot, _ in
+                page.design = snapshot.design
+                snapshot.apply(to: page.view)
+                let design = snapshot.design
+                page.view.backgroundColor = design.color(.canvas)
+                page.view.tintColor = design.color(.primary)
+                page.summary.font = design.font(HYFont.f13.regular, style: .footnote)
+                page.empty.font = design.font(HYFont.f17.regular)
+                page.summary.textColor = design.color(.textSecondary)
+                page.empty.textColor = design.color(.textSecondary)
+                page.list.invalidatePresentation()
+                page.refresh()
+            }
         }
 
         override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
@@ -169,7 +182,7 @@
         }
 
         private func rows(for visible: [Article]) -> [Row] {
-            let height = style.rowHeight(in: traitCollection)
+            let height = max(44, ceil(style.rowHeight(in: traitCollection) * design.font.appScale))
             guard style.layout == .grouped else {
                 return visible.map {
                     Row(
@@ -178,8 +191,7 @@
                 }
             }
 
-            let font = UIFont.preferredFont(
-                forTextStyle: .headline, compatibleWith: traitCollection)
+            let font = design.font(HYFont.f17.semibold, style: .headline)
             let headerHeight = max(48, ceil(font.lineHeight) + 24)
             var rows: [Row] = []
             var groups = Dictionary(grouping: visible, by: \.volume)
@@ -342,6 +354,8 @@
             }
 
             func display(_ row: Row, design: HYDesign) {
+                headline.font = design.font(HYFont.f17.semibold, style: .headline)
+                detail.font = design.font(HYFont.f15.regular, style: .subheadline)
                 rowID = row.id
                 backgroundColor = row.isPinnedHeader ? design.color(.canvas) : .clear
                 verticalInset = 0
