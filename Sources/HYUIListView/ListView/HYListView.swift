@@ -1,6 +1,21 @@
 import HYAsyncDisplayKit
 import UIKit
 
+/// 保存每个列表自己的配置。普通非空列表无需创建占位视图。
+@MainActor
+private struct ListPlaceholders {
+    var skeleton: HYListSkeleton?
+    var followsPull = true
+    lazy var view: UIView? = {
+        let image = UIImageView(image: UIImage(systemName: "tray"))
+        image.preferredSymbolConfiguration = .init(textStyle: .largeTitle)
+        image.contentMode = .center
+        image.tintColor = .tertiaryLabel
+        image.isAccessibilityElement = true
+        return image
+    }()
+}
+
 /// 使用稳定标识更新的纵向列表。只为可见区域及预加载范围内的行创建内容视图。
 ///
 /// 在主线程调用。模型宜用值类型，等值比较应覆盖所有影响内容和高度的字段。
@@ -25,6 +40,11 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
     var onPageOffsetChange: ((CGFloat) -> Void)?
 
     private let list = HYListViewNode()
+    private var placeholders = ListPlaceholders()
+    private var initialPlaceholders: ListPlaceholders?
+    private weak var displayedPlaceholder: UIView?
+    private var skeletonView: ListSkeletonView?
+    private var hasSnapshot = false
     private var refreshCoordinator: ListRefreshCoordinator?
     private var reorderCoordinator: ListReorderCoordinator?
     private let swipeCoordinator: ListSwipeCoordinator?
@@ -115,12 +135,17 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
         list.synchronizesFrameWithLayout = true
         list.verticalScrollIndicatorColor = .tertiaryLabel
         addSubview(list.view)
+        list.onContentsUpdated = { [weak self] _ in
+            self?.layoutPlaceholder()
+            self?.refreshCoordinator?.updateLoadingLayout()
+        }
         if let swipeCoordinator {
             swipeCoordinator.attach(to: list.view, scrollPan: list.scroller.panGestureRecognizer)
         }
         list.beganInteractiveDragging = { [weak self] _ in
             guard let self else { return }
             self.swipeCoordinator?.closeAll(animated: true)
+            guard !self.isShowingSkeleton else { return }
             self.refreshCoordinator?.beginDrag(
                 offset: self.list.scroller.contentOffset.y, limit: self.scrollLimit)
         }
@@ -164,6 +189,7 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
 
     /// 提交一份完整快照。同一轮布局中的多次提交合并到最后一次。
     ///
+    /// 接受快照后结束骨架显示，空快照恢复空页面。
     /// 在请求外提交不同数据会取消正在进行的加载。加载结果应在 request.finish 的闭包内提交。
     /// - Returns: 标识重复时返回 false 并保留原快照，否则返回 true。
     @discardableResult
@@ -179,6 +205,8 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
             if refreshCoordinator.current != nil && items != models { cancelLoading() }
         }
         items = models
+        skeletonView = nil
+        hasSnapshot = true
         hasPendingData = true
         pendingAnimation = animated
         setNeedsLayout()
@@ -192,7 +220,7 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
 
     /// 将指定行尽量靠近可视区域顶部，为吸顶组头预留空间。末尾空间不足时贴底，布局前该行已被移除时忽略请求。
     public func scrollToItem(id: Model.ID, animated: Bool = true) {
-        refreshCoordinator?.stopGesture()
+        refreshCoordinator?.beginNewScroll()
         pendingScroll = (id, animated, nil)
         setNeedsLayout()
     }
@@ -219,6 +247,7 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
     /// 字体、语言或颜色变化时，重新测量页头并刷新现有行和吸顶组头，保留模型标识和滚动容器。
     public func invalidatePresentation() {
         invalidateHeaderLayout()
+        skeletonView?.invalidateLayout()
         needsPresentationUpdate = true
         hasPendingData = true
         setNeedsLayout()
@@ -228,6 +257,7 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
     public override func layoutSubviews() {
         super.layoutSubviews()
         guard bounds.width > 0, bounds.height > 0 else {
+            displayedPlaceholder?.bounds.size = .zero
             refreshCoordinator?.stopGesture()
             reorderCoordinator?.cancel()
             return
@@ -239,6 +269,9 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
             prepareHeader(travel: header.travel, offset: header.offset)
         }
         layoutRefresh()
+        // 先保留骨架，等真实行安装完成才淡出。空快照即使没有事务也要切换占位视图。
+        let outgoing = items.isEmpty ? nil : displayedPlaceholder as? ListSkeletonView
+        if outgoing == nil { updatePlaceholder() }
         let size = listHost?.bounds.size ?? bounds.size
         if size != viewport { refreshCoordinator?.stopGesture() }
         guard
@@ -280,13 +313,17 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
         }
 
         // 下一笔事务的旧坐标取自已入队的快照，避免连续刷新时仍按屏幕上的旧索引删除。
+        let clearedRows = !submitted.isEmpty && snapshot.isEmpty
         submitted = snapshot
         viewport = size
         pendingScroll = nil
         hasPendingData = false
         needsPresentationUpdate = false
         pendingAnimation = false
-        guard resize || !changes.isEmpty || target != nil else { return }
+        guard resize || !changes.isEmpty || target != nil else {
+            dismissSkeleton(outgoing)
+            return
+        }
         if resize || target != nil || !changes.removed.isEmpty {
             closeSwipeActions(animated: false)
         }
@@ -309,8 +346,134 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
                 ? HYListViewUpdateSizeAndInsets(
                     size: size, insets: .zero, duration: 0, curve: .standard(duration: nil))
                 : nil,
-            updateOpaqueState: nil
+            updateOpaqueState: nil,
+            completion: { [weak self, weak outgoing] _ in
+                guard let self else { return }
+                self.dismissSkeleton(outgoing)
+                // 清空长列表时丢弃虚拟滚动区的旧坐标，重复提交空快照则保留当前拉动进度。
+                if clearedRows, self.submitted.isEmpty, self.list.scroller.contentOffset != .zero {
+                    self.list.scroller.contentOffset = .zero
+                }
+                if resize { self.refreshCoordinator?.restoreLoadingPosition() }
+                self.layoutPlaceholder()
+            }
         )
+    }
+}
+
+// MARK: - 首屏骨架和空页面
+
+extension HYListView {
+    /// 首屏占位样式。默认 nil，赋值后调用 showSkeleton() 显示，设回 nil 关闭。
+    public var skeleton: HYListSkeleton? {
+        get { placeholders.skeleton }
+        set {
+            placeholders.skeleton = newValue
+            if let newValue {
+                skeletonView?.configuration = newValue
+            } else {
+                hideSkeleton()
+            }
+        }
+    }
+
+    /// 是否已请求显示骨架。接受快照时立即变为 false，不等待淡出动画。
+    public var isShowingSkeleton: Bool { skeletonView != nil }
+
+    /// 在没有业务行和上下拉请求时展示已配置的骨架。重复调用无效，不发起请求。
+    /// 展示期间暂停上下拉触发，保留滚动和折叠页头交互。
+    public func showSkeleton() {
+        guard let skeleton, !isShowingSkeleton, items.isEmpty, !isRefreshing, !isLoadingMore
+        else { return }
+        refreshCoordinator?.stopGesture()
+        skeletonView = ListSkeletonView(skeleton)
+        setNeedsLayout()
+    }
+
+    /// 结束首屏占位，恢复之前的快照状态。外部请求失败或取消且没有提交快照时调用。
+    public func hideSkeleton() {
+        guard isShowingSkeleton else { return }
+        skeletonView = nil
+        setNeedsLayout()
+    }
+
+    private func dismissSkeleton(_ view: ListSkeletonView?) {
+        guard let view, displayedPlaceholder === view, !items.isEmpty, !hasPendingData,
+            view.alpha > 0
+        else { return }
+        guard window != nil, UIView.areAnimationsEnabled, !UIAccessibility.isReduceMotionEnabled
+        else {
+            view.removeFromSuperview()
+            displayedPlaceholder = nil
+            return
+        }
+        UIView.animate(
+            withDuration: 0.2, delay: 0, options: [.allowUserInteraction, .curveEaseOut],
+            animations: { view.alpha = 0 },
+            completion: { _ in view.removeFromSuperview() })
+    }
+
+    /// 首次提交空快照后自动显示，数据恢复时移出视图层级。默认显示托盘图标，设为 nil 关闭。
+    /// 列表持有并复用传入的视图，负责分配页头下方的区域。视图内部可自行排版并处理点击。
+    public var emptyView: UIView? {
+        get { placeholders.view }
+        set {
+            placeholders.view = newValue
+            setNeedsLayout()
+        }
+    }
+
+    /// 空页面是否随上下拉和回弹移动，默认 true。设为 false 时固定在列表底层。
+    public var emptyViewFollowsPull: Bool {
+        get { placeholders.followsPull }
+        set {
+            guard placeholders.followsPull != newValue else { return }
+            placeholders.followsPull = newValue
+            layoutPlaceholder()
+        }
+    }
+
+    // 按业务快照判断，页头占位行不算数据。放在原生 pan 的视图下，空页面按钮也能起拖。
+    private func updatePlaceholder() {
+        let next: UIView?
+        if let skeletonView {
+            next = skeletonView
+        } else {
+            next = hasSnapshot && items.isEmpty ? emptyView : nil
+        }
+        if displayedPlaceholder !== next {
+            displayedPlaceholder?.removeFromSuperview()
+            displayedPlaceholder = next
+            if let next { list.view.insertSubview(next, at: 0) }
+        }
+        layoutPlaceholder()
+    }
+
+    private func layoutPlaceholder() {
+        guard let view = displayedPlaceholder else { return }
+        let size = listHost?.bounds.size ?? bounds.size
+        let top = remainingHeaderHeight
+        var y = top
+        if view is ListSkeletonView || placeholders.followsPull {
+            let offset = list.scroller.contentOffset.y
+            // 页头折叠已计入 top，只追加越过上下边界的位移。
+            y += max(0, -offset) - max(0, offset - scrollLimit)
+        }
+        // 保留业务视图自己的缩放或旋转动画，拖动时只改变中心点。
+        let contentSize = CGSize(width: size.width, height: max(0, size.height - top))
+        let center = CGPoint(x: size.width / 2, y: y + contentSize.height / 2)
+        if view.bounds.size != contentSize { view.bounds.size = contentSize }
+        if view.center != center { view.center = center }
+    }
+
+    // 分类可以覆盖 makeList 的公共样式，复用前恢复公共配置，避免带入上个分类的按钮和闭包。
+    func preparePlaceholdersForPageBinding() {
+        if let initialPlaceholders {
+            placeholders = initialPlaceholders
+        } else {
+            initialPlaceholders = placeholders
+        }
+        setNeedsLayout()
     }
 }
 
@@ -340,11 +503,17 @@ extension HYListView {
 
     /// 主动刷新，不改变滚动位置。会取代未完成的分页。已刷新中或未配置时返回 false。
     @discardableResult
-    public func beginRefreshing() -> Bool { refreshCoordinator?.begin(.top) ?? false }
+    public func beginRefreshing() -> Bool {
+        guard !isShowingSkeleton else { return false }
+        return refreshCoordinator?.begin(.top) ?? false
+    }
 
     /// 主动请求下一页。未配置、已有请求或到达末页时返回 false。
     @discardableResult
-    public func beginLoadingMore() -> Bool { refreshCoordinator?.begin(.bottom) ?? false }
+    public func beginLoadingMore() -> Bool {
+        guard !isShowingSkeleton else { return false }
+        return refreshCoordinator?.begin(.bottom) ?? false
+    }
 
     /// 停止本次手势并取消当前请求。切换查询条件时应在更换数据源前调用。
     public func cancelLoading() { refreshCoordinator?.cancel() }
@@ -355,18 +524,24 @@ extension HYListView {
     private func configureRefresh(_ edge: ListRefreshEdge, with config: HYListRefresh?) {
         if config == nil && refreshCoordinator == nil { return }
         if refreshCoordinator == nil {
-            refreshCoordinator = ListRefreshCoordinator(host: self)
+            refreshCoordinator = ListRefreshCoordinator(host: self, scroller: list.scroller)
+            list.dragEndTargetY = { [weak self] in self?.refreshCoordinator?.releaseTarget }
             list.onUserScroll = { [weak self] delta in self?.updateRefresh(delta: delta) }
             list.endedInteractiveDragging = { [weak self] _ in
                 guard let self else { return }
                 let state = self.list.scroller.panGestureRecognizer.state
                 self.refreshCoordinator?.endDrag(cancelled: state == .cancelled || state == .failed)
             }
-            list.didEndScrolling = { [weak self] _ in self?.refreshCoordinator?.stopGesture() }
+            list.didEndScrolling = { [weak self] decelerated in
+                guard let coordinator = self?.refreshCoordinator else { return }
+                coordinator.stopGesture()
+                if decelerated { coordinator.restoreLoadingPosition() }
+            }
         }
         refreshCoordinator?.configure(edge, with: config)
         if refreshCoordinator?.isEnabled == false {
             refreshCoordinator = nil
+            list.dragEndTargetY = nil
             list.onUserScroll = nil
             list.endedInteractiveDragging = { _ in }
             list.didEndScrolling = nil
@@ -395,8 +570,7 @@ extension HYListView {
 
     private func layoutRefresh() {
         guard let refreshCoordinator else { return }
-        let remainingHeader = headerTravel > 0 ? headerTravel - collapsedDistance : 0
-        let top = (listHost?.frame.minY ?? 0) + remainingHeader
+        let top = (listHost?.frame.minY ?? 0) + remainingHeaderHeight
         refreshCoordinator.layout(topInset: top)
     }
 }
@@ -528,6 +702,10 @@ extension HYListView {
     // 跨分类复用时清除旧交互，即使两页拥有相同的行 ID 也要重新定位。
     func replacePage(with models: [Model], restoring position: ReadingPosition?) {
         cancelLoading()
+        if let previous = displayedPlaceholder as? ListSkeletonView {
+            previous.removeFromSuperview()
+            displayedPlaceholder = nil
+        }
         resetLoadMore()
         list.stopScrolling()
         closeSwipeActions(animated: false)
@@ -571,6 +749,10 @@ extension HYListView {
     }
 
     var collapsedDistance: CGFloat { collapse(for: list.visibleContentOffset()) }
+
+    private var remainingHeaderHeight: CGFloat {
+        headerTravel > 0 ? headerTravel - collapsedDistance : 0
+    }
 
     private func collapse(for offset: HYListViewVisibleContentOffset) -> CGFloat {
         switch offset {
