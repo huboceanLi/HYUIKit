@@ -9,6 +9,7 @@
 示例包含 [App.swift](../Example/App/App.swift)、[组件目录](../Example/App/Catalog.swift)、[页面与窗口设置](../Example/App/GalleryPage.swift) 和两份增量配置。
 
 - [ListView 专页](ListView.md) 使用选装的 `HYUIKit/ListView`。阅读清单和样式控制器共用列表实现。
+- [图片编辑器专页](../Example/App/ImageEditorGallery.swift) 使用内置示例图验证独立编辑器，真实相册联动在图片选择器页面，见[手动验收](ImageEditor.md#hygallery-手动验收)。
 - [图片选择器专页](../Example/App/MediaPickerGallery.swift) 使用选装的 `HYUIKit/MediaPicker`，在已导入测试照片的设备上验证相册授权、连续选择、预览和回填，详见[验收步骤](MediaPicker.md#手动验收)。
 - [Storage 专页](../Example/App/StorageGallery.swift) 使用选装的 `HYUIKit/Storage`，在独立临时目录中演示写入、统计与清理。配置 App Groups 和运行环境变量 `HY_STORAGE_APP_GROUP` 后可额外只读检查共享目录，见[接入说明](Storage.md#app-group-共享文件)。
 - [Toast 专页](../Example/App/ToastGallery.swift) 使用主 Bundle 的 `toast_mute.json` 演示自定义动画。该文件只打包进示例 App，内置动画仍由组件资源包提供。
@@ -65,9 +66,9 @@ Podfile、Podfile.lock、工作区、工程及共享 Scheme 纳入版本管理�
 git diff --check
 ```
 
-[基础检查](../Scripts/check.sh) 使用合成几何和临时命名资源包验证配置、布局与状态。[类型检查](../Scripts/typecheck.sh) 按示例锁文件执行 `pod install --deployment`，使用 HYSwiftSignalKit 和 lottie-ios 的源码生成临时模块接口，检查两个平台的默认组件、图片选择器、存储模块、示例以及对应的 iOS 测试源码。列表依赖的第三方模块由 CocoaPods 集成，在 HYGallery 工作区验证。[Pod 检查](../Scripts/check-pods.sh) 在 .build 内安装不同依赖组合，并对示例执行 `pod install --deployment`。后两项会写入本地生成文件。
+[基础检查](../Scripts/check.sh) 使用合成几何和临时命名资源包验证配置、布局与状态。[类型检查](../Scripts/typecheck.sh) 按示例锁文件执行 `pod install --deployment`，使用 HYSwiftSignalKit 和 lottie-ios 的源码生成临时模块接口，检查两个平台的默认组件、图片编辑器、图片选择器、存储模块、示例以及对应的 iOS 测试源码。列表依赖的第三方模块由 CocoaPods 集成，在 HYGallery 工作区验证。[Pod 检查](../Scripts/check-pods.sh) 在 .build 内安装不同依赖组合，并对示例执行 `pod install --deployment`。后两项会写入本地生成文件。
 
-在 HYGallery 工作区选择模拟器，按 `⌘U` 运行 [DesignContext](../Tests/HYDesignTests/DesignContextTests.swift)、[Design](../Tests/HYDesignTests/DesignTests.swift)、[Badge](../Tests/HYUIBadgeTests/BadgeTests.swift)、[Button](../Tests/HYUIButtonTests/ButtonTests.swift)、[Input](../Tests/HYUIInputTests/InputTests.swift)、[Navigation](../Tests/HYUINavigationTests/NavigationTests.swift)、[Keyboard](../Tests/HYUIKeyboardTests/KeyboardTests.swift)、[Alert](../Tests/HYUIAlertTests/AlertTests.swift)、[Sheet](../Tests/HYUISheetTests/SheetTests.swift)、[ListView](../Tests/HYUIListViewTests)、[MediaPicker](../Tests/HYUIMediaPickerTests/MediaPickerTests.swift) 和 [Toast](../Tests/HYUIToastTests/ToastTests.swift) 单元测试。界面交互按下表验证。
+在 HYGallery 工作区选择模拟器，按 `⌘U` 运行 [DesignContext](../Tests/HYDesignTests/DesignContextTests.swift)、[Design](../Tests/HYDesignTests/DesignTests.swift)、[Badge](../Tests/HYUIBadgeTests/BadgeTests.swift)、[Button](../Tests/HYUIButtonTests/ButtonTests.swift)、[Input](../Tests/HYUIInputTests/InputTests.swift)、[Navigation](../Tests/HYUINavigationTests/NavigationTests.swift)、[Keyboard](../Tests/HYUIKeyboardTests/KeyboardTests.swift)、[Alert](../Tests/HYUIAlertTests/AlertTests.swift)、[Sheet](../Tests/HYUISheetTests/SheetTests.swift)、[ListView](../Tests/HYUIListViewTests)、[ImageEditor](../Tests/HYUIImageEditorTests/ImageEditorTests.swift)、[MediaPicker](../Tests/HYUIMediaPickerTests/MediaPickerTests.swift) 和 [Toast](../Tests/HYUIToastTests/ToastTests.swift) 单元测试。界面交互按下表验证。
 
 ## 界面回归场景
 

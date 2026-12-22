@@ -110,10 +110,17 @@ final class Catalog: GalleryPage {
         #endif
         section("动画实验室", transitions, gap: 2)
         #endif
+        #if canImport(HYUIMediaPicker) || canImport(HYUIImageEditor)
+        var media = [UIView]()
         #if canImport(HYUIMediaPicker)
-        section("媒体组件", [
-            link(MediaPickerGallery.self, "HYMediaPicker", "图片选择 · 相册、多选、缩放与预览", "photo.on.rectangle")
-        ])
+        media.append(link(MediaPickerGallery.self, "HYMediaPicker", "图片选择 · 相册、多选、缩放与预览", "photo.on.rectangle"))
+        #endif
+        #if canImport(HYUIImageEditor)
+        media.append(link("HYImageEditor", "独立图片编辑 · 裁剪、调色、涂鸦和文字", "slider.horizontal.3") { _ in
+            ImageEditorGallery()
+        })
+        #endif
+        section("媒体组件", media)
         #endif
         #if canImport(HYUIStorage)
         section("文件存储", [

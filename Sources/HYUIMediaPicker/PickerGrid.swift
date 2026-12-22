@@ -80,6 +80,7 @@ final class PickerGrid: UICollectionView, UICollectionViewDataSource, UICollecti
     private let multiple: Bool
     var number: (String) -> Int? = { _ in nil }
     var choose: (String, Bool) -> Void = { _, _ in }
+    var editedImage: (String) -> UIImage? = { _ in nil }
     var preview: (Int) -> Void = { _ in }
     var endDrag: () -> Void = {}
 
@@ -194,6 +195,11 @@ final class PickerGrid: UICollectionView, UICollectionViewDataSource, UICollecti
     }
 
     private func load(_ cell: GridCell, asset: PHAsset) {
+        if let image = editedImage(asset.localIdentifier) {
+            cell.photo.clear()
+            cell.photo.image = image
+            return
+        }
         let pixels = min(1600, max(64, layout.itemSize.width * traitCollection.displayScale))
         cell.photo.load(asset, manager: manager, pixels: CGSize(width: pixels, height: pixels),
                         allowNetwork: level.isInteractive)

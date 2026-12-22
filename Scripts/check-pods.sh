@@ -35,7 +35,7 @@ assert required == names, (required, names)
 assert len({s['version'] for s in specs}) == 1
 has_toast = 'HYUIToast' in names
 owners = {s['name'] for s in specs if s.get('resource_bundles')}
-assert owners == names & {'HYUIDesign', 'HYUIToast', 'HYUIAlert', 'HYUIInput', 'HYUINavigation'}
+assert owners == names & {'HYUIDesign', 'HYUIToast', 'HYUIAlert', 'HYUIInput', 'HYUINavigation', 'HYUIImageEditor'}
 has_alert = 'HYUIAlert' in names
 # 公共模块仍只交付一份 Design 默认文件，动画和 Lottie 仅随 Toast 安装。
 lock = (folder/'Podfile.lock').read_text().split('DEPENDENCIES:')[0]
@@ -66,6 +66,9 @@ for icon in ('Success', 'Warning', 'Error'):
     assert project.count(f'HYToast{icon}.json in Resources */ =') == int(has_toast)
 assert ('HYUIToastResources.bundle' in project) == has_toast
 assert ('HYUIAlertResources.bundle' in project) == has_alert
+has_editor = 'HYUIImageEditor' in names
+assert ('HYUIImageEditorResources.bundle' in project) == has_editor
+assert project.count('Editor.xcassets in Resources */ =') == int(has_editor)
 has_navigation = 'HYUINavigation' in names
 assert ('HYUINavigationResources.bundle' in project) == has_navigation
 for icon in ('Back', 'Close', 'Done'):
@@ -112,8 +115,11 @@ verify 'TransitionKit ListView' ''
 verify 'Kit/ListView Kit/TransitionKit' 'ListView TransitionKit'
 verify ListView ''
 verify Kit/ListView ListView
-verify MediaPicker 'Core Design'
-verify Kit/MediaPicker 'MediaPicker Core Design'
+verify ImageEditor 'Core Design'
+verify Kit/ImageEditor 'ImageEditor Core Design'
+verify MediaPicker 'ImageEditor Core Design'
+verify Kit/MediaPicker 'MediaPicker ImageEditor Core Design'
+verify 'Kit/MediaPicker Kit/ImageEditor' 'MediaPicker ImageEditor Core Design'
 verify Storage ''
 verify Kit/Storage Storage
 verify Kit/Core Core
@@ -136,7 +142,7 @@ verify Sheet 'Core Design Overlay Presentation'
 verify 'Toast Button' 'Badge Core Design'
 defaults='Core Design Toast Badge Button Input Keyboard Navigation Alert Sheet Overlay Presentation UIKitExtensions'
 verify Kit "$defaults"
-verify 'Kit Kit/MediaPicker' "$defaults MediaPicker"
+verify 'Kit Kit/MediaPicker' "$defaults MediaPicker ImageEditor"
 verify 'Kit Kit/ListView' "$defaults ListView"
 verify 'Kit Kit/ListView Kit/Storage' "$defaults ListView Storage"
 (cd Example && pod install --deployment --silent)

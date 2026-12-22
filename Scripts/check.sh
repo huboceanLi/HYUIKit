@@ -75,6 +75,7 @@ if ! awk '
     }
     if (module == "TransitionKit" && FILENAME == "Sources/HYUIKit/Subspecs/ExportTransitionKit.swift") next
     if (module == "HYSwiftSignalKit" && FILENAME ~ /^Sources\/HYUIDesign\//) next
+    if (FILENAME ~ /^Sources\/HYUIImageEditor\// && module == "CoreImage") next
     if (FILENAME ~ /^Sources\/HYUIMediaPicker\// && module ~ /^(Photos|PhotosUI|UIKit\.UIGestureRecognizerSubclass)$/) next
     if (module == "Lottie" && FILENAME ~ /^Sources\/HYUIToast\//) next
     if (module == "CryptoKit" && FILENAME ~ /^Sources\/UIKitExtensions\//) next

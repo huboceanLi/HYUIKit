@@ -4,13 +4,14 @@
 
 ## 模块边界
 
-仓库维护 18 个模块，包含可选的 [ListView](ListView.md)、[MediaPicker](MediaPicker.md)、[Storage](Storage.md) 和 [TransitionKit](TransitionKit.md)，每个模块由独立的 podspec 描述依赖和资源。Overlay 和 Presentation 是内部共享模块，通常由组件引入。
+仓库维护 19 个模块，包含可选的 [ListView](ListView.md)、[ImageEditor](ImageEditor.md)、[MediaPicker](MediaPicker.md)、[Storage](Storage.md) 和 [TransitionKit](TransitionKit.md)，每个模块由独立的 podspec 描述依赖和资源。Overlay 和 Presentation 是内部共享模块，通常由组件引入。
 
 | 模块 | 直接依赖 | 职责 |
 |---|---|---|
 | HYUIKit | 默认导出 Design、UIKitExtensions 和八个 UI 子库 | CocoaPods 按 [Subspec](../Sources/HYUIKit/Subspecs) 编译导出文件 |
 | TransitionKit | HYAsyncDisplayKit、HYUIKitRuntimeUtils | 视图、节点和图层动画，交互进度及组件生命周期 |
-| HYUIMediaPicker | Design | [图片选择器](MediaPicker.md) 使用 Photos 读取相册，PhotosUI 管理有限访问。选中顺序与网格下标分离，关闭后交付 PHAsset |
+| HYUIImageEditor | Design | [图片编辑](ImageEditor.md) 使用 UIKit 与 Core Image 处理静态图片，草稿保存裁剪、调色和矢量标注 |
+| HYUIMediaPicker | Design、ImageEditor | [图片选择器](MediaPicker.md) 使用 Photos 读取相册，PhotosUI 管理有限访问。选中顺序与网格下标分离，关闭后交付 PHAsset 或含编辑结果的 Item |
 | HYUIStorage | 无其他 Pod 依赖 | [沙盒存储](Storage.md) 使用 Foundation 管理媒体和自定义目录。进程内通过共享 actor 串行执行，App Group 文件操作额外使用 NSFileCoordinator 跨进程协调 |
 | UIKitExtensions | 无其他 Pod 依赖 | [String 扩展](../Sources/UIKitExtensions/String+UIKitExtensions.swift) 处理字符边界、编码、正则和格式化，使用系统 CryptoKit 生成兼容摘要。[UIImage 扩展](../Sources/UIKitExtensions/UIImage+UIKitExtensions.swift) 提供模板与原色渲染、染色及透明度归一化。布局相关扩展包括[视图](../Sources/UIKitExtensions/UIView+Geometry.swift)和[矩形](../Sources/UIKitExtensions/CGRect+Geometry.swift)的几何属性、[安全区](../Sources/UIKitExtensions/UIView+SafeArea.swift)、[窗口信息](../Sources/UIKitExtensions/UIWindow+Metrics.swift)及[系统栏高度](../Sources/UIKitExtensions/UIViewController+Metrics.swift) |
 | HYUIListView | HYAsyncDisplayKit、HYSwiftSignalKit、HYUIKitRuntimeUtils | 按需创建行视图、增量更新、滚动与节点布局 |

@@ -18,6 +18,8 @@ PODS:
   - HYUIDesign/ButtonLoading (0.2.0):
     - HYSwiftSignalKit (= 0.1.2)
     - HYUICore (= 0.2.0)
+  - HYUIImageEditor (0.2.0):
+    - HYUIDesign (= 0.2.0)
   - HYUIInput (0.2.0):
     - HYUIDesign (= 0.2.0)
   - HYUIKeyboard (0.2.0):
@@ -43,6 +45,8 @@ PODS:
     - HYUIDesign (= 0.2.0)
   - HYUIKit/Extensions (0.2.0):
     - UIKitExtensions (= 0.2.0)
+  - HYUIKit/ImageEditor (0.2.0):
+    - HYUIImageEditor (= 0.2.0)
   - HYUIKit/Input (0.2.0):
     - HYUIInput (= 0.2.0)
   - HYUIKit/Keyboard (0.2.0):
@@ -68,6 +72,7 @@ PODS:
     - HYUIKitRuntimeUtils (= 1.0.6)
   - HYUIMediaPicker (0.2.0):
     - HYUIDesign (= 0.2.0)
+    - HYUIImageEditor (= 0.2.0)
   - HYUINavigation (0.2.0):
     - HYUIDesign (= 0.2.0)
     - HYUIPresentation (= 0.2.0)
@@ -98,9 +103,11 @@ DEPENDENCIES:
   - HYUICore (from `..`)
   - HYUIDesign (from `..`)
   - HYUIDesign/ButtonLoading (from `..`)
+  - HYUIImageEditor (from `..`)
   - HYUIInput (from `..`)
   - HYUIKeyboard (from `..`)
   - HYUIKit (from `..`)
+  - HYUIKit/ImageEditor (from `..`)
   - HYUIKit/ListView (from `..`)
   - HYUIKit/MediaPicker (from `..`)
   - HYUIKit/Storage (from `..`)
@@ -134,6 +141,8 @@ EXTERNAL SOURCES:
   HYUICore:
     :path: ".."
   HYUIDesign:
+    :path: ".."
+  HYUIImageEditor:
     :path: ".."
   HYUIInput:
     :path: ".."
@@ -170,12 +179,13 @@ SPEC CHECKSUMS:
   HYUIButton: 391a91873fb1efb9a12efa30691ae04b5c67535d
   HYUICore: 2f09db99ffebd96269846755f1438988ae9409bc
   HYUIDesign: 1a80bbdbf4d99ac99dc7be7de197ad86be025b34
+  HYUIImageEditor: 8a2bc8202ec842ea72ef11807c16e77382d13bf3
   HYUIInput: 88ba9e6ffe2537e8e2ca744d6ded5f62f51ce9ca
   HYUIKeyboard: d29fb9217be6e06bd8fb42e7a31cdbaea71d1008
-  HYUIKit: 42599e9e9de9363620b15ec2761c5878be0bf879
+  HYUIKit: 64f27c26d7467ebde83363e9d3ef0d53b04bd731
   HYUIKitRuntimeUtils: 19409bdd4fa60b959e3bf5c57892ae33a1a012c8
   HYUIListView: d0b262fca6697395a8a6cd15e007e6e25a561552
-  HYUIMediaPicker: a5619ace4ca653f92b495461250995eb8c6fc052
+  HYUIMediaPicker: af1049685d577bf6d5f3a75d6389939de4b7c463
   HYUINavigation: d332f3869d66a7bc4e19b4604eef1a065595b981
   HYUIOverlay: 2632254961c25f6a877e5d5dc848ce452433ba62
   HYUIPresentation: c5f69769bfc0734413206a38e1752ca93871c85a
@@ -186,6 +196,6 @@ SPEC CHECKSUMS:
   TransitionKit: c52a4b0074e3198f25c9edb4af63c281ca44db86
   UIKitExtensions: 0ff8aac000463254c1bb68deba93e9bba5cdfc3b
 
-PODFILE CHECKSUM: 7309da962563e60b99235a90fbab413630d67adf
+PODFILE CHECKSUM: acf64c3b6bbf46f32c698558abf70ec60d999f5a
 
 COCOAPODS: 1.17.0
