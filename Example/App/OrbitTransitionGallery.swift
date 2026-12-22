@@ -308,7 +308,8 @@
                 x: centerPoint.x + cos(angle) * radius, y: centerPoint.y + sin(angle) * radius)
             CATransaction.begin()
             CATransaction.setDisableActions(true)
-            let start = flightOrigin == .zero ? CGPoint(x: bounds.midX, y: bounds.maxY) : flightOrigin
+            let start =
+                flightOrigin == .zero ? CGPoint(x: bounds.midX, y: bounds.maxY) : flightOrigin
             plane.center = CGPoint(
                 x: start.x + (end.x - start.x) * lift + sin(.pi * lift) * radius * 0.38,
                 y: start.y + (end.y - start.y) * lift)

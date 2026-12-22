@@ -139,4 +139,119 @@
             }
         }
     }
+
+    /// 列表使用稳定的行标识，业务只维护按天分组的二维行程。
+    final class GroupedReorderListGallery: UIViewController {
+        private enum Row: Hashable, Identifiable {
+            case day(Int)
+            case stop(String)
+
+            var id: Self { self }
+
+            var isHeader: Bool {
+                if case .day = self { return true }
+                return false
+            }
+        }
+
+        private let design: HYDesign
+        private let status = UILabel()
+        private var days: [[String]] = [
+            ["老街早市", "城市博物馆", "河畔步道"],
+            ["植物园", "山顶观景台", "海边书店"],
+            [],
+            ["灯塔", "渔港", "日落沙滩", "露天音乐会"],
+        ]
+        private lazy var list = HYListView<Row, UIListContentView>(
+            height: { row, _ in
+                let line = UIFont.preferredFont(forTextStyle: row.isHeader ? .headline : .body)
+                return max(row.isHeader ? 44 : 60, ceil(line.lineHeight) + 20)
+            },
+            isPinnedHeader: { $0.isHeader },
+            makeView: { UIListContentView(configuration: .cell()) },
+            configure: { [weak self] view, row in self?.bind(view, to: row) })
+
+        init(design: HYDesign) {
+            self.design = design
+            super.init(nibName: nil, bundle: nil)
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) { fatalError() }
+
+        override func viewDidLoad() {
+            super.viewDidLoad()
+            title = "分组拖动排序"
+            view.backgroundColor = design.color(.canvas)
+            status.font = .preferredFont(forTextStyle: .footnote)
+            status.adjustsFontForContentSizeCategory = true
+            status.textColor = design.color(.textSecondary)
+            status.numberOfLines = 0
+            status.text = "长按「植物园」拖到第 1 天，也可以拖到第 3 天的空组。"
+            list.accessibilityIdentifier = "list.groupedReorder"
+            list.backgroundColor = design.color(.background)
+            let area = HYContentArea(in: view)
+            for child in [status, list] {
+                child.translatesAutoresizingMaskIntoConstraints = false
+                view.addSubview(child)
+            }
+            let width = list.widthAnchor.constraint(equalTo: area.widthAnchor, constant: -32)
+            width.priority = .defaultHigh
+            NSLayoutConstraint.activate([
+                width, list.widthAnchor.constraint(lessThanOrEqualToConstant: 720),
+                list.centerXAnchor.constraint(equalTo: area.centerXAnchor),
+                status.topAnchor.constraint(equalTo: area.topAnchor, constant: 12),
+                status.leadingAnchor.constraint(equalTo: list.leadingAnchor),
+                status.trailingAnchor.constraint(equalTo: list.trailingAnchor),
+                list.topAnchor.constraint(equalTo: status.bottomAnchor, constant: 12),
+                list.bottomAnchor.constraint(equalTo: area.bottomAnchor, constant: -12),
+            ])
+
+            list.reordering = .grouped(
+                isHeader: { $0.isHeader },
+                onMove: { [weak self] source, destination in
+                    guard let self else { return }
+                    let stop = days[source.section].remove(at: source.row)
+                    days[destination.section].insert(stop, at: destination.row)
+                    status.text =
+                        "\(stop) · 第 \(source.section + 1) 天第 \(source.row + 1) 站 → 第 \(destination.section + 1) 天第 \(destination.row + 1) 站"
+                })
+            let rows = days.enumerated().flatMap { day, stops in
+                [Row.day(day)] + stops.map(Row.stop)
+            }
+            list.apply(rows)
+        }
+
+        private func bind(_ view: UIListContentView, to row: Row) {
+            var content = UIListContentConfiguration.cell()
+            content.textProperties.numberOfLines = 1
+            view.isAccessibilityElement = true
+            switch row {
+            case .day(let index):
+                content.text = "第 \(index + 1) 天"
+                content.textProperties.font = .preferredFont(forTextStyle: .headline)
+                content.textProperties.color = design.color(.primary)
+                view.backgroundColor = design.color(.canvas)
+                view.accessibilityTraits = .header
+                view.accessibilityCustomActions = nil
+            case .stop(let stop):
+                content.text = stop
+                content.textProperties.color = design.color(.textPrimary)
+                content.image = UIImage(systemName: "line.3.horizontal")
+                content.imageProperties.tintColor = design.color(.primary)
+                view.backgroundColor = design.color(.background)
+                view.accessibilityTraits = .staticText
+                view.accessibilityCustomActions = [-1, 1].map { step in
+                    UIAccessibilityCustomAction(name: step < 0 ? "上移" : "下移") { [weak self] _ in
+                        guard let self, let index = list.items.firstIndex(of: row) else {
+                            return false
+                        }
+                        return list.moveItem(from: index, to: index + step)
+                    }
+                }
+            }
+            view.configuration = content
+            view.accessibilityLabel = content.text
+        }
+    }
 #endif

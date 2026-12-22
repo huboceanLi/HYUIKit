@@ -48,7 +48,7 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
             guard let reordering else { return }
             reorderCoordinator = ListReorderCoordinator(
                 list: list, swipe: swipeCoordinator, hapticsEnabled: reordering.hapticsEnabled,
-                canMove: { [weak self] index in self?.canReorder(at: index) == true },
+                role: { [weak self] index in self?.reorderRole(at: index) ?? .fixed },
                 commit: { [weak self] source, destination, drop in
                     self?.commitReorder(from: source, to: destination, drop: drop)
                 })
@@ -295,12 +295,31 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
 }
 
 extension HYListView {
-    private func canReorder(at index: Int) -> Bool {
-        guard !hasPendingData, submitted.indices.contains(index),
-            case .row(let model, let header) = submitted[index],
-            header?.model.id != model.id, let reordering
+    private func reorderRole(at index: Int) -> ListReorderRole {
+        guard !hasPendingData, let reordering, submitted.indices.contains(index),
+            case .row(let model, let header) = submitted[index]
+        else { return .fixed }
+        if let sections = reordering.sections {
+            // 首个组头之前没有落点，后续组头只让位，不能被提起。
+            if index == submitted.count - items.count { return .fixed }
+            if sections.isHeader(model) { return .sectionHeader }
+        }
+        if header?.model.id == model.id { return .fixed }
+        return reordering.canMove(model) ? .item : .fixed
+    }
+
+    /// 使用组号和行号移动普通行。仅用于 grouped 排序，目标下标以移除源行后的数组为准。
+    /// 支持插入组末尾或空组的第 0 行。越界、越过锁定行或位置无变化时返回 false。
+    @discardableResult
+    public func moveItem(from source: IndexPath, to destination: IndexPath) -> Bool {
+        guard !hasPendingData, let sections = reordering?.sections else { return false }
+        let layout = ListReorderSections(items, isHeader: sections.isHeader)
+        guard let start = layout.index(of: source),
+            let end = layout.index(of: destination, removing: source)
         else { return false }
-        return reordering.canMove(model)
+        let headerCount = submitted.count - items.count
+        return commitReorder(
+            from: start + headerCount, to: end + headerCount, positions: (source, destination))
     }
 
     /// 使用数据快照中的下标移动一行，适用于键盘、菜单和辅助功能操作。
@@ -314,23 +333,40 @@ extension HYListView {
         return commitReorder(from: source + headerCount, to: destination + headerCount)
     }
 
-    // 只移动一个条目，保留相邻节点与分组关系。页头占位只参与引擎下标计算。
+    // 只移动一个条目。页头占位只参与引擎下标计算。
     @discardableResult
     private func commitReorder(
-        from source: Int, to destination: Int, drop: ListReorderDrop? = nil
+        from source: Int, to destination: Int, drop: ListReorderDrop? = nil,
+        positions: (IndexPath, IndexPath)? = nil
     ) -> Bool {
         // 权限闭包可能读取实时状态，松手时再次校验整段，不能跳过途中变为锁定的行。
         let range = min(source, destination)...max(source, destination)
-        guard !hasPendingData, range.allSatisfy({ canReorder(at: $0) }) else { return false }
+        guard source != destination, let reordering, reorderRole(at: source) == .item,
+            range.allSatisfy({ reorderRole(at: $0) != .fixed })
+        else { return false }
+        let headerCount = submitted.count - items.count
+        let start = source - headerCount
+        let end = destination - headerCount
+        var move = positions
+        if move == nil, let sections = reordering.sections {
+            let layout = ListReorderSections(items, isHeader: sections.isHeader)
+            move = layout.positions(from: start, to: end)
+            guard move != nil else { return false }
+        }
         if drop == nil {
             reorderCoordinator?.cancel()
             closeSwipeActions(animated: false)
         }
-        let headerCount = submitted.count - items.count
-        let entry = submitted.remove(at: source)
+        let model = items.remove(at: start)
+        items.insert(model, at: end)
+        submitted.remove(at: source)
+        // 新位置前一行携带目标组的吸顶描述，包括目标组只有组头的情况。
+        var header: HostedListHeader<Model, Content>?
+        if destination > 0, case .row(_, let previous) = submitted[destination - 1] {
+            header = previous
+        }
+        let entry = Entry.row(model, header)
         submitted.insert(entry, at: destination)
-        let model = items.remove(at: source - headerCount)
-        items.insert(model, at: destination - headerCount)
         let anchor = drop.map {
             HYListViewScrollToItem(
                 index: destination, position: .top($0.top), animated: false,
@@ -352,7 +388,8 @@ extension HYListView {
             else { return }
             ListReorderCoordinator.settle(row, from: drop.previewCenter)
         }
-        reordering?.onMove(items)
+        if let (from, to) = move { reordering.sections?.move(from, to) }
+        reordering.onMove(items)
         return true
     }
 }

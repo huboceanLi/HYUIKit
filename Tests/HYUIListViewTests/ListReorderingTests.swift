@@ -95,3 +95,81 @@ struct ListReorderingTests {
         #expect(gap.destination == 0)
     }
 }
+
+extension ListReorderingTests {
+    @Test("悬浮行上下对称限位，贴边后手指继续改变滚动速度")
+    func previewEdges() {
+        let viewport = ListReorderViewport(height: 480, rowHeight: 60)
+        let top = viewport.center(for: -100)
+        let bottom = viewport.center(for: 600)
+        #expect(top >= 30)
+        #expect(bottom <= 450)
+        #expect(top + bottom == 480)
+        #expect(viewport.center(for: 210) == 210)
+        #expect(viewport.center(for: 20) == top)
+        #expect(viewport.center(for: 460) == bottom)
+        #expect(viewport.speed(at: 0) < viewport.speed(at: 20))
+        #expect(viewport.speed(at: 20) < 0)
+        #expect(viewport.speed(at: 460) == -viewport.speed(at: 20))
+        #expect(viewport.speed(at: 480) > viewport.speed(at: 460))
+        #expect(viewport.speed(at: 240) == 0)
+        #expect(viewport.speed(at: -200) == viewport.speed(at: 0))
+        let tall = ListReorderViewport(height: 120, rowHeight: 240)
+        #expect(tall.center(for: -20) == 60)
+        #expect(tall.center(for: 200) == 60)
+        #expect(tall.scale == 0.5)
+    }
+
+    @MainActor
+    @Test("跨组向上追加、向下插入空组，吸顶组头与折叠页头不计入行号", arguments: [true, false])
+    func groupedMoves(pinned: Bool) {
+        let list = HYListView<Row, UILabel>(
+            isPinnedHeader: { pinned && $0.id < 0 },
+            makeView: { UILabel() }, configure: { label, row in label.text = String(row.id) })
+        list.frame = CGRect(x: 0, y: 0, width: 320, height: 480)
+        list.setHeader(UIView(), height: 80, pinnedHeight: 20)
+        var moves: [[IndexPath]] = []
+        list.reordering = .grouped(
+            isHeader: { $0.id < 0 },
+            onMove: { moves.append([$0, $1]) })
+        list.apply([-1, 10, 11, -2, 20, -3].map { Row(id: $0) })
+        list.layoutIfNeeded()
+        let second = IndexPath(row: 0, section: 1)
+        let lastInFirst = IndexPath(row: 2, section: 0)
+        let third = IndexPath(row: 0, section: 2)
+        // 经过第二组组头，落在它的上方。
+        #expect(list.moveItem(from: 4, to: 3))
+        #expect(list.items.map(\.id) == [-1, 10, 11, 20, -2, -3])
+        #expect(list.moveItem(from: lastInFirst, to: third))
+        #expect(list.items.map(\.id) == [-1, 10, 11, -2, -3, 20])
+        #expect(list.moveItem(from: third, to: second))
+        #expect(list.items.map(\.id) == [-1, 10, 11, -2, 20, -3])
+        #expect(moves == [[second, lastInFirst], [lastInFirst, third], [third, second]])
+    }
+
+    @MainActor
+    @Test("分组排序拒绝组头、越界和锁定行，向下插入已有分组不偏移")
+    func groupedBoundaries() {
+        let list = HYListView<Row, UILabel>(makeView: { UILabel() }, configure: { _, _ in })
+        list.frame = CGRect(x: 0, y: 0, width: 320, height: 480)
+        var moves: [[IndexPath]] = []
+        list.reordering = .grouped(
+            isHeader: { $0.id < 0 }, canMove: { $0.id != 11 },
+            onMove: { moves.append([$0, $1]) })
+        list.apply([-1, 10, 11, 12, -2, 20, 21].map { Row(id: $0) })
+        list.layoutIfNeeded()
+        let first = IndexPath(row: 0, section: 0)
+        let second = IndexPath(row: 0, section: 1)
+        #expect(!list.moveItem(from: 4, to: 3))
+        #expect(!list.moveItem(from: 1, to: 0))
+        #expect(!list.moveItem(from: first, to: second))
+        #expect(!list.moveItem(from: second, to: IndexPath(row: 2, section: 1)))
+        #expect(!list.moveItem(from: second, to: IndexPath(row: 0, section: 2)))
+        #expect(!list.moveItem(from: second, to: IndexPath()))
+        #expect(!list.moveItem(from: second, to: second))
+        let source = IndexPath(row: 2, section: 0)
+        #expect(list.moveItem(from: source, to: second))
+        #expect(list.items.map(\.id) == [-1, 10, 11, -2, 12, 20, 21])
+        #expect(moves == [[source, second]])
+    }
+}
