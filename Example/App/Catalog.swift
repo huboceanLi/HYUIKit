@@ -29,7 +29,21 @@ final class Catalog: GalleryPage {
             nav.push(ListViewGallery(design: design, swipeEnabled: true), source: .anchor(source))
         }
         swipePage.accessibilityIdentifier = "gallery.HYListView.swipe"
-        section("列表组件", [listPage, groupedPage, swipePage], gap: 2)
+        let segmentedPage = row(
+            "分段列表", icon: "rectangle.split.3x1", subtitle: "频道切换 · 跟手指示器、分页复用与阅读位置"
+        ) { [weak self] source in
+            guard let self else { return }
+            nav.push(SegmentedListGallery(design: design), source: .anchor(source))
+        }
+        segmentedPage.accessibilityIdentifier = "gallery.HYListView.segmented"
+        let profilePage = row(
+            "个人主页", icon: "person.crop.circle", subtitle: "连续滚动 · 资料头收起、分段吸顶与自定义指示器"
+        ) { [weak self] source in
+            guard let self else { return }
+            nav.push(ProfileListGallery(design: design), source: .anchor(source))
+        }
+        profilePage.accessibilityIdentifier = "gallery.HYListView.profile"
+        section("列表组件", [listPage, groupedPage, swipePage, segmentedPage, profilePage], gap: 2)
         #endif
         section("基础组件", [
             link(ButtonGallery.self, "HYButton", "玻璃按钮、图文排列、按压与加载", "hand.tap"),

@@ -7,21 +7,32 @@ import UIKit
 /// 行内交互使用 UIKit 控件。需要自定义异步节点或精确事务时使用 `HYListViewNode`。
 public final class HYListView<Model: Identifiable & Equatable, Content: UIView>: UIView {
     // 组头被删除或替换后，即使文章内容相同，也要更新该行所属的分组。
-    private struct Entry: Identifiable, Equatable {
-        let model: Model
-        let header: HostedListHeader<Model, Content>?
-        var id: Model.ID { model.id }
+    private enum Entry: Identifiable, Equatable {
+        case row(Model, HostedListHeader<Model, Content>?)
+        case space(ListHeaderSpace)
+
+        // nil 专用于顶部占位，即使业务标识本身是 Optional，也有独立的 .some 包装。
+        var id: Model.ID? {
+            if case .row(let model, _) = self { return .some(model.id) }
+            return nil
+        }
     }
+
+    private var header: ListCollapsingHeader?
+    private var listHost: UIView?
+    private var headerTravel: CGFloat = 0
+    private var pendingHeaderOffset: CGFloat?
+    var onPageOffsetChange: ((CGFloat) -> Void)?
 
     private let list = HYListViewNode()
     private let swipeCoordinator: ListSwipeCoordinator?
-    private let makeEntries: ([Model]) -> [Entry]
+    private let makeEntries: ([Model], CGFloat) -> [Entry]
     private let makeItem: (Entry) -> HYListViewItem
     private var submitted: [Entry] = []
     private var viewport = CGSize.zero
     private var hasPendingData = false
     private var pendingAnimation = false
-    private var pendingScroll: (id: Model.ID, animated: Bool)?
+    private var pendingScroll: (id: Model.ID, animated: Bool, top: CGFloat?)?
 
     /// 最近一次被接受的数据快照。实际节点在下一次布局时更新。
     public private(set) var items: [Model] = []
@@ -52,23 +63,28 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
             ListSwipeBinding(coordinator: ListSwipeCoordinator(), actions: $0)
         }
         swipeCoordinator = swipe?.coordinator
-        makeEntries = { models in
+        makeEntries = { models, travel in
             var header: HostedListHeader<Model, Content>?
-            return models.map { model in
+            var entries: [Entry] = []
+            entries.reserveCapacity(models.count + (travel > 0 ? 1 : 0))
+            if travel > 0 { entries.append(.space(ListHeaderSpace(height: travel))) }
+            for model in models {
                 if isPinnedHeader?(model) == true {
                     header = HostedListHeader(
                         model: model, height: height, makeView: makeView, configure: configure)
                 }
-                return Entry(model: model, header: header)
+                entries.append(.row(model, header))
             }
+            return entries
         }
         makeItem = { entry in
-            HostedListItem(
-                model: entry.model, header: entry.header, height: height,
-                swipe: swipe,
-                makeView: makeView,
-                configure: configure
-            )
+            switch entry {
+            case .space(let space): return space.makeItem()
+            case .row(let model, let header):
+                return HostedListItem(
+                    model: model, header: header, height: height, swipe: swipe,
+                    makeView: makeView, configure: configure)
+            }
         }
         super.init(frame: .zero)
         list.isAccessibilityContainer = false
@@ -86,6 +102,39 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
+
+    /// 列表顶部的自定义视图，默认随列表完全收起。设为 nil 移除。
+    public var headerView: UIView? {
+        get { header?.content }
+        set { setHeader(newValue) }
+    }
+
+    /// 顶部折叠进度发生变化时回调。0 为展开，1 为收起。
+    public var onHeaderProgressChange: ((CGFloat) -> Void)? {
+        didSet { header?.onProgress = onHeaderProgressChange }
+    }
+
+    /// 设置页头。省略高度时按 Auto Layout、sizeThatFits 或已有高度测量。
+    /// pinnedHeight 为收起后保留的底部高度。分段列表的共享页头请配置在外层分段视图上。
+    public func setHeader(_ view: UIView?, height: CGFloat? = nil, pinnedHeight: CGFloat = 0) {
+        guard view != nil || header != nil else { return }
+        if view != nil { clipsToBounds = true }
+        if header == nil {
+            let host = UIView()
+            insertSubview(host, at: 0)
+            host.addSubview(list.view)
+            listHost = host
+            let header = ListCollapsingHeader()
+            header.onProgress = onHeaderProgressChange
+            self.header = header
+            addSubview(header)
+        }
+        header?.configure(view, height: height, pinnedHeight: pinnedHeight)
+        routeVerticalPan(to: view == nil ? nil : self)
+    }
+
+    /// 自动高度页头内容变化后，在下次布局重新测量。
+    public func invalidateHeaderLayout() { header?.invalidate() }
 
     /// 提交一份完整快照。同一轮布局中的多次提交合并到最后一次。
     ///
@@ -111,28 +160,47 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
 
     /// 将指定行尽量靠近可视区域顶部，为吸顶组头预留空间。末尾空间不足时贴底，布局前该行已被移除时忽略请求。
     public func scrollToItem(id: Model.ID, animated: Bool = true) {
-        pendingScroll = (id, animated)
+        pendingScroll = (id, animated, nil)
         setNeedsLayout()
+    }
+
+    /// 内容字号改变后重新测量自动高度页头。
+    public override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        if previousTraitCollection?.preferredContentSizeCategory
+            != traitCollection.preferredContentSizeCategory
+        {
+            invalidateHeaderLayout()
+        }
     }
 
     /// 将尺寸和内容合并在同一笔事务里，首次获得有效宽度后才测量行。
     public override func layoutSubviews() {
         super.layoutSubviews()
-        let size = bounds.size
-        guard size.width > 0, size.height > 0 else { return }
-
-        guard size != viewport || hasPendingData || pendingScroll != nil else { return }
-        let snapshot = hasPendingData ? makeEntries(items) : submitted
+        guard bounds.width > 0, bounds.height > 0 else { return }
+        if let header {
+            header.measure(in: bounds.size)
+            listHost?.frame = CGRect(
+                x: 0, y: header.pinned, width: bounds.width, height: bounds.height - header.pinned)
+            prepareHeader(travel: header.travel, offset: header.offset)
+        }
+        let size = listHost?.bounds.size ?? bounds.size
+        guard
+            size != viewport || hasPendingData || pendingScroll != nil || pendingHeaderOffset != nil
+        else { return }
+        let snapshot = hasPendingData ? makeEntries(items, headerTravel) : submitted
         let changes = hasPendingData ? ListChanges(from: submitted, to: snapshot) : ListChanges()
         let resize = viewport != size
         let motion = UIView.areAnimationsEnabled && !UIAccessibility.isReduceMotionEnabled
-        let target = pendingScroll.flatMap { request -> HYListViewScrollToItem? in
-            guard let index = snapshot.firstIndex(where: { $0.id == request.id }) else {
+        var target = pendingScroll.flatMap { request -> HYListViewScrollToItem? in
+            guard let index = snapshot.firstIndex(where: { $0.id == .some(request.id) }) else {
                 return nil
             }
             let firstVisible = list.displayedItemRange.visibleRange?.firstIndex ?? 0
-            var topOffset: CGFloat = 0
-            if let header = snapshot[index].header, header.model.id != request.id {
+            var topOffset = request.top ?? 0
+            if request.top == nil, case .row(_, let header?) = snapshot[index],
+                header.model.id != request.id
+            {
                 topOffset = header.measuredHeight(for: size.width)
             }
             return HYListViewScrollToItem(
@@ -140,6 +208,12 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
                 curve: .standard(duration: 0.3), directionHint: index > firstVisible ? .down : .up
             )
         }
+        if let offset = pendingHeaderOffset, !snapshot.isEmpty, target == nil {
+            target = HYListViewScrollToItem(
+                index: 0, position: .top(-offset), animated: false,
+                curve: .standard(duration: nil), directionHint: .up)
+        }
+        pendingHeaderOffset = nil
         var options: HYListViewDeleteAndInsertOptions = [.synchronous, .lowLatency]
         if motion && pendingAnimation && !submitted.isEmpty {
             options.insert(.animateInsertion)
@@ -176,5 +250,120 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
                 : nil,
             updateOpaqueState: nil
         )
+    }
+}
+
+// 分页容器只记录一行的位置。列表引擎的滚动偏移可能在预加载过程中重置，不能跨页保存。
+extension HYListView {
+    struct ReadingPosition {
+        let id: Model.ID
+        let top: CGFloat
+    }
+
+    var readingPosition: ReadingPosition? {
+        guard let range = list.displayedItemRange.visibleRange else { return nil }
+        // 引擎把底边恰好贴在视口上沿的上一行也算作可见。跳过它，避免保存已读完的行。
+        for index in range.firstIndex...range.lastIndex where submitted.indices.contains(index) {
+            if let id = submitted[index].id, let frame = list.itemNodeAtIndex(index)?.apparentFrame,
+                frame.maxY > 0
+            {
+                return ReadingPosition(id: id, top: frame.minY)
+            }
+        }
+        return nil
+    }
+
+    func coordinatePaging(with pan: UIPanGestureRecognizer) {
+        list.scroller.panGestureRecognizer.require(toFail: pan)
+    }
+
+    // 跨分类复用时清除旧交互，即使两页拥有相同的行 ID 也要重新定位。
+    func replacePage(with models: [Model], restoring position: ReadingPosition?) {
+        list.stopScrolling()
+        closeSwipeActions(animated: false)
+        pendingScroll = nil
+        pendingHeaderOffset = nil
+        guard apply(models) else {
+            apply([])
+            return
+        }
+        if let position {
+            restoreReadingPosition(position)
+        } else {
+            pendingHeaderOffset = headerTravel
+        }
+    }
+
+    func restoreReadingPosition(_ position: ReadingPosition) {
+        if items.contains(where: { $0.id == position.id }) {
+            pendingScroll = (position.id, false, min(0, position.top))
+        } else {
+            pendingHeaderOffset = headerTravel
+        }
+        setNeedsLayout()
+    }
+}
+
+extension HYListView {
+    // 与列表共用同一条原生 pan 和减速曲线，经过吸顶点时不切换手势。
+    func routeVerticalPan(to host: UIView?) {
+        let pan = list.scroller.panGestureRecognizer
+        list.scroller.limitsPanToVertical = host != nil
+        let target: UIView = host ?? list.view
+        if pan.view !== target { target.addGestureRecognizer(pan) }
+    }
+
+    func endPageInteraction() {
+        closeSwipeActions(animated: false)
+        if headerTravel > 0 { list.stopScrolling() }
+    }
+
+    var collapsedDistance: CGFloat { collapse(for: list.visibleContentOffset()) }
+
+    private func collapse(for offset: HYListViewVisibleContentOffset) -> CGFloat {
+        switch offset {
+        case .known(let value): return min(headerTravel, max(0, value))
+        case .unknown: return headerTravel
+        case .none: return 0
+        }
+    }
+
+    func prepareHeader(travel: CGFloat, offset: CGFloat) {
+        guard headerTravel != travel else { return }
+        let wasDeep = headerTravel > 0 && collapsedDistance == headerTravel
+        let anchor = wasDeep ? readingPosition : nil
+        headerTravel = travel
+        list.minimumScrollDistance = travel
+        hasPendingData = true
+        if let anchor, pendingScroll == nil {
+            pendingScroll = (anchor.id, false, min(0, anchor.top))
+        } else if !wasDeep || offset < travel {
+            pendingHeaderOffset = offset
+        }
+        list.visibleContentOffsetChanged = { [weak self] position, _ in
+            guard let self, self.headerTravel > 0 else { return }
+            if case .none = position { return }
+            let offset = self.collapse(for: position)
+            self.header?.move(to: offset)
+            self.onPageOffsetChange?(offset)
+        }
+        setNeedsLayout()
+    }
+
+    // 仅在页面进入横向视口时同步。已吸顶的两个分类可以保留不同的阅读位置。
+    func alignHeader(to offset: CGFloat) {
+        guard headerTravel > 0 else { return }
+        if pendingScroll == nil && pendingHeaderOffset == nil
+            && abs(collapsedDistance - offset) < 0.01
+        {
+            return
+        }
+        if offset < headerTravel {
+            pendingScroll = nil
+            pendingHeaderOffset = offset
+        } else if pendingScroll == nil && collapsedDistance != headerTravel {
+            pendingHeaderOffset = headerTravel
+        }
+        if pendingHeaderOffset != nil { setNeedsLayout() }
     }
 }
