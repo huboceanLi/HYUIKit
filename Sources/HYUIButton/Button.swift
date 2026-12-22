@@ -9,6 +9,39 @@ public final class HYButton: UIButton {
     /// 横排随书写方向镜像。只有图片和文字同时存在时才保留间距。
     public enum ImagePosition { case leading, trailing, top, bottom }
 
+    /// 未读角标。数量小于等于 0 时隐藏，超过 99 时显示 99+，读屏仍使用实际数量。
+    public enum Badge: Equatable {
+        case none
+        case dot
+        case count(Int)
+    }
+
+    /// 默认无角标。显示在按钮顶部末端，不改变按钮尺寸。加载时暂时隐藏，点击不会自动清除。
+    /// 可见按钮的数字切换自动滚动。列表复用时可用 UIView.performWithoutAnimation 直接赋值。
+    public var badge: Badge = .none {
+        didSet {
+            if !UIView.areAnimationsEnabled { stopBadgeMotion() }
+            if badge != oldValue { updateBadge() }
+        }
+    }
+
+    /// 将未读状态合并到原有读屏值，保留宿主的按钮名称和自定义值。
+    public override var accessibilityValue: String? {
+        get {
+            guard !loading, badgeView != nil else { return super.accessibilityValue }
+            let unread = localization.text("hy.status.unread", fallback: "Unread")
+            let badgeValue: String
+            if case .count(let count) = badge {
+                badgeValue = "\(unread) \(count)"
+            } else {
+                badgeValue = unread
+            }
+            guard let value = super.accessibilityValue, !value.isEmpty else { return badgeValue }
+            return value + ", " + badgeValue
+        }
+        set { super.accessibilityValue = newValue }
+    }
+
     /// 拖出、重新进入及取消触摸时，按 UIKit 的实际高亮状态通知宿主。
     public var onHighlight: ((Bool) -> Void)?
 
@@ -24,6 +57,7 @@ public final class HYButton: UIButton {
         didSet {
             guard loading != oldValue else { return }
             if loading {
+                stopBadgeMotion()
                 // 提交中的底色保持不变，避免系统禁用态覆盖玻璃主题色。
                 previousAutomaticUpdates = automaticallyUpdatesConfiguration
                 automaticallyUpdatesConfiguration = false
@@ -39,6 +73,7 @@ public final class HYButton: UIButton {
                 setNeedsUpdateConfiguration()
             }
             updateContentVisibility()
+            if badgeView != nil { setNeedsLayout() }
         }
     }
 
@@ -62,6 +97,9 @@ public final class HYButton: UIButton {
     private var requestedEnabled = true
     private var previousAutomaticUpdates = true
     private var indicator: UIView?
+    private var badgeView: ButtonBadgeView?
+    private weak var exitingBadge: ButtonBadgeView?
+    private lazy var localization = HYLocalization()
     private let rotationKey = "HYButton.rotation"
 
     /// 创建文字按钮。主操作和危险操作使用强调色，次要和取消使用中性底色。
@@ -100,10 +138,13 @@ public final class HYButton: UIButton {
     public func bind(to context: HYDesignContext, title: String, accessibilityLabel: String? = nil) {
         context.bind(self, key: "HYButton") { button, snapshot, _ in
             button.design = snapshot.design
+            button.localization = snapshot.localization
             snapshot.apply(to: button)
             button.minimumHeight.constant = snapshot.design.components.button.height
             button.accessibilityLabel = snapshot.text(accessibilityLabel ?? title)
             button.applyStyle(title: snapshot.text(title))
+            button.badgeView?.apply(snapshot.design)
+            if !snapshot.design.animation.enabled { button.stopBadgeMotion() }
             button.invalidateIntrinsicContentSize()
         }
     }
@@ -199,6 +240,47 @@ public final class HYButton: UIButton {
         configuration = style
     }
 
+    private func updateBadge() {
+        let animated = window != nil && !bounds.isEmpty && !isHidden && !loading &&
+            design.animation.enabled && !UIAccessibility.isReduceMotionEnabled && UIView.areAnimationsEnabled
+        exitingBadge?.removeFromSuperview()
+        let text: String?
+        switch badge {
+        case .dot:
+            text = nil
+        case .count(let count) where count > 0:
+            text = count > 99 ? "99+" : String(count)
+        default:
+            exitingBadge = badgeView
+            badgeView = nil
+            exitingBadge?.dismiss(animated: animated)
+            return
+        }
+
+        let view = badgeView ?? ButtonBadgeView(design: design)
+        if badgeView == nil {
+            badgeView = view
+            addSubview(view)
+        }
+        view.isHidden = loading
+        view.display(text, animated: animated)
+        layoutBadge()
+    }
+
+    private func stopBadgeMotion() {
+        exitingBadge?.removeFromSuperview()
+        badgeView?.stopMotion()
+    }
+
+    private func layoutBadge() {
+        guard let badgeView, !badgeView.isHidden else { return }
+        let rtl = effectiveUserInterfaceLayoutDirection == .rightToLeft
+        let inset = badgeView.bounds.width / 2 + 2
+        badgeView.center = CGPoint(x: rtl ? bounds.minX + inset : bounds.maxX - inset,
+                                   y: bounds.minY + (clipsToBounds ? badgeView.bounds.height / 2 : 4))
+        if subviews.last !== badgeView { bringSubviewToFront(badgeView) }
+    }
+
     private func showIndicator() {
         let view: UIView
         if let image = HYDesign.buttonLoadingImage(scale: traitCollection.displayScale) {
@@ -223,8 +305,9 @@ public final class HYButton: UIButton {
     }
 
     @objc private func updateMotion() {
-        guard let indicator else { return }
         let animate = design.animation.enabled && !UIAccessibility.isReduceMotionEnabled
+        if !animate { stopBadgeMotion() }
+        guard let indicator else { return }
         if let spinner = indicator as? UIActivityIndicatorView {
             spinner.color = indicator.tintColor
             if animate { spinner.startAnimating() } else { spinner.stopAnimating() }
@@ -246,11 +329,13 @@ public final class HYButton: UIButton {
         titleLabel?.alpha = opacity
         subtitleLabel?.alpha = opacity
         imageView?.alpha = opacity
+        badgeView?.isHidden = loading
     }
 
     public override func layoutSubviews() {
         super.layoutSubviews()
         hyRefreshDesignContext()
+        layoutBadge()
         guard let indicator else { return }
         updateContentVisibility()
         indicator.center = CGPoint(x: bounds.midX, y: bounds.midY)
@@ -264,6 +349,6 @@ public final class HYButton: UIButton {
     public override func didMoveToWindow() {
         super.didMoveToWindow()
         hyRefreshDesignContext()
-        if window != nil { updateMotion() }
+        if window != nil { updateMotion() } else { stopBadgeMotion() }
     }
 }

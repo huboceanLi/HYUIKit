@@ -38,6 +38,8 @@ HYGallery 可独立运行。首页按设计系统、反馈组件、列表组件�
 
 进入「基础组件 → HYButton」打开[按钮示例](Example/App/ButtonGallery.swift)。按住按钮查看高光，连点提交并切换「允许提交」，确认加载结束后仍遵循开关状态。
 
+在「未读角标」中点铃铛切换红点。切换 1 和 12 对比数字增减时的滚动，选择 128 查看 99+。点消息清零后立即选择新数量，检查新气泡是否保留。打开「消息加载中」后修改数量，关闭开关检查最新角标。
+
 进入「反馈组件 → HYAlert」可体验 [13 个弹窗示例](Example/App/AlertGallery.swift)。在页面顶部切换材质、双按钮排列和遮罩行为，再测试长文、勾选、输入、提交和关闭。
 
 进入「反馈组件 → HYSheet」可体验 [12 个面板示例](Example/App/SheetGallery.swift)，包括自定义详情、长列表、时间选择、输入校验、失败重试和宽窗口锚定。
@@ -354,6 +356,24 @@ share.loading = false  // 保持禁用，直到宿主再次允许操作
 - `theme.material` 为 `automatic` 或 `glass` 时默认使用胶囊。iOS 26 及以上的主操作和危险操作使用强调玻璃，次要和取消使用普通玻璃。旧系统或开启「降低透明度」时回退到填色。选择 `solid` 或 `blur` 时使用填色和主题圆角。通过 `usesCapsuleShape` 切换胶囊与 `components.button.cornerRadius`。
 - 图片支持 `.leading`、`.trailing`、`.top` 和 `.bottom`，默认间距 8 pt。可调用 `setContentImage(nil)` 移除图片和间距。纯图标使用 `HYButton(image:accessibilityLabel:role:design:action:)`，提供本地化读屏名称。
 - `loading` 期间用 24 pt 圆环替换图文，保留原有尺寸和读屏名称。圆环每秒一圈，关闭动画或开启「减弱动态效果」时静止。请求、重试和结果提示由宿主处理。
+
+### 未读红点与数字气泡
+
+文字、图文和纯图标按钮共用 `badge` 属性。按业务状态选择一种赋值，点击后是否清零由宿主决定。
+
+```swift
+let inbox = HYButton("消息") { /* 打开消息页 */ }
+inbox.badge = .dot         // 只提示有未读
+inbox.badge = .count(12)   // 显示未读数量
+inbox.badge = .count(128)  // 显示 99+，VoiceOver 仍读出 128
+inbox.badge = .none        // 清除角标，默认状态
+```
+
+数量小于等于 0 时隐藏。加载期间暂时隐藏，结束后展示最新状态。角标不占布局空间，不拦截触摸，默认位于右上角，从右到左布局时移到左上角。数字使用固定 12 pt 字号，背景和文字沿用主题的 `destructive`、`onPrimary`。若父容器会裁剪内容，请在按钮上方预留至少 6 pt。
+
+可见按钮直接修改 `badge` 即可触发动效。数字气泡首次出现时淡入并放大至 120% 后回弹，清零时原地缩小。数字增减时，旧数字向上淡出，新数字从下方淡入，气泡同步放大至 110% 后回弹。每段动效持续 0.2 秒。连续显示相同文案（如 100 → 128 都显示 99+）、切换红点、加载中、开启「减弱动态效果」或配置关闭动画时不播放数字滚动。
+
+列表复用或首次绑定时可使用 `UIView.performWithoutAnimation { inbox.badge = .count(12) }` 直接显示最终值。升级本地 Pod 后执行一次 `pod install`，引入角标视图源码。
 
 ## Input 输入框
 
