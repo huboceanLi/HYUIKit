@@ -6984,6 +6984,40 @@ open class HYListViewNode: ASDisplayNode, HYListViewProtocol {
                 break
             }
         }
+        guard scrollBy(direction, distance: distance) else { return false }
+        if let (_, frame) = accessibilityFocusedNode {
+            for itemNode in self.itemNodes {
+                if frame.intersects(itemNode.frame) {
+                    UIAccessibility.post(
+                        notification: UIAccessibility.Notification.layoutChanged,
+                        argument: itemNode.view)
+                    if let index = itemNode.index {
+                        let scrollStatus: String
+                        if let accessibilityPageScrolledString = self
+                            .accessibilityPageScrolledString
+                        {
+                            scrollStatus = accessibilityPageScrolledString(
+                                "\(index + 1)", "\(self.items.count)")
+                        } else {
+                            scrollStatus = "Row \(index + 1) of \(self.items.count)"
+                        }
+                        UIAccessibility.post(
+                            notification: UIAccessibility.Notification.pageScrolled,
+                            argument: scrollStatus)
+                    }
+                    break
+                }
+            }
+        }
+        return true
+    }
+
+    // 边缘跟滚复用同步加载路径，逐帧滚动时无需搜索无障碍焦点或播报翻页。
+    func scrollForReordering(_ distance: CGFloat) -> Bool {
+        scrollBy(distance < 0 ? .up : .down, distance: abs(distance))
+    }
+
+    private func scrollBy(_ direction: HYListViewScrollDirection, distance: CGFloat) -> Bool {
         let initialOffset = self.scroller.contentOffset
         switch direction {
         case .up:
@@ -7011,30 +7045,6 @@ open class HYListViewNode: ASDisplayNode, HYListViewProtocol {
                 self.updateScrollViewDidScroll(self.scroller, synchronous: true)
             } else {
                 return false
-            }
-        }
-        if let (_, frame) = accessibilityFocusedNode {
-            for itemNode in self.itemNodes {
-                if frame.intersects(itemNode.frame) {
-                    UIAccessibility.post(
-                        notification: UIAccessibility.Notification.layoutChanged,
-                        argument: itemNode.view)
-                    if let index = itemNode.index {
-                        let scrollStatus: String
-                        if let accessibilityPageScrolledString = self
-                            .accessibilityPageScrolledString
-                        {
-                            scrollStatus = accessibilityPageScrolledString(
-                                "\(index + 1)", "\(self.items.count)")
-                        } else {
-                            scrollStatus = "Row \(index + 1) of \(self.items.count)"
-                        }
-                        UIAccessibility.post(
-                            notification: UIAccessibility.Notification.pageScrolled,
-                            argument: scrollStatus)
-                    }
-                    break
-                }
             }
         }
         return true

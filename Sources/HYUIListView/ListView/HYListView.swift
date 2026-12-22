@@ -25,6 +25,7 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
     var onPageOffsetChange: ((CGFloat) -> Void)?
 
     private let list = HYListViewNode()
+    private var reorderCoordinator: ListReorderCoordinator?
     private let swipeCoordinator: ListSwipeCoordinator?
     private let makeEntries: ([Model], CGFloat) -> [Entry]
     private let makeItem: (Entry) -> HYListViewItem
@@ -37,6 +38,22 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
 
     /// 最近一次被接受的数据快照。实际节点在下一次布局时更新。
     public private(set) var items: [Model] = []
+
+    /// 长按拖动排序。默认 nil，修改配置或提交新快照会取消当前拖动。
+    /// 落点改变后松手，列表先更新 items，再调用 onMove，不需要再次 apply。
+    public var reordering: HYListReordering<Model>? {
+        didSet {
+            reorderCoordinator?.detach()
+            reorderCoordinator = nil
+            guard let reordering else { return }
+            reorderCoordinator = ListReorderCoordinator(
+                list: list, swipe: swipeCoordinator, hapticsEnabled: reordering.hapticsEnabled,
+                canMove: { [weak self] index in self?.canReorder(at: index) == true },
+                commit: { [weak self] source, destination, drop in
+                    self?.commitReorder(from: source, to: destination, drop: drop)
+                })
+        }
+    }
 
     /// 默认单指、单行。变更规则时收起当前操作区，下一次起滑使用新规则。
     public var swipeTouchPolicy = HYListSwipeTouchPolicy() {
@@ -147,6 +164,7 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
         for model in models {
             guard identifiers.insert(model.id).inserted else { return false }
         }
+        reorderCoordinator?.cancel()
         items = models
         hasPendingData = true
         pendingAnimation = animated
@@ -163,6 +181,12 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
     public func scrollToItem(id: Model.ID, animated: Bool = true) {
         pendingScroll = (id, animated, nil)
         setNeedsLayout()
+    }
+
+    /// 列表离开窗口后取消排序，停止边缘滚动。
+    public override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window == nil { reorderCoordinator?.cancel() }
     }
 
     /// 内容字号改变后重新测量自动高度页头。
@@ -186,7 +210,10 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
     /// 将尺寸和内容合并在同一笔事务里，首次获得有效宽度后才测量行。
     public override func layoutSubviews() {
         super.layoutSubviews()
-        guard bounds.width > 0, bounds.height > 0 else { return }
+        guard bounds.width > 0, bounds.height > 0 else {
+            reorderCoordinator?.cancel()
+            return
+        }
         if let header {
             header.measure(in: bounds.size)
             listHost?.frame = CGRect(
@@ -197,6 +224,7 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
         guard
             size != viewport || hasPendingData || pendingScroll != nil || pendingHeaderOffset != nil
         else { return }
+        reorderCoordinator?.cancel()
         let snapshot = hasPendingData ? makeEntries(items, headerTravel) : submitted
         let changes =
             hasPendingData
@@ -266,6 +294,69 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
     }
 }
 
+extension HYListView {
+    private func canReorder(at index: Int) -> Bool {
+        guard !hasPendingData, submitted.indices.contains(index),
+            case .row(let model, let header) = submitted[index],
+            header?.model.id != model.id, let reordering
+        else { return false }
+        return reordering.canMove(model)
+    }
+
+    /// 使用数据快照中的下标移动一行，适用于键盘、菜单和辅助功能操作。
+    /// 目标为移动后的下标。排序未开启、越过固定行、位置无变化或尚未布局时返回 false。
+    @discardableResult
+    public func moveItem(from source: Int, to destination: Int) -> Bool {
+        guard source != destination, items.indices.contains(source),
+            items.indices.contains(destination)
+        else { return false }
+        let headerCount = submitted.count - items.count
+        return commitReorder(from: source + headerCount, to: destination + headerCount)
+    }
+
+    // 只移动一个条目，保留相邻节点与分组关系。页头占位只参与引擎下标计算。
+    @discardableResult
+    private func commitReorder(
+        from source: Int, to destination: Int, drop: ListReorderDrop? = nil
+    ) -> Bool {
+        // 权限闭包可能读取实时状态，松手时再次校验整段，不能跳过途中变为锁定的行。
+        let range = min(source, destination)...max(source, destination)
+        guard !hasPendingData, range.allSatisfy({ canReorder(at: $0) }) else { return false }
+        if drop == nil {
+            reorderCoordinator?.cancel()
+            closeSwipeActions(animated: false)
+        }
+        let headerCount = submitted.count - items.count
+        let entry = submitted.remove(at: source)
+        submitted.insert(entry, at: destination)
+        let model = items.remove(at: source - headerCount)
+        items.insert(model, at: destination - headerCount)
+        let anchor = drop.map {
+            HYListViewScrollToItem(
+                index: destination, position: .top($0.top), animated: false,
+                curve: .standard(duration: nil), directionHint: destination > source ? .down : .up)
+        }
+        list.transaction(
+            deleteIndices: [HYListViewDeleteItem(index: source, directionHint: nil)],
+            insertIndicesAndItems: [
+                HYListViewInsertItem(
+                    index: destination, previousIndex: source, item: makeItem(entry),
+                    directionHint: nil)
+            ],
+            updateIndicesAndItems: [], options: [.synchronous, .lowLatency],
+            scrollToItem: anchor, updateOpaqueState: nil
+        ) { [weak self] _ in
+            // 连续滚动时上一笔可见区事务可能尚未出队，此时按下标取到的仍是旧行。
+            guard let self, let drop, !hasPendingData,
+                let row = list.itemNodeAtIndex(destination)
+            else { return }
+            ListReorderCoordinator.settle(row, from: drop.previewCenter)
+        }
+        reordering?.onMove(items)
+        return true
+    }
+}
+
 // 分页容器只记录一行的位置。列表引擎的滚动偏移可能在预加载过程中重置，不能跨页保存。
 extension HYListView {
     struct ReadingPosition {
@@ -327,6 +418,7 @@ extension HYListView {
     }
 
     func endPageInteraction() {
+        reorderCoordinator?.cancel()
         closeSwipeActions(animated: false)
         if headerTravel > 0 { list.stopScrolling() }
     }

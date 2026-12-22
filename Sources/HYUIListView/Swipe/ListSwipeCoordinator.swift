@@ -28,6 +28,10 @@ final class ListSwipeCoordinator: NSObject, UIGestureRecognizerDelegate {
         row.setTouches(policy.touchesPerRow)
     }
 
+    var hasActiveSwipe: Bool {
+        rows.allObjects.contains { $0.isDragging || $0.isRevealed }
+    }
+
     func canBegin(_ row: ListSwipeRow) -> Bool {
         policy.allowsSimultaneousRows || !rows.allObjects.contains { $0 !== row && $0.isDragging }
     }

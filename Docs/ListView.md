@@ -219,6 +219,29 @@ list.swipeTouchPolicy = HYListSwipeTouchPolicy(
 
 `touchesPerRow` 限制同一行的触点数量。传入 `2...2` 可要求双指起滑。超过上限会取消本次侧滑。`allowsSimultaneousRows` 控制不同行能否同时拖动和保持展开。仅需多行单指操作时，保留默认的 `1...1` 即可。
 
+## 拖动排序
+
+排序默认关闭。给列表设置 `reordering` 后，长按普通行即可上下拖动。列表会先更新 `items`，再把新顺序交给业务保存。松手时位置未变或取消手势时不回调。
+
+```swift
+list.reordering = .init { [weak self] order in
+    self?.entries = order
+}
+```
+
+需要固定部分行时，按稳定 ID 或模型字段判断。下例固定 ID 为 2 的行，并关闭触觉反馈。
+
+```swift
+list.reordering = .init(canMove: { $0.id != 2 }, hapticsEnabled: false) { [weak self] order in
+    self?.entries = order
+}
+```
+
+- 锁定行和吸顶组头保持原位，其余行在各自的连续区间内排序。普通分组标题可在 `canMove` 中锁定。该闭包会在拖动中多次调用，应快速返回且无副作用。
+- 长按提起，越过相邻行中线时让位，靠近上下边缘自动滚动。默认在提起和换位时提供系统触觉反馈。侧滑操作区展开时先将其收起再拖动。
+- 设置 `list.reordering = nil` 关闭排序。提交有效快照、改变排序配置或调整列表尺寸都会取消当前拖动。业务数据变化仍通过 `apply` 提交。
+- 布局完成后，可用 `list.moveItem(from: 1, to: 0)` 响应辅助功能或键盘命令。两个下标都从 0 开始，包含模型中的组头，不含额外的折叠页头。该方法使用相同的移动限制和回调。完整示例见[播放队列](../Example/App/ReorderListGallery.swift)。
+
 ## 节点与事务
 
 需要异步测量、倒置列表或多层浮动头部时，直接使用 [HYListViewNode](../Sources/HYUIListView/ListView/ListViewNode.swift) 与 [HYListViewItem](../Sources/HYUIListView/Item/ListViewItem.swift)。节点模式下由宿主提交尺寸、留白和更新事务，删除使用旧索引，插入使用新索引，更新同时提供两个索引。具体测量与绑定时机可参考 [HostedListItem](../Sources/HYUIListView/Item/HostedListItem.swift)。
@@ -239,3 +262,4 @@ list.swipeTouchPolicy = HYListSwipeTouchPolicy(
 10. 在「样式」中切换胶囊标记、关闭左右翻页、反转频道顺序，再切换到 3 个频道。确认保留的频道仍显示原有收藏，标题点击可用。改变 iPad 或 Mac Catalyst 的窗口宽度，选中标题和内容应始终对应。
 11. 从「列表组件 → 个人主页」进入。在头像、分段标题和正文上分别快速上滑，一次甩动应跨过吸顶点继续滚动内容。反向滑回时不松手也能展开资料头。
 12. 半收起时横向切换到「文件」和「语音」，检查短列表与空列表能继续展开或收起。吸顶后切换至少四个分类并返回，核对原来的阅读位置。展开简介、调整窗口宽度，再切换「保留简介按钮」和指示器样式。
+13. 进入「拖动排序」，在「部分可拖」下长按第 2 首拖过第 5 首，落点应停在锁定曲目前。切到「全部可拖」，拖至底部停留后反向拖回，检查边缘滚动和让位。关闭触觉反馈后重复操作，顺序仍能改变。关闭排序后应能正常滚动。
