@@ -35,8 +35,8 @@
                 UIAction { [weak self] _ in self?.list.beginLoadingMore() }, for: .touchUpInside)
             options.configuration?.image = UIImage(systemName: "ellipsis.circle")
             options.showsMenuAsPrimaryAction = true
-            options.widthAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
-            refresh.widthAnchor.constraint(equalTo: more.widthAnchor).isActive = true
+            refresh.accessibilityIdentifier = "list.refresh.reload"
+            more.accessibilityIdentifier = "list.refresh.more"
             status.numberOfLines = 0
             status.textAlignment = .center
             list.accessibilityIdentifier = "list.refresh"
@@ -53,6 +53,8 @@
             let width = stack.widthAnchor.constraint(equalTo: area.widthAnchor, constant: -32)
             width.priority = .defaultHigh
             NSLayoutConstraint.activate([
+                options.widthAnchor.constraint(greaterThanOrEqualToConstant: 44),
+                refresh.widthAnchor.constraint(equalTo: more.widthAnchor),
                 width, stack.widthAnchor.constraint(lessThanOrEqualToConstant: 720),
                 stack.centerXAnchor.constraint(equalTo: area.centerXAnchor),
                 stack.topAnchor.constraint(equalTo: area.topAnchor, constant: 12),

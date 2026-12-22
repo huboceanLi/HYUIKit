@@ -96,6 +96,20 @@
             XCTAssertTrue(play.superview?.isHidden == false)
         }
 
+        func testRefreshListLoadsBeforePresentationAndLaysOutEqualButtons() throws {
+            let page = RefreshListGallery()
+            // 缩放转场在页面入栈前就会访问目标视图。
+            page.loadViewIfNeeded()
+            let window = try present(page)
+            defer { window.isHidden = true }
+            let refresh = try XCTUnwrap(find("list.refresh.reload", in: page.view) as? UIButton)
+            let more = try XCTUnwrap(find("list.refresh.more", in: page.view) as? UIButton)
+            XCTAssertGreaterThan(refresh.bounds.width, 0)
+            XCTAssertEqual(refresh.bounds.width, more.bounds.width, accuracy: 0.5)
+            let list = try XCTUnwrap(find("list.refresh", in: page.view))
+            XCTAssertGreaterThan(list.bounds.height, 0)
+        }
+
         func testReorderInheritsWindowAndKeepsMode() throws {
             let page = ReorderListGallery()
             let context = HYDesignContext(localization: .init("en"))
