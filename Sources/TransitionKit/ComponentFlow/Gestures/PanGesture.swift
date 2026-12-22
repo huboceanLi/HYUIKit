@@ -49,7 +49,7 @@ extension Gesture {
         }
 
         override func update(gesture: UIGestureRecognizer) {
-            (gesture as! Impl).action = action
+            (gesture as? Impl)?.action = action
         }
     }
 

@@ -132,29 +132,6 @@ protocol HYListViewAccessibilityFocusableNode: AnyObject {
     func accessibilityElementDidBecomeFocused()
 }
 
-/// 当前屏幕一个物理像素对应的点数，用于滚动速度取整。
-let hyListViewScreenPixel = 1.0 / UIScreen.main.scale
-
-/// 将点值向下对齐到当前屏幕物理像素。
-///
-/// 使用示例：`let value = hyListViewFloorToScreenPixels(offset)`。
-///
-/// - Parameter value: 需要对齐的点值。
-/// - Returns: 不大于输入值的物理像素边界。
-func hyListViewFloorToScreenPixels(_ value: CGFloat) -> CGFloat {
-    floor(value * UIScreen.main.scale) / UIScreen.main.scale
-}
-
-/// 将点值向上对齐到当前屏幕物理像素。
-///
-/// 使用示例：`let value = hyListViewCeilToScreenPixels(offset)`。
-///
-/// - Parameter value: 需要对齐的点值。
-/// - Returns: 不小于输入值的物理像素边界。
-func hyListViewCeilToScreenPixels(_ value: CGFloat) -> CGFloat {
-    ceil(value * UIScreen.main.scale) / UIScreen.main.scale
-}
-
 /// 求三次贝塞尔曲线在指定横坐标处的纵坐标。
 ///
 /// 使用示例：`let progress = hyListViewBezierPoint(0.42, 0, 0.58, 1, 0.5)`。

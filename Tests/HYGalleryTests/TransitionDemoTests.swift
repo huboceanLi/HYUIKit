@@ -1,11 +1,20 @@
 #if DEBUG && canImport(TransitionKit) && canImport(HYUIListView)
     import HYUIDesign
+    import TransitionKit
+    import UIKitExtensions
     import UIKit
     import XCTest
     @testable import HYGallery
 
     @MainActor
     final class TransitionDemoTests: XCTestCase {
+        func testCombinedPodsKeepRectangleCenterReadableAndWritable() {
+            var rect = CGRect(x: 20, y: 40, width: 60, height: 80)
+            XCTAssertEqual(rect.center, CGPoint(x: 50, y: 80))
+            rect.center = .zero
+            XCTAssertEqual(rect.origin, CGPoint(x: -30, y: -40))
+        }
+
         func testOrbitCanScrubPauseAndReset() throws {
             let page = OrbitTransitionGallery()
             let context = HYDesignContext(localization: .init("zh-Hans"))
@@ -85,6 +94,28 @@
             next.sendActions(for: .primaryActionTriggered)
             XCTAssertFalse(sleeve.image === firstCover)
             XCTAssertTrue(play.superview?.isHidden == false)
+        }
+
+        func testRefreshListLoadsBeforePresentationAndLaysOutEqualButtons() throws {
+            let page = RefreshListGallery()
+            // 缩放转场在页面入栈前就会访问目标视图。
+            page.loadViewIfNeeded()
+            let window = try present(page)
+            defer { window.isHidden = true }
+            let refresh = try XCTUnwrap(find("list.refresh.reload", in: page.view) as? UIButton)
+            let more = try XCTUnwrap(find("list.refresh.more", in: page.view) as? UIButton)
+            XCTAssertGreaterThan(refresh.bounds.width, 0)
+            XCTAssertEqual(refresh.bounds.width, more.bounds.width, accuracy: 0.5)
+            let list = try XCTUnwrap(find("list.refresh", in: page.view))
+            XCTAssertGreaterThan(list.bounds.height, 0)
+            for direction: UISemanticContentAttribute in [.forceLeftToRight, .forceRightToLeft] {
+                page.view.semanticContentAttribute = direction
+                page.view.setNeedsLayout()
+                page.view.layoutIfNeeded()
+                XCTAssertEqual(refresh.frame.minX < more.frame.minX, direction == .forceLeftToRight)
+                XCTAssertFalse(refresh.frame.intersects(more.frame))
+                XCTAssertLessThanOrEqual(more.frame.maxY, list.frame.minY)
+            }
         }
 
         func testReorderInheritsWindowAndKeepsMode() throws {

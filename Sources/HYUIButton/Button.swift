@@ -1,5 +1,6 @@
 import UIKit
 @_exported import HYUIDesign
+@_exported import HYUIBadge
 
 /// 使用页面设计快照的原生按钮。支持多行标题、图文排列和居中加载。
 @MainActor
@@ -8,6 +9,25 @@ public final class HYButton: UIButton {
 
     /// 横排随书写方向镜像。只有图片和文字同时存在时才保留间距。
     public enum ImagePosition { case leading, trailing, top, bottom }
+
+    /// 保留 HYButton.Badge 的调用方式，与独立角标共用状态定义。
+    public typealias Badge = HYBadgeView.Badge
+
+    /// 默认无角标。显示在按钮顶部末端，不改变按钮尺寸。加载时暂时隐藏，点击不会自动清除。
+    /// 可见按钮的数字切换自动滚动。列表复用时可用 UIView.performWithoutAnimation 直接赋值。
+    public var badge: Badge = .none {
+        didSet { updateBadge() }
+    }
+
+    /// 将未读状态合并到原有读屏值，保留宿主的按钮名称和自定义值。
+    public override var accessibilityValue: String? {
+        get {
+            guard !loading, let badgeValue = badgeView?.accessibilityLabel else { return super.accessibilityValue }
+            guard let value = super.accessibilityValue, !value.isEmpty else { return badgeValue }
+            return value + ", " + badgeValue
+        }
+        set { super.accessibilityValue = newValue }
+    }
 
     /// 拖出、重新进入及取消触摸时，按 UIKit 的实际高亮状态通知宿主。
     public var onHighlight: ((Bool) -> Void)?
@@ -39,6 +59,7 @@ public final class HYButton: UIButton {
                 setNeedsUpdateConfiguration()
             }
             updateContentVisibility()
+            if badgeView != nil { setNeedsLayout() }
         }
     }
 
@@ -62,6 +83,8 @@ public final class HYButton: UIButton {
     private var requestedEnabled = true
     private var previousAutomaticUpdates = true
     private var indicator: UIView?
+    private var badgeView: HYBadgeView?
+    private var badgeContext: HYDesignContext?
     private let rotationKey = "HYButton.rotation"
 
     /// 创建文字按钮。主操作和危险操作使用强调色，次要和取消使用中性底色。
@@ -97,13 +120,20 @@ public final class HYButton: UIButton {
         bind(to: context, title: title)
     }
 
-    public func bind(to context: HYDesignContext, title: String, accessibilityLabel: String? = nil) {
+    /// 跟随配置源更新标题、角标、读屏名称和加载动效。重新绑定保留当前的提交状态。
+    public func bind(
+        to context: HYDesignContext, title: String, accessibilityLabel: String? = nil
+    ) {
+        badgeContext = context
+        badgeView?.bind(to: context)
         context.bind(self, key: "HYButton") { button, snapshot, _ in
+            let motionChanged = button.design.animation.enabled != snapshot.design.animation.enabled
             button.design = snapshot.design
             snapshot.apply(to: button)
             button.minimumHeight.constant = snapshot.design.components.button.height
             button.accessibilityLabel = snapshot.text(accessibilityLabel ?? title)
             button.applyStyle(title: snapshot.text(title))
+            if motionChanged { button.updateMotion() }
             button.invalidateIntrinsicContentSize()
         }
     }
@@ -199,6 +229,28 @@ public final class HYButton: UIButton {
         configuration = style
     }
 
+    private func updateBadge() {
+        if badgeView == nil, badge.isVisible {
+            let view = HYBadgeView(design: design, context: badgeContext)
+            view.accessibilityIdentifier = "HYButton.badge"
+            view.accessibilityElementsHidden = true
+            view.isHidden = loading
+            addSubview(view)
+            badgeView = view
+        }
+        badgeView?.setBadge(badge, animated: !isHidden && !bounds.isEmpty && !loading)
+        layoutBadge()
+    }
+
+    private func layoutBadge() {
+        guard let badgeView, !badgeView.isHidden else { return }
+        let rtl = effectiveUserInterfaceLayoutDirection == .rightToLeft
+        let inset = badgeView.bounds.width / 2 + 2
+        badgeView.center = CGPoint(x: rtl ? bounds.minX + inset : bounds.maxX - inset,
+                                   y: bounds.minY + (clipsToBounds ? badgeView.bounds.height / 2 : 4))
+        if subviews.last !== badgeView { bringSubviewToFront(badgeView) }
+    }
+
     private func showIndicator() {
         let view: UIView
         if let image = HYDesign.buttonLoadingImage(scale: traitCollection.displayScale) {
@@ -223,8 +275,8 @@ public final class HYButton: UIButton {
     }
 
     @objc private func updateMotion() {
-        guard let indicator else { return }
         let animate = design.animation.enabled && !UIAccessibility.isReduceMotionEnabled
+        guard let indicator else { return }
         if let spinner = indicator as? UIActivityIndicatorView {
             spinner.color = indicator.tintColor
             if animate { spinner.startAnimating() } else { spinner.stopAnimating() }
@@ -246,11 +298,13 @@ public final class HYButton: UIButton {
         titleLabel?.alpha = opacity
         subtitleLabel?.alpha = opacity
         imageView?.alpha = opacity
+        badgeView?.isHidden = loading
     }
 
     public override func layoutSubviews() {
         super.layoutSubviews()
         hyRefreshDesignContext()
+        layoutBadge()
         guard let indicator else { return }
         updateContentVisibility()
         indicator.center = CGPoint(x: bounds.midX, y: bounds.midY)

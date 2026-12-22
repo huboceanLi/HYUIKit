@@ -393,6 +393,9 @@ open class HYListViewNode: ASDisplayNode, HYListViewProtocol {
     public final var visibleBottomContentOffsetChanged: (HYListViewVisibleContentOffset) -> Void = {
         _ in
     }
+    // 只报告用户拖动和随后的惯性滚动，排除布局、事务定位和拖动排序的位移。
+    var onUserScroll: ((CGFloat) -> Void)?
+
     /// 开始拖动时通知宿主，可在此取消自定义上下文手势。
     public final var beganInteractiveDragging: (CGPoint) -> Void = { _ in }
     public final var endedInteractiveDragging: (CGPoint) -> Void = { _ in }
@@ -1017,8 +1020,10 @@ open class HYListViewNode: ASDisplayNode, HYListViewProtocol {
             strongSelf.accumulatedTransferVelocityOffset += currentVelocity
             let signFactor: CGFloat =
                 strongSelf.accumulatedTransferVelocityOffset >= 0.0 ? 1.0 : -1.0
+            // 同一窗口可能移到不同倍率的显示器，滚动和指示器都按当前视图对齐。
+            let scale = max(1, strongSelf.view.traitCollection.displayScale)
             let remainder = abs(strongSelf.accumulatedTransferVelocityOffset).remainder(
-                dividingBy: hyListViewScreenPixel)
+                dividingBy: 1 / scale)
             var currentOffset = strongSelf.scroller.contentOffset
             let addedDela = strongSelf.accumulatedTransferVelocityOffset - remainder * signFactor
             currentOffset.y += addedDela
@@ -1040,7 +1045,7 @@ open class HYListViewNode: ASDisplayNode, HYListViewProtocol {
                 strongSelf.decelerationAnimator = nil
             }
             var contentOffset = strongSelf.scroller.contentOffset
-            contentOffset.y = hyListViewFloorToScreenPixels(currentOffset.y)
+            contentOffset.y = floor(currentOffset.y * scale) / scale
             strongSelf.scroller.setContentOffset(contentOffset, animated: false)
         })
         self.decelerationAnimator?.isPaused = false
@@ -1049,8 +1054,10 @@ open class HYListViewNode: ASDisplayNode, HYListViewProtocol {
     public var defaultToSynchronousTransactionWhileScrolling: Bool = false
 
     @objc public func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        let coasting = self.isDeceleratingAfterTracking && scrollView.isDecelerating
         self.updateScrollViewDidScroll(
-            scrollView, synchronous: self.defaultToSynchronousTransactionWhileScrolling)
+            scrollView, synchronous: self.defaultToSynchronousTransactionWhileScrolling,
+            userScroll: self.isDragging || coasting)
         scrollView.fixScrollDisplayLink()
     }
 
@@ -1059,7 +1066,9 @@ open class HYListViewNode: ASDisplayNode, HYListViewProtocol {
 
     private var ignoreNextScrollAdjustment: Bool = false
 
-    private func updateScrollViewDidScroll(_ scrollView: UIScrollView, synchronous: Bool) {
+    private func updateScrollViewDidScroll(
+        _ scrollView: UIScrollView, synchronous: Bool, userScroll: Bool = false
+    ) {
         if self.ignoreScrollingEvents || scroller !== self.scroller {
             return
         }
@@ -1120,6 +1129,7 @@ open class HYListViewNode: ASDisplayNode, HYListViewProtocol {
         self.updateVisibleItemRange()
         self.updateItemNodesVisibilities(onlyPositive: false)
         self.onContentsUpdated?(.immediate)
+        if userScroll { self.onUserScroll?(deltaY) }
     }
 
     private func calculateAdditionalTopInverseInset() -> CGFloat {
@@ -5903,10 +5913,11 @@ open class HYListViewNode: ASDisplayNode, HYListViewProtocol {
                     self.visibleSize.height - self.scrollIndicatorInsets.bottom - indicatorTopInset
                     - indicatorBottomInset - indicatorHeight
 
-                let indicatorOffset = hyListViewCeilToScreenPixels(
+                let scale = max(1, self.view.traitCollection.displayScale)
+                let position =
                     upperBound * (1.0 - approximateScrollingProgress)
-                        + lowerBound * approximateScrollingProgress
-                )
+                    + lowerBound * approximateScrollingProgress
+                let indicatorOffset = ceil(position * scale) / scale
 
                 var indicatorFrame = CGRect(
                     origin: CGPoint(

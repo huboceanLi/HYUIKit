@@ -1,0 +1,98 @@
+#if DEBUG && canImport(HYUIListView)
+    import HYUIDesign
+    import UIKit
+    import XCTest
+
+    @testable import HYGallery
+
+    @MainActor
+    final class GalleryFrameTests: XCTestCase {
+        func testListPagesKeepTheirContentWhenResized() throws {
+            let design = try HYDesign.defaults()
+            var style = ReadingStyle()
+            style.layout = .grouped
+            let pages: [(UIViewController, String)] = [
+                (ListViewGallery(design: design), "list.articles"),
+                (
+                    ListStyleController(style: style, design: design, onChange: { _ in }),
+                    "list.styles"
+                ),
+                (ReorderListGallery(), "list.reorder"),
+                (GroupedReorderListGallery(design: design), "list.groupedReorder"),
+                (SegmentedListGallery(design: design), "list.segments"),
+                (ProfileListGallery(design: design), "list.profile"),
+                (RefreshListGallery(), "list.refresh"),
+            ]
+            for (page, identifier) in pages {
+                page.loadViewIfNeeded()
+                let list = try XCTUnwrap(
+                    page.view.subviews.first { $0.accessibilityIdentifier == identifier })
+                for size in [
+                    CGSize(width: 1024, height: 700), CGSize(width: 320, height: 540),
+                    CGSize(width: 650, height: 320), CGSize(width: 1024, height: 700),
+                ] {
+                    page.view.frame = CGRect(origin: .zero, size: size)
+                    page.view.setNeedsLayout()
+                    page.view.layoutIfNeeded()
+                    XCTAssertTrue(list.superview === page.view, identifier)
+                    XCTAssertTrue(list.translatesAutoresizingMaskIntoConstraints, identifier)
+                    XCTAssertGreaterThan(list.bounds.height, 0, identifier)
+                    XCTAssertGreaterThan(list.bounds.width, 0, identifier)
+                    XCTAssertTrue(page.view.bounds.contains(list.frame), identifier)
+                    XCTAssertEqual(list.center.x, page.view.bounds.midX, accuracy: 0.5, identifier)
+                }
+            }
+        }
+
+        func testActionRowWrapsAndRestoresReadingDirection() {
+            let left = UIButton(type: .system)
+            let right = UIButton(type: .system)
+            left.setTitle("Start playback", for: .normal)
+            right.setTitle("Close player", for: .normal)
+            let row = GalleryActionRow([left, right])
+            for width: CGFloat in [600, 120, 600] {
+                row.semanticContentAttribute = .forceRightToLeft
+                let size = row.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
+                row.frame = CGRect(origin: .zero, size: size)
+                row.layoutIfNeeded()
+                XCTAssertTrue(row.bounds.contains(left.frame))
+                XCTAssertTrue(row.bounds.contains(right.frame))
+                XCTAssertFalse(left.frame.intersects(right.frame))
+                if width == 120
+                    || row.traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+                {
+                    XCTAssertLessThan(left.frame.maxY, right.frame.minY)
+                } else {
+                    XCTAssertGreaterThan(left.frame.minX, right.frame.maxX)
+                }
+            }
+        }
+
+        #if canImport(TransitionKit)
+            func testManualTransitionKeepsProgressWhenWindowNarrows() throws {
+                let page = TransitionGallery()
+                page.view.frame = CGRect(x: 0, y: 0, width: 960, height: 640)
+                page.view.layoutIfNeeded()
+                let scroll = try XCTUnwrap(
+                    page.view.subviews.compactMap { $0 as? UIScrollView }.first)
+                let pickers = scroll.subviews.compactMap { $0 as? UIScrollView }.flatMap {
+                    $0.subviews
+                }
+                let picker = try XCTUnwrap(
+                    pickers.first { $0.accessibilityIdentifier == "scenePicker" }
+                        as? UISegmentedControl)
+                let slider = try XCTUnwrap(scroll.subviews.compactMap { $0 as? UISlider }.first)
+                picker.selectedSegmentIndex = 3
+                picker.sendActions(for: .valueChanged)
+                slider.value = 0.42
+                slider.sendActions(for: .valueChanged)
+                page.view.frame.size = CGSize(width: 320, height: 460)
+                page.view.layoutIfNeeded()
+                XCTAssertEqual(slider.value, 0.42, accuracy: 0.001)
+                XCTAssertFalse(slider.isHidden)
+                XCTAssertGreaterThan(scroll.contentSize.height, scroll.bounds.height)
+                XCTAssertEqual(scroll.contentSize.width, scroll.bounds.width)
+            }
+        #endif
+    }
+#endif

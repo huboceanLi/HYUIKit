@@ -4,6 +4,91 @@ import HYUIButton
 
 final class ButtonTests: XCTestCase {
     @MainActor
+    func testBadgeVisibilityCountAndAccessibility() throws {
+        let context = HYDesignContext(localization: .init("en"))
+        var taps = 0
+        let button = HYButton("Messages", context: context) { taps += 1 }
+        button.frame = CGRect(x: 0, y: 0, width: 160, height: 48)
+        button.accessibilityValue = "Work"
+        let size = button.intrinsicContentSize
+        func badges() -> [HYBadgeView] {
+            button.subviews.compactMap { $0 as? HYBadgeView }
+        }
+        XCTAssertEqual(button.badge, .none)
+        XCTAssertTrue(badges().isEmpty)
+        button.badge = .dot
+        button.layoutIfNeeded()
+        let bubble = try XCTUnwrap(badges().first)
+        XCTAssertEqual(bubble.badge, .dot)
+        XCTAssertEqual(bubble.bounds.width, bubble.bounds.height)
+        XCTAssertFalse(bubble.isUserInteractionEnabled)
+        XCTAssertTrue(bubble.accessibilityElementsHidden)
+        XCTAssertEqual(button.accessibilityLabel, "Messages")
+        XCTAssertEqual(button.accessibilityValue, "Work, Unread")
+        XCTAssertGreaterThan(bubble.center.x, button.bounds.midX)
+
+        for count in [1, 9, 10, 99, 100, Int.max] {
+            button.badge = .count(count)
+            button.layoutIfNeeded()
+            XCTAssertEqual(badges().count, 1)
+            XCTAssertTrue(badges().first === bubble)
+            XCTAssertEqual(bubble.badge, .count(count))
+            XCTAssertEqual(bubble.bounds.size, bubble.intrinsicContentSize)
+            XCTAssertEqual(button.accessibilityValue, "Work, Unread \(count)")
+            XCTAssertEqual(button.intrinsicContentSize, size)
+        }
+        button.sendActions(for: .touchUpInside)
+        XCTAssertEqual(taps, 1)
+        XCTAssertEqual(button.badge, .count(Int.max))
+        for hidden in [HYButton.Badge.count(0), .count(-1), .none] {
+            button.badge = .dot
+            button.badge = hidden
+            XCTAssertEqual(bubble.intrinsicContentSize, .zero)
+            XCTAssertEqual(button.accessibilityValue, "Work")
+        }
+    }
+
+    @MainActor
+    func testBadgeInheritsDirectionAndRestoresLatestCountAfterLoading() throws {
+        let context = HYDesignContext(localization: .init("en"))
+        let parent = UIView()
+        parent.hyDesignContext = context
+        let button = HYButton(image: try XCTUnwrap(UIImage(systemName: "bell")), accessibilityLabel: "Bell") {}
+        button.frame = CGRect(x: 0, y: 0, width: 48, height: 48)
+        parent.addSubview(button)
+        button.badge = .count(3)
+        button.layoutIfNeeded()
+        let bubble = try XCTUnwrap(button.subviews.compactMap { $0 as? HYBadgeView }.first)
+        let inset = button.bounds.maxX - bubble.frame.maxX
+        button.loading = true
+        XCTAssertTrue(bubble.isHidden)
+        button.badge = .count(128)
+        let theme = try HYDesign.load(overrides: Data(##"{"colors":{"Error_1":{"light":"#A01234"}}}"##.utf8))
+        context.update {
+            $0.theme = theme
+            $0.fontScale = 2
+            $0.localization = .init("ar", strings: ["Bell": "جرس", "hy.status.unread": "غير مقروء"])
+        }
+        XCTAssertTrue(bubble.isHidden)
+        XCTAssertNotEqual(button.accessibilityValue, "غير مقروء 128")
+        button.loading = false
+        button.bounds.size.width = 96
+        button.layoutIfNeeded()
+        XCTAssertFalse(bubble.isHidden)
+        XCTAssertEqual(bubble.badge, .count(128))
+        let light = UITraitCollection(userInterfaceStyle: .light)
+        let content = try XCTUnwrap(bubble.subviews.first)
+        XCTAssertEqual(content.backgroundColor?.resolvedColor(with: light), theme.color(.destructive).resolvedColor(with: light))
+        XCTAssertEqual(button.accessibilityLabel, "جرس")
+        XCTAssertEqual(button.accessibilityValue, "غير مقروء 128")
+        XCTAssertEqual(bubble.frame.minX, inset, accuracy: 0.5)
+        button.loading = true
+        button.badge = .none
+        button.loading = false
+        XCTAssertEqual(bubble.intrinsicContentSize, .zero)
+    }
+
+    @MainActor
     func testOriginalInitializerAndLoadingGate() {
         var taps = 0
         let button = HYButton("保存") { taps += 1 }
@@ -111,6 +196,33 @@ final class ButtonTests: XCTestCase {
         XCTAssertEqual(button.configuration?.title, "收藏")
         button.loading = false
         XCTAssertTrue(button.automaticallyUpdatesConfiguration)
+        XCTAssertTrue(button.isEnabled)
+    }
+
+    @MainActor
+    func testLoadingTracksLiveMotionChangesWithoutReplacingIndicator() throws {
+        let enabled = try HYDesign.load(overrides: Data(#"{"animation":{"enabled":true}}"#.utf8))
+        let disabled = try HYDesign.load(overrides: Data(#"{"animation":{"enabled":false}}"#.utf8))
+        let context = HYDesignContext(design: enabled)
+        let button = HYButton("提交", context: context) {}
+        button.loading = true
+        let ring = try XCTUnwrap(
+            button.subviews.first { $0.accessibilityIdentifier == "HYButton.loading" })
+        let key = "HYButton.rotation"
+        if !UIAccessibility.isReduceMotionEnabled {
+            XCTAssertNotNil(ring.layer.animation(forKey: key))
+        }
+        context.update { $0.theme = disabled }
+        XCTAssertNil(ring.layer.animation(forKey: key))
+        XCTAssertFalse(button.isEnabled)
+        context.update { $0.theme = nil }
+        XCTAssertEqual(
+            ring.layer.animation(forKey: key) != nil, !UIAccessibility.isReduceMotionEnabled)
+        XCTAssertTrue(ring.superview === button)
+        XCTAssertEqual(
+            button.subviews.filter { $0.accessibilityIdentifier == "HYButton.loading" }.count, 1)
+        button.loading = false
+        XCTAssertNil(ring.layer.animation(forKey: key))
         XCTAssertTrue(button.isEnabled)
     }
 

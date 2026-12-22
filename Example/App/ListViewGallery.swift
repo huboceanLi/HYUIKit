@@ -106,29 +106,10 @@
             empty.adjustsFontForContentSizeCategory = true
             list.accessibilityIdentifier = "list.articles"
 
-            let area = HYContentArea(in: view)
-            for child in [filter, summary, list, empty] {
-                child.translatesAutoresizingMaskIntoConstraints = false
-                view.addSubview(child)
-            }
-            let width = list.widthAnchor.constraint(equalTo: area.widthAnchor)
-            width.priority = .defaultHigh
-            NSLayoutConstraint.activate([
-                list.centerXAnchor.constraint(equalTo: area.centerXAnchor),
-                list.widthAnchor.constraint(lessThanOrEqualToConstant: 760),
-                width,
-                filter.topAnchor.constraint(equalTo: area.topAnchor, constant: 8),
-                filter.leadingAnchor.constraint(equalTo: list.leadingAnchor, constant: 16),
-                filter.trailingAnchor.constraint(equalTo: list.trailingAnchor, constant: -16),
-                summary.topAnchor.constraint(equalTo: filter.bottomAnchor, constant: 12),
-                summary.leadingAnchor.constraint(equalTo: filter.leadingAnchor),
-                summary.trailingAnchor.constraint(equalTo: filter.trailingAnchor),
-                list.topAnchor.constraint(equalTo: summary.bottomAnchor, constant: 8),
-                list.bottomAnchor.constraint(equalTo: area.bottomAnchor),
-                empty.centerYAnchor.constraint(equalTo: list.centerYAnchor),
-                empty.leadingAnchor.constraint(equalTo: filter.leadingAnchor),
-                empty.trailingAnchor.constraint(equalTo: filter.trailingAnchor),
-            ])
+            view.addSubview(filter)
+            view.addSubview(summary)
+            view.addSubview(list)
+            view.addSubview(empty)
             list.hyDesignSource().bind(self, key: "readingList") { page, snapshot, _ in
                 page.design = snapshot.design
                 snapshot.apply(to: page.view)
@@ -142,6 +123,21 @@
                 page.list.invalidatePresentation()
                 page.refresh()
             }
+        }
+
+        override func viewDidLayoutSubviews() {
+            super.viewDidLayoutSubviews()
+            let area = GalleryLayout.content(in: view, maxWidth: 760, horizontal: 0, vertical: 0)
+            let width = max(0, area.width - 32)
+            let x = area.midX - width / 2
+            filter.frame = CGRect(
+                x: x, y: area.minY + 8, width: width, height: filter.intrinsicContentSize.height)
+            let top = min(area.maxY, filter.frame.maxY + 12)
+            let height = min((area.maxY - top) / 2, GalleryLayout.height(of: summary, width: width))
+            summary.frame = CGRect(x: x, y: top, width: width, height: height)
+            let y = min(area.maxY, summary.frame.maxY + 8)
+            list.frame = CGRect(x: area.minX, y: y, width: area.width, height: area.maxY - y)
+            empty.frame = CGRect(x: x, y: y, width: width, height: list.bounds.height)
         }
 
         override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
@@ -190,10 +186,11 @@
             summary.text = "\(visible.count) 篇  ·  \(style.layout.title)  ·  \(hint)"
             empty.text = articles.isEmpty ? "清单为空，请从右上角添加文章" : (selected == 1 ? "已全部读完" : "还没有已读文章")
             empty.isHidden = !visible.isEmpty
+            view.setNeedsLayout()
         }
 
         private func rows(for visible: [Article]) -> [Row] {
-            let height = max(44, ceil(style.rowHeight(in: traitCollection) * design.font.appScale))
+            let height = style.rowHeight(design: design)
             guard style.layout == .grouped else {
                 return visible.map {
                     Row(
@@ -383,7 +380,7 @@
             private let headline = UILabel()
             private let detail = UILabel()
             private let mark = UIImageView()
-            private let card = UIStackView()
+            private let card = UIView()
             private let separator = UIView()
             private var rowID: Row.ID?
             private var inset: CGFloat = 0
@@ -392,28 +389,13 @@
             init(onTap: @escaping (Row.ID) -> Void) {
                 super.init(frame: .zero)
                 isPointerInteractionEnabled = true
-                let copy = UIStackView(arrangedSubviews: [headline, detail])
-                copy.axis = .vertical
-                copy.spacing = 4
                 headline.font = .preferredFont(forTextStyle: .headline)
                 detail.font = .preferredFont(forTextStyle: .subheadline)
                 headline.adjustsFontForContentSizeCategory = true
                 detail.adjustsFontForContentSizeCategory = true
                 icon.contentMode = .scaleAspectFit
                 mark.contentMode = .scaleAspectFit
-                for image in [icon, mark] {
-                    // 图标隐藏时，UIStackView 会临时把宽度约束为零。
-                    let width = image.widthAnchor.constraint(equalToConstant: 24)
-                    width.priority = UILayoutPriority(999)
-                    width.isActive = true
-                }
-                card.addArrangedSubview(icon)
-                card.addArrangedSubview(copy)
-                card.addArrangedSubview(mark)
-                card.spacing = 14
-                card.alignment = .center
-                card.isLayoutMarginsRelativeArrangement = true
-                card.directionalLayoutMargins = .init(top: 0, leading: 16, bottom: 0, trailing: 16)
+                for child in [icon, headline, detail, mark] { card.addSubview(child) }
                 card.isUserInteractionEnabled = false
                 card.layer.cornerCurve = .continuous
                 addSubview(card)
@@ -435,7 +417,28 @@
 
             override func layoutSubviews() {
                 super.layoutSubviews()
-                card.frame = bounds.insetBy(dx: inset, dy: verticalInset)
+                card.frame = bounds.insetBy(
+                    dx: min(inset, bounds.width / 2), dy: min(verticalInset, bounds.height / 2))
+                let rtl = effectiveUserInterfaceLayoutDirection == .rightToLeft
+                let content = card.bounds.insetBy(dx: min(16, card.bounds.width / 2), dy: 0)
+                let side = min(24, content.width / 3, content.height)
+                let iconX = rtl ? content.maxX - side : content.minX
+                let markX = rtl ? content.minX : content.maxX - side
+                let imageY = content.midY - side / 2
+                icon.frame = CGRect(x: iconX, y: imageY, width: side, height: side)
+                mark.frame = CGRect(x: markX, y: imageY, width: side, height: side)
+
+                let leading = icon.isHidden ? 0 : side + 14
+                let trailing = side + 14
+                let x = content.minX + (rtl ? trailing : leading)
+                let width = max(0, content.width - leading - trailing)
+                let titleHeight = ceil(headline.font.lineHeight)
+                let detailHeight = detail.isHidden ? 0 : ceil(detail.font.lineHeight)
+                let gap: CGFloat = detail.isHidden ? 0 : 4
+                let y = floor((content.height - titleHeight - gap - detailHeight) / 2)
+                headline.frame = CGRect(x: x, y: y, width: width, height: titleHeight)
+                detail.frame = CGRect(
+                    x: x, y: headline.frame.maxY + gap, width: width, height: detailHeight)
                 let pixel = 1 / max(1, traitCollection.displayScale)
                 let margin = inset + 16
                 separator.frame = CGRect(

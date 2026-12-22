@@ -36,7 +36,11 @@ HYGallery 可独立运行。首页按设计系统、反馈组件、列表组件�
 
 进入「基础组件 → HYKeyboard」打开[手机号登录示例](Example/App/KeyboardGallery.swift)。从灰色 Continue 向下拖过键盘上沿，再向上拉回。输入数字后可用同样的手势检查是否误触提交。
 
+进入「基础组件 → HYBadgeView」打开[独立角标示例](Example/App/BadgeGallery.swift)。切换红点和数字，对比普通图标上的角标与列表行末尾的气泡。选择 0 清除，再切回数字。
+
 进入「基础组件 → HYButton」打开[按钮示例](Example/App/ButtonGallery.swift)。按住按钮查看高光，连点提交并切换「允许提交」，确认加载结束后仍遵循开关状态。
+
+在「未读角标」中点铃铛切换红点。切换 1 和 12 对比数字增减时的滚动，选择 128 查看 99+。点消息清零后立即选择新数量，检查新气泡是否保留。打开「消息加载中」后修改数量，关闭开关检查最新角标。
 
 进入「反馈组件 → HYAlert」可体验 [13 个弹窗示例](Example/App/AlertGallery.swift)。在页面顶部切换材质、双按钮排列和遮罩行为，再测试长文、勾选、输入、提交和关闭。
 
@@ -109,6 +113,7 @@ hyui_pods 'HYUIKit'
 # hyui_pods 'HYUIKit/Storage'          # 通过总库仅导出存储模块
 # hyui_pods 'HYUIKit', 'HYUIKit/ListView'  # 默认组件和列表
 # hyui_pods 'HYUIToast'
+# hyui_pods 'HYUIBadge'                # 仅安装角标及设计依赖
 # hyui_pods 'UIKitExtensions'          # 仅安装扩展模块
 # hyui_pods 'HYUIButton', 'HYUIAlert'
 ```
@@ -332,6 +337,25 @@ if let window = view.window {
 
 用 Auto Layout 时优先约束到 `safeAreaLayoutGuide`。安全区可能已经包含系统栏的避让距离，避免重复扣减。使用 HYUIDesign 且需要同时避让键盘时，可使用 `HYViewport.resolve(in: view).frame`。
 
+## HYBadgeView 未读角标
+
+默认总库和 `HYUIKit/Badge` 使用 `import HYUIKit`。单装 `hyui_pods 'HYUIBadge'` 使用 `import HYUIBadge`，可直接用于普通视图、列表或图标。已有总库或按钮的宿主升级后执行一次 `pod install`。
+
+```swift
+let badge = HYBadgeView(.dot)
+let row = UIStackView(arrangedSubviews: [UILabel(), badge])
+row.alignment = .center
+row.spacing = 8
+
+badge.badge = .count(12)                    // 数字变化自动滚动
+badge.setBadge(.count(128), animated: false) // 复用时直接显示 99+
+badge.badge = .none                         // 收起后仍可继续赋值
+```
+
+使用 Auto Layout 时只需约束位置，角标根据内容提供固有尺寸。清零后保留视图及约束，退场结束时固有尺寸归零。叠加在图标上时，可将角标的 `centerXAnchor` 对齐图标的 `trailingAnchor`，`centerYAnchor` 对齐图标的 `topAnchor`。完整布局见[角标示例](Example/App/BadgeGallery.swift)。
+
+默认继承所在视图的主题和语言，也可以传入 `context:` 或固定的 `design:`。数量非正时隐藏，超过 99 显示 99+，VoiceOver 仍读出实际数量。角标与下方的按钮共用同一套样式和动画。
+
 ## Button 按钮
 
 使用 `import HYUIKit` 或单装 `HYUIButton`。已有的文字按钮调用方式不变。升级 Button、Alert 或 Sheet 后，在宿主工程执行一次 `pod install`，让这三个组件共用新的圆环资源包。
@@ -354,6 +378,24 @@ share.loading = false  // 保持禁用，直到宿主再次允许操作
 - `theme.material` 为 `automatic` 或 `glass` 时默认使用胶囊。iOS 26 及以上的主操作和危险操作使用强调玻璃，次要和取消使用普通玻璃。旧系统或开启「降低透明度」时回退到填色。选择 `solid` 或 `blur` 时使用填色和主题圆角。通过 `usesCapsuleShape` 切换胶囊与 `components.button.cornerRadius`。
 - 图片支持 `.leading`、`.trailing`、`.top` 和 `.bottom`，默认间距 8 pt。可调用 `setContentImage(nil)` 移除图片和间距。纯图标使用 `HYButton(image:accessibilityLabel:role:design:action:)`，提供本地化读屏名称。
 - `loading` 期间用 24 pt 圆环替换图文，保留原有尺寸和读屏名称。圆环每秒一圈，关闭动画或开启「减弱动态效果」时静止。请求、重试和结果提示由宿主处理。
+
+### 未读红点与数字气泡
+
+文字、图文和纯图标按钮共用 `badge` 属性。`HYButton.Badge` 是 `HYBadgeView.Badge` 的类型别名，已有调用保持不变。按业务状态选择一种赋值，点击后是否清零由宿主决定。
+
+```swift
+let inbox = HYButton("消息") { /* 打开消息页 */ }
+inbox.badge = .dot         // 只提示有未读
+inbox.badge = .count(12)   // 显示未读数量
+inbox.badge = .count(128)  // 显示 99+，VoiceOver 仍读出 128
+inbox.badge = .none        // 清除角标，默认状态
+```
+
+数量小于等于 0 时隐藏。加载期间暂时隐藏，结束后展示最新状态。角标不占布局空间，不拦截触摸，默认位于右上角，从右到左布局时移到左上角。数字使用固定 12 pt 字号，背景和文字沿用主题的 `destructive`、`onPrimary`。若父容器会裁剪内容，请在按钮上方预留至少 6 pt。
+
+可见按钮直接修改 `badge` 即可触发动效。数字气泡首次出现时淡入并放大至 120% 后回弹，清零时原地缩小。数字增减时，旧数字向上淡出，新数字从下方淡入，气泡同步放大至 110% 后回弹。每段动效持续 0.2 秒。连续显示相同文案（如 100 → 128 都显示 99+）、切换红点、加载中、开启「减弱动态效果」或配置关闭动画时不播放数字滚动。
+
+列表复用或首次绑定时可使用 `UIView.performWithoutAnimation { inbox.badge = .count(12) }` 直接显示最终值。升级本地 Pod 后执行一次 `pod install`，引入角标视图源码。
 
 ## Input 输入框
 
@@ -575,12 +617,13 @@ Toast 直接依赖 Lottie，并通过 HYUIDesign 使用 HYSwiftSignalKit。由 [
 
 | 模块 | 职责 |
 |---|---|
-| HYUIKit | 默认导出七个 UI 子库、Design 和 UIKitExtensions |
+| HYUIKit | 默认导出八个 UI 子库、Design 和 UIKitExtensions |
 | TransitionKit | 可选的视图、节点、分轴和交互式转场 |
 | HYUIStorage | 可选的沙盒存储组件，提供媒体分类、自定义路径、文件读写、空间统计及清理 |
 | UIKitExtensions | 字符串处理、图标渲染与透明度归一化、视图和矩形几何属性、安全区、窗口信息与系统栏高度 |
 | HYUIToast | 图文提示、操作和容器队列，依赖 Design 和 Lottie |
-| HYUIButton、HYUIInput、HYUIKeyboard | 按钮、输入框、键盘联动，各自只依赖 Design |
+| HYUIBadge、HYUIInput、HYUIKeyboard | 未读角标、输入框、键盘联动，各自只依赖 Design |
+| HYUIButton | 按钮及加载状态，依赖 Design 和 Badge |
 | HYUIAlert、HYUISheet | 公用 HYUIOverlay 的卡片、原生操作按钮和提交状态。单装弹窗不引入按钮子库 |
 | HYUINavigation、HYUISheet | 公用 HYUIPresentation 的视图与导航按钮来源，互不依赖 |
 | HYUIDesign | 强类型配置、默认资源、字体、颜色、原生按钮样式和动画参数 |
@@ -638,4 +681,4 @@ HYToast.show("完成", in: view, design: page, duration: 5)
 - `./Scripts/check-pods.sh` 使用本地 CocoaPods 检查单装、组合、总库依赖和资源归属，并复核示例锁文件。
 - `./Scripts/typecheck.sh` 按示例锁文件安装依赖，检查默认组件在 iOS 和 Mac Catalyst 上的模块及示例，以及相应的 iOS 测试源码。选装的列表组件及其测试通过 HYGallery 工作区验证。
 
-在 HYGallery 工作区选择 iOS 模拟器并按 `⌘U`，即可运行 `HYUIKitTests` 中的[设计测试](Tests/HYDesignTests/DesignTests.swift)、[Button 测试](Tests/HYUIButtonTests/ButtonTests.swift)、[Input 测试](Tests/HYUIInputTests/InputTests.swift)、[Navigation 测试](Tests/HYUINavigationTests/NavigationTests.swift)、[Keyboard 测试](Tests/HYUIKeyboardTests/KeyboardTests.swift)、[Alert 测试](Tests/HYUIAlertTests/AlertTests.swift)、[Sheet 测试](Tests/HYUISheetTests/SheetTests.swift)、[列表测试](Tests/HYUIListViewTests) 和 [Toast 测试](Tests/HYUIToastTests/ToastTests.swift)。最终仍需在运行环境确认资源查找、转场、辅助功能、横竖屏和多窗口效果。
+在 HYGallery 工作区选择 iOS 模拟器并按 `⌘U`，即可运行 `HYUIKitTests` 中的[设计测试](Tests/HYDesignTests/DesignTests.swift)、[Badge 测试](Tests/HYUIBadgeTests/BadgeTests.swift)、[Button 测试](Tests/HYUIButtonTests/ButtonTests.swift)、[Input 测试](Tests/HYUIInputTests/InputTests.swift)、[Navigation 测试](Tests/HYUINavigationTests/NavigationTests.swift)、[Keyboard 测试](Tests/HYUIKeyboardTests/KeyboardTests.swift)、[Alert 测试](Tests/HYUIAlertTests/AlertTests.swift)、[Sheet 测试](Tests/HYUISheetTests/SheetTests.swift)、[列表测试](Tests/HYUIListViewTests) 和 [Toast 测试](Tests/HYUIToastTests/ToastTests.swift)。最终仍需在运行环境确认资源查找、转场、辅助功能、横竖屏和多窗口效果。

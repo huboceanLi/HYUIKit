@@ -1,6 +1,7 @@
 import XCTest
 import UIKit
 import HYUIAlert
+@testable import HYUIOverlay
 
 /// 只拦截系统展示动画，弹窗构建、按钮和异步任务均使用真实实现。
 private final class AlertHost: UIViewController {
@@ -40,12 +41,42 @@ final class AlertTests: XCTestCase {
             $0.localization = .init("en", strings: ["标题": "Title", "保存": "Save", "同意": "Agree"])
         }
         XCTAssertEqual(button.configuration?.title, "Save")
+        XCTAssertEqual(button.accessibilityLabel, "Save")
         XCTAssertFalse(button.isEnabled)
         XCTAssertEqual(box.accessibilityLabel, "Agree")
         XCTAssertTrue(descendants(card.view).contains { ($0 as? UILabel)?.text == "Title" })
         XCTAssertTrue(box.isDescendant(of: card.view))
         host.view.hyDesignContext = HYDesignContext(localization: .init("fr", strings: ["同意": "Accepter"]))
         XCTAssertEqual(box.accessibilityLabel, "Accepter")
+    }
+
+    @MainActor
+    func testFailureAnnouncesCurrentTranslationOnce() async throws {
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        let host = host(in: window)
+        let context = HYDesignContext(localization: .init("en", strings: ["error.retry": "Retry"]))
+        let action = HYAction("提交", role: .primary, behavior: .submit { "error.retry" })
+        let card = try XCTUnwrap(HYAlert.show(from: host, context: context, actions: [action]))
+        let views = descendants(card.view)
+        let submit = try XCTUnwrap(
+            views.first { $0.accessibilityIdentifier == "HYOverlay.action.0" } as? UIButton)
+        let announced = expectation(description: "播报提交错误")
+        var messages: [String] = []
+        card.announceError = {
+            messages.append($0)
+            announced.fulfill()
+        }
+        submit.sendActions(for: .touchUpInside)
+        // 主线程任务尚未返回时切换语言，不能使用提交时缓存的译文。
+        context.update { $0.localization = .init("fr", strings: ["error.retry": "Réessayer"]) }
+        await fulfillment(of: [announced], timeout: 2)
+        let label = try XCTUnwrap(
+            views.compactMap { $0 as? UILabel }.first { $0.text == "Réessayer" })
+        XCTAssertFalse(label.isHidden)
+        XCTAssertEqual(messages, ["Réessayer"])
+        context.update { $0.localization = nil }
+        XCTAssertEqual(label.text, "Retry")
+        XCTAssertEqual(messages.count, 1)
     }
 
     @MainActor

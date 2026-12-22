@@ -12,6 +12,7 @@ Pod::Spec.new do |s|
   s.pod_target_xcconfig = { 'SUPPORTS_MACCATALYST' => 'YES', 'DEFINES_MODULE' => 'YES' }
   s.source_files = 'Sources/HYUIButton/**/*.swift'
   s.frameworks = 'UIKit'
+  s.dependency 'HYUIBadge', s.version.to_s
   s.dependency 'HYUIDesign', s.version.to_s
   s.dependency 'HYUIDesign/ButtonLoading', s.version.to_s
 end

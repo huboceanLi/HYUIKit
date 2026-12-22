@@ -16,7 +16,7 @@ public final class Rectangle: Component {
     }
 
     public static func == (lhs: Rectangle, rhs: Rectangle) -> Bool {
-        if !lhs.color.isEqual(rhs.color) {
+        if lhs.tag !== rhs.tag || !lhs.color.isEqual(rhs.color) {
             return false
         }
         if lhs.width != rhs.width {
@@ -35,8 +35,9 @@ public final class Rectangle: Component {
             super.init(frame: frame)
         }
 
+        /// 仅支持以代码创建，解码时返回 nil。
         required public init?(coder: NSCoder) {
-            fatalError("init(coder:) has not been implemented")
+            return nil
         }
 
         public func matches(tag: Any) -> Bool {

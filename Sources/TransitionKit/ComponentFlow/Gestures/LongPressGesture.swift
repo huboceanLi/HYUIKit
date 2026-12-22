@@ -48,8 +48,9 @@ extension Gesture {
         }
 
         override func update(gesture: UIGestureRecognizer) {
-            (gesture as! Impl).minimumPressDuration = self.pressDuration
-            (gesture as! Impl).action = self.action
+            guard let gesture = gesture as? Impl else { return }
+            gesture.minimumPressDuration = pressDuration
+            gesture.action = action
         }
     }
 
