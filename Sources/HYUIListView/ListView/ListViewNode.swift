@@ -395,6 +395,8 @@ open class HYListViewNode: ASDisplayNode, HYListViewProtocol {
     }
     // 只报告用户拖动和随后的惯性滚动，排除布局、事务定位和拖动排序的位移。
     var onUserScroll: ((CGFloat) -> Void)?
+    // 松手时允许宿主指定回弹终点，惯性和回弹仍由 UIScrollView 驱动。
+    var dragEndTargetY: (() -> CGFloat?)?
 
     /// 开始拖动时通知宿主，可在此取消自定义上下文手势。
     public final var beganInteractiveDragging: (CGPoint) -> Void = { _ in }
@@ -955,6 +957,8 @@ open class HYListViewNode: ASDisplayNode, HYListViewProtocol {
     ) {
         if let shouldStopScrolling = self.shouldStopScrolling, shouldStopScrolling(velocity.y) {
             targetContentOffset.pointee.y = scrollView.contentOffset.y
+        } else if let targetY = dragEndTargetY?() {
+            targetContentOffset.pointee.y = targetY
         }
     }
 
@@ -7034,7 +7038,7 @@ open class HYListViewNode: ASDisplayNode, HYListViewProtocol {
         case .up:
             var contentOffset = initialOffset
             contentOffset.y -= distance
-            contentOffset.y = max(self.scroller.contentInset.top, contentOffset.y)
+            contentOffset.y = max(-self.scroller.contentInset.top, contentOffset.y)
             if contentOffset.y < initialOffset.y {
                 self.ignoreScrollingEvents = true
                 self.scroller.setContentOffset(contentOffset, animated: false)
@@ -7046,9 +7050,10 @@ open class HYListViewNode: ASDisplayNode, HYListViewProtocol {
         case .down:
             var contentOffset = initialOffset
             contentOffset.y += distance
-            contentOffset.y = max(
-                self.scroller.contentInset.top,
-                min(contentOffset.y, self.scroller.contentSize.height - self.scroller.frame.height))
+            let bottom =
+                scroller.contentSize.height - scroller.bounds.height
+                + scroller.contentInset.bottom
+            contentOffset.y = max(-scroller.contentInset.top, min(contentOffset.y, bottom))
             if contentOffset.y > initialOffset.y {
                 self.ignoreScrollingEvents = true
                 self.scroller.setContentOffset(contentOffset, animated: false)

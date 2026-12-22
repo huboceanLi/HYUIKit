@@ -44,6 +44,82 @@ list.apply([Entry(id: 1, title: "第一篇"), Entry(id: 2, title: "第二篇")])
 - `apply(_:animated:)` 接收完整快照。同一轮布局前只提交最后一份有效数据。ID 必须稳定且唯一，重复时返回 false 并保留原快照。推荐值类型，等值比较应覆盖影响显示及高度的字段，包括样式。
 - `items` 是最近接受的快照。调用 `scrollToItem(id:animated:)` 时可直接提供刚插入的 ID。目标在布局前被筛掉时忽略请求。若已开启减弱动态效果，列表跳过增删和定位动画。
 
+## 首屏骨架
+
+配置一次 `skeleton`，首屏请求开始时调用 `showSkeleton()`。列表接受 `apply` 后自动结束占位，真实行安装后骨架淡出，空结果直接切换到 `emptyView`。示例沿用上面的 `Entry` 类型，`fetchEntries` 由业务提供。
+
+```swift
+list.skeleton = .avatarAndText(rowHeight: 76, avatarSize: 48, lines: 2)
+
+@MainActor
+func loadFirstPage() async throws {
+    list.showSkeleton()
+    defer { list.hideSkeleton() }
+    let entries = try await fetchEntries()
+    try Task.checkCancellation()
+    list.apply(entries)
+}
+```
+
+- 默认未配置骨架。已有业务行、正在上下拉加载或已显示骨架时，`showSkeleton()` 不做任何操作。显示期间仍可拖动折叠页头，手势和代码触发的刷新、分页均暂停。正常刷新保留已有内容。
+- `isShowingSkeleton` 反映当前显示请求。接受快照时立即变为 `false`，重复 ID 被拒绝时保持原状。请求失败或取消时调用 `hideSkeleton()` 恢复原有空页面，尚未提交快照则恢复空白。设 `skeleton = nil` 同时清除配置。
+- 首屏请求由业务管理，`cancelLoading()` 只取消列表的上下拉请求。请求可能并发时应只让当前请求更新页面。分段列表在 `makeList` 中配置公共模板，在 `onPageBind` 中按分类开启。跨分类复用会移除旧骨架并恢复公共配置。异步结果按分类 ID 保存，再调用 `pages.reload(id:)`，避免写入已复用的实例。
+- 骨架跟随上下拉移动，避开折叠页头，不占用行号、不创建业务视图。移出窗口时停止动画，开启「减弱动态效果」时显示静态图形。内置模板自动适配阅读方向，省略行高时按动态字号缩放。固定行高单位为点，最小 1 点，非正或非有限值回退到模板默认行高。
+
+### 模板和动画
+
+| 模板 | 默认行高（标准字号） | 默认内容 |
+| --- | --- | --- |
+| `.avatarAndText()` | 76 点 | 48 点圆形头像、两行文字 |
+| `.text()` | 56 点 | 两行文字 |
+| `.thumbnailAndText()` | 88 点 | 64 点圆角缩略图、三行文字 |
+
+所有形状共享一次动画。默认斜向扫光，周期 1.5 秒。可选 `.horizontal`、`.vertical`、`.diagonal` 三种方向，或将动画设置为 `.pulse()`、`.none`。
+
+```swift
+list.skeleton = .text(rowHeight: 52, lines: 1)
+list.skeleton?.animation = .shimmer(direction: .horizontal, duration: 1.3)
+list.skeleton?.fillColor = .secondarySystemFill
+list.skeleton?.highlightColor = .white.withAlphaComponent(0.35)
+```
+
+### 自定义行
+
+闭包为当前可见区域内的每一行返回形状，最后一行由列表裁切。坐标相对于行左上角，可以直接复用业务行的 Frame 计算逻辑。闭包由列表持有，引用控制器时使用弱引用。外部布局参数变化后调用 `list.invalidatePresentation()`。
+
+```swift
+list.skeleton = .custom(rowHeight: 52) { row in
+    let inset = min(16, row.size.width / 4)
+    let fraction: CGFloat = row.index.isMultiple(of: 2) ? 0.7 : 0.5
+    let width = (row.size.width - 2 * inset) * fraction
+    let x = row.layoutDirection == .rightToLeft ? row.size.width - inset - width : inset
+    let rect = CGRect(x: x, y: 20, width: width, height: 12)
+    return [.roundedRect(rect, cornerRadius: 6)]
+}
+```
+
+进入[上下拉加载示例](../Example/App/RefreshListGallery.swift)可预览首屏骨架。在菜单中选择「模拟首屏加载」可重播。打开「下一次失败」后再模拟，或在加载期间选择「取消加载」，应恢复带刷新按钮的空页面。
+
+## 空页面
+
+首次调用 `apply([])` 后，列表自动显示居中的托盘图标。提交非空数据后，空页面从视图层级移除，再次清空时复用。首次提交数据前不显示，避免首屏请求期间短暂出现空页面。折叠页头的内部占位不计入业务数据。
+
+```swift
+let message = UILabel()
+message.text = "还没有收藏"
+message.textAlignment = .center
+message.numberOfLines = 0
+list.emptyView = message
+list.emptyViewFollowsPull = false
+list.apply([])
+```
+
+- `emptyView` 可替换为任意独立的 `UIView`，包括带图片、动画和重试按钮的自定义页面。列表负责分配页头下方的可用区域，业务负责内部排版。设为 `nil` 关闭。列表持有空页面，按钮闭包中应弱引用宿主。
+- `emptyViewFollowsPull` 默认为 `true`，空页面跟随上下拉、加载停留和回弹移动。设为 `false` 时空页面固定在列表底层，加载指示器仍显示在上方。两种模式均复用列表原有手势，空页面不占用行号，也不会自行触发分页。
+- 分段列表在 `makeList` 中设置公共空页面，在 `onPageBind` 中按分类覆盖。跨分类复用前会恢复公共配置。不同列表应各自创建视图实例。
+
+在[上下拉加载示例](../Example/App/RefreshListGallery.swift)的菜单中选择「空列表」，切换「空页面跟随上下拉」，分别上下拉并松手。打开「下一次失败」后点空页面上的刷新按钮，失败时页面保留，重试成功后显示列表。
+
 ## 下拉刷新和上拉分页
 
 两个方向独立开启，默认都关闭。以下代码沿用上面的列表，示意宿主如何对接异步接口。示例中的 `fetchPage` 返回带有 `rows` 和 `nextCursor` 的一页数据，宿主持有游标。
@@ -86,7 +162,8 @@ private func load(_ request: HYListRefreshRequest, firstPage: Bool) {
 ### 触发和失效规则
 
 - 默认实际越界 60 点后松手触发，回拉到阈值以内或手势取消均不触发。空列表和短列表也能主动拉动。设置 `list.loadMorePreloadDistance = 160` 可在长列表向下浏览、末行已进入引擎预加载范围且距底部不超过 160 点时提前请求。拖动和随后减速合计最多一次，不会因首次布局、回弹、补页后仍未满屏而循环请求。
-- 按钮、键盘或辅助功能可调用 `beginRefreshing()` 和 `beginLoadingMore()`，返回是否启动了请求。重复触发会被忽略。刷新可取代分页，分页不能打断刷新。列表在提交结果的闭包内拒绝再次发起加载。
+- 手动下拉或上拉触发后，列表回弹到能完整露出指示器的位置，直到请求结束。触发距离由 `threshold` 决定，停留高度由 `height` 决定。短列表优先使用末行下方的空白。加载期间可以滚走，回到边缘仍能看到指示器。请求完成、取消或超时会恢复原有边界，不会把已滚走的列表拉回去。
+- 提前分页会为底部指示器留出滚动空间，继续向下浏览即可看到。按钮、键盘或辅助功能可调用 `beginRefreshing()` 和 `beginLoadingMore()`，返回是否启动了请求。这些入口均不主动移动阅读位置。重复触发会被忽略。刷新可取代分页，分页不能打断刷新。列表在提交结果的闭包内拒绝再次发起加载。
 - `.failure` 保留分页状态，可重试。`.noMoreData` 锁住分页，直到下拉成功、调用 `resetLoadMore()` 或重设分页配置。可通过 `isRefreshing`、`isLoadingMore`、`hasNoMoreData` 更新业务按钮。
 - 列表离窗、换绑分类、重设对应方向配置、在请求外提交不同快照或调用 `cancelLoading()` 均会使相关请求失效。即使行内容相同，切换账号、筛选条件等数据源时也应先调用 `cancelLoading()` 和 `resetLoadMore()`。单个任务也可用 `request.cancel()` 放弃。
 - 默认 30 秒超时，按失败处理并调用已注册的取消操作。设置 `timeout: nil` 关闭超时。不可取消的接口也可以安全地晚到，保持所有提交都经过 `request.finish` 即可。
@@ -94,7 +171,7 @@ private func load(_ request: HYListRefreshRequest, firstPage: Bool) {
 
 ### 自定义上下拉视图
 
-`pullToRefresh` 和 `loadMore` 均可指定 `threshold`、`height`、`timeout` 和 `makeIndicator`。让业务视图继承 `UIView` 并实现 `HYListRefreshIndicator.update(_:)`。工厂按方向懒创建独立视图，后续手势复用。视图悬浮在列表边缘，不插入业务行、不改变滚动范围、不拦截触控。加载中仍可滑动列表。
+`pullToRefresh` 和 `loadMore` 均可指定 `threshold`、`height`、`timeout` 和 `makeIndicator`。让业务视图继承 `UIView` 并实现 `HYListRefreshIndicator.update(_:)`。工厂按方向懒创建独立视图，后续手势复用。列表负责指示器的位置和裁切，不插入业务行，也不会拦截触控。
 
 ```swift
 list.loadMore = .init(
@@ -350,5 +427,5 @@ list.moveItem(from: IndexPath(row: 0, section: 1), to: IndexPath(row: 0, section
 13. 进入「拖动排序」，在「部分可拖」下长按第 2 首拖过第 5 首，落点应停在锁定曲目前。切到「全部可拖」，拖至底部停留后反向拖回，检查边缘滚动和让位。关闭触觉反馈后重复操作，顺序仍能改变。关闭排序后应能正常滚动。
 14. 在「拖动排序」中开启全部可拖，分别把手指停在上下边缘，预览应完整可见且列表连续滚动，反向移动手指后能继续换位。
 15. 在「分组拖动排序」中，把第 2 天的「植物园」拖到第 1 天末尾，再拖入空的第 3 天。确认顶部提示显示正确的起止位置，组头保持先后顺序，空组可以再次接收行。
-16. 进入「上下拉加载」，先试回拉再松手，再连续下拉和上拉。打开「提前加载」，快速甩到底，每次手势最多新增一页。到末页后确认「加载更多」禁用，刷新成功后恢复。
+16. 进入「上下拉加载」，先试回拉再松手，再连续下拉和上拉。松手后首行应停在转圈下方，分页时末行应停在加载文案上方。请求结束前主动滚走，确认回调不会将列表拉回原边缘。打开「提前加载」，快速甩到底，每次手势最多新增一页。到末页后确认「加载更多」禁用，刷新成功后恢复。
 17. 选择「模拟旧分页晚到」，等两秒后确认只有 16 条新版本数据。再试「下一次失败」、取消加载、空列表和短列表。切换分屏宽度时指示器仍应居中，手势和按钮触发次数相同。
