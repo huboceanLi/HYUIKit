@@ -96,6 +96,7 @@ hyui_pods 'HYUIKit'
 # hyui_pods 'HYUIKit/ListView'         # 仅列表
 # hyui_pods 'HYUIKit', 'HYUIKit/ListView'  # 默认组件和列表
 # hyui_pods 'HYUIToast'
+# hyui_pods 'UIKitExtensions'          # 仅安装扩展模块
 # hyui_pods 'HYUIButton', 'HYUIAlert'
 ```
 
@@ -116,6 +117,22 @@ let input = HYInput.make(placeholder: "姓名")
 ```
 
 只装提示子库时使用 `import HYUIToast`，调用方式保持一致。CocoaPods 通过 [Subspecs](Sources/HYUIKit/Subspecs) 分别导出所选模块。ListView 目前仅支持 CocoaPods。这里使用 Swift 的 `@_exported import`，升级编译器时需回归导入行为。
+
+## UIKitExtensions 字符串扩展
+
+独立安装后使用 `import UIKitExtensions`，通过总库或 `HYUIKit/Extensions` 安装时使用 `import HYUIKit`。公开接口和边界约定见 [String 扩展](Sources/UIKitExtensions/String+UIKitExtensions.swift) 和 [测试用例](Tests/UIKitExtensionsTests/StringExtensionsTests.swift)。
+
+```swift
+let title = "  示例😊  ".hyTrimmed
+let prefix = title.hySubstring(to: 3)                       // "示例"
+let expanded = title.hySubstring(to: 3, rounding: .outward) // "示例😊"
+let length = "A中😊".hyWeightedLength                        // 7
+let part = "A中😊".hySubstring(to: 3, unit: .weighted)       // "A中"
+let value = "item42".hyFirstMatch(pattern: #"item(\d+)"#, group: 1)
+let duration = String.hyMinutesAndSeconds(100)              // "01:40"
+```
+
+截取默认使用 UIKit 的 UTF-16 偏移。加权模式按每个 ASCII 单元 1、非 ASCII 单元 2 计数。两种模式都保留完整字符。越界返回 `nil`，合法空范围返回空字符串。查询参数编码针对单个值，MD5 仅供已有摘要格式兼容。
 
 ## Button 按钮
 
@@ -360,7 +377,8 @@ Toast 的唯一外部依赖是 Lottie。由 [HYUIToast.podspec](HYUIToast.podspe
 
 | 模块 | 职责 |
 |---|---|
-| HYUIKit | 聚合并导出七个 UI 子库与 Design |
+| HYUIKit | 默认导出七个 UI 子库、Design 和 UIKitExtensions |
+| UIKitExtensions | 字符串截取与清理、查询参数编码、摘要、正则匹配和数值格式化 |
 | HYUIToast | 图文提示、操作和容器队列，依赖 Design 和 Lottie |
 | HYUIButton、HYUIInput、HYUIKeyboard | 按钮、输入框、键盘联动，各自只依赖 Design |
 | HYUIAlert、HYUISheet | 公用 HYUIOverlay 的卡片、原生操作按钮和提交状态。单装弹窗不引入按钮子库 |

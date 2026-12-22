@@ -4,11 +4,12 @@
 
 ## 模块边界
 
-仓库维护 13 个模块，包含可选的 [ListView](ListView.md)，每个模块由独立的 podspec 描述依赖和资源。Overlay 和 Presentation 是内部共享模块，通常由组件引入。
+仓库维护 14 个模块，包含可选的 [ListView](ListView.md)，每个模块由独立的 podspec 描述依赖和资源。Overlay 和 Presentation 是内部共享模块，通常由组件引入。
 
 | 模块 | 直接依赖 | 职责 |
 |---|---|---|
-| HYUIKit | 默认导出 Design 和七个 UI 子库 | CocoaPods 按 [Subspec](../Sources/HYUIKit/Subspecs) 编译导出文件 |
+| HYUIKit | 默认导出 Design、UIKitExtensions 和七个 UI 子库 | CocoaPods 按 [Subspec](../Sources/HYUIKit/Subspecs) 编译导出文件 |
+| UIKitExtensions | 无其他 Pod 依赖 | [String 扩展](../Sources/UIKitExtensions/String+UIKitExtensions.swift) 处理字符边界、编码、正则和格式化，使用系统 CryptoKit 生成兼容摘要 |
 | HYUIListView | HYAsyncDisplayKit、HYSwiftSignalKit、HYUIKitRuntimeUtils | 按需创建行视图、增量更新、滚动与节点布局 |
 | HYUIButton | Design | 原生按钮、图文排列和加载 |
 | HYUIInput | Design | 原生输入框、单行与多行表单、清除图标 |

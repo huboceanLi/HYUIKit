@@ -54,7 +54,8 @@ if ! awk '
       next
     }
     if (module == "Lottie" && FILENAME ~ /^Sources\/HYUIToast\//) next
-    if (module !~ /^(Foundation|CoreGraphics|UIKit|HYUI[A-Za-z0-9_]+)$/) {
+    if (module == "CryptoKit" && FILENAME ~ /^Sources\/UIKitExtensions\//) next
+    if (module !~ /^(Foundation|CoreGraphics|UIKit|UIKitExtensions|HYUI[A-Za-z0-9_]+)$/) {
       print FILENAME ":" FNR, $0
       failed = 1
     }
