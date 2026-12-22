@@ -7,14 +7,16 @@ import HYUIOverlay
 public final class HYAlertCheckbox: UIControl {
     private let check = UIImageView()
     private let ring = UIImageView()
-    private let animates: Bool
+    private var animates: Bool
     private weak var handle: HYOverlayHandle?
     private var actionIndex: Int?
     private var animatedChange = false
     private var revision = 0
 
     /// 文案由宿主本地化。selected 控制初始勾选状态，默认不勾选。
-    public init(_ title: String, selected: Bool = false, design: HYDesign = .current) {
+    public init(_ title: String, selected: Bool = false, design: HYDesign? = nil, context: HYDesignContext? = nil) {
+        let inherits = design == nil
+        let design = context?.snapshot.design ?? design ?? HYDesignContext.shared.snapshot.design
         animates = design.animation.enabled
         super.init(frame: .zero)
         isAccessibilityElement = true
@@ -53,9 +55,35 @@ public final class HYAlertCheckbox: UIControl {
             label.bottomAnchor.constraint(equalTo: bottomAnchor),
             heightAnchor.constraint(greaterThanOrEqualToConstant: 22)
         ])
+        let source = context ?? (inherits ? hyDesignSource(tracksHierarchy: false) : nil)
+        source?.bind(self, key: "HYAlert.checkbox") { [weak label] box, snapshot, _ in
+            snapshot.apply(to: box)
+            box.animates = snapshot.design.animation.enabled
+            box.accessibilityLabel = snapshot.text(title)
+            box.check.tintColor = snapshot.design.color(.primary)
+            label?.text = box.accessibilityLabel
+            label?.font = snapshot.design.font(HYFont.f17.regular)
+            label?.textColor = snapshot.design.color(.textSecondary)
+            label?.adjustsFontForContentSizeCategory = snapshot.design.fonts.dynamicType
+        }
         isSelected = selected
         update(animated: false)
         addAction(UIAction { [weak self] _ in self?.toggleSelection() }, for: .touchUpInside)
+    }
+
+    public override func layoutSubviews() {
+        super.layoutSubviews()
+        hyRefreshDesignContext()
+    }
+
+    public override func didMoveToSuperview() {
+        super.didMoveToSuperview()
+        hyRefreshDesignContext()
+    }
+
+    public override func didMoveToWindow() {
+        super.didMoveToWindow()
+        hyRefreshDesignContext()
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }

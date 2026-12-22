@@ -21,7 +21,12 @@ public final class HYInputView: UIView {
     /// 单行按下 Return 时回调。组词或超限时忽略，多行保留换行。
     public var onSubmit: ((String) -> Void)?
 
-    private let design: HYDesign
+    private var design: HYDesign
+    private weak var helperLabel: UILabel?
+    private weak var clearIcon: UIImageView?
+    private var pendingStyle: HYDesignSnapshot?
+    private var placeholderKey: String
+    private var localization: HYLocalization?
     private let style: Style
     private let editor: UIView & UITextInput
     private let events = EditorEvents()
@@ -37,7 +42,9 @@ public final class HYInputView: UIView {
     private var multilineHeight: NSLayoutConstraint?
 
     init(title: String, placeholder: String, maximumLength: Int?, helperText: String?,
-         keyboardType: UIKeyboardType, returnKeyType: UIReturnKeyType, style: Style, design: HYDesign) {
+         keyboardType: UIKeyboardType, returnKeyType: UIReturnKeyType, style: Style, design: HYDesign,
+         context: HYDesignContext? = nil, inheritsDesign: Bool = false) {
+        placeholderKey = placeholder
         self.design = design
         self.style = style
         self.placeholder = placeholder
@@ -72,6 +79,53 @@ public final class HYInputView: UIView {
         buildLayout(helperText: helperText)
         updatePlaceholder()
         render()
+        let source = context ?? (inheritsDesign ? hyDesignSource(tracksHierarchy: false) : nil)
+        source?.bind(self, key: "HYInput") { input, snapshot, _ in
+            input.titleLabel.text = snapshot.text(title)
+            input.helperLabel?.text = helperText.map { snapshot.text($0) }
+            if case let .singleLine(_, label) = input.style {
+                input.clearButton?.accessibilityLabel = snapshot.text(label)
+            }
+            input.applyStyle(snapshot)
+        }
+    }
+
+    private func applyStyle(_ snapshot: HYDesignSnapshot) {
+        // 不在输入法组词中途设置编辑器字体或键盘外观。
+        guard editor.markedTextRange == nil else { pendingStyle = snapshot; return }
+        pendingStyle = nil
+        design = snapshot.design
+        snapshot.apply(to: self)
+        localization = snapshot.localization
+        placeholder = snapshot.text(placeholderKey)
+        let ink = design.color(.textPrimary)
+        titleLabel.font = design.font(HYFont.size(14).medium)
+        titleLabel.textColor = ink.withAlphaComponent(0.34)
+        counter.font = design.font(HYFont.f13.regular)
+        helperLabel?.font = counter.font
+        helperLabel?.textColor = ink.withAlphaComponent(0.48)
+        clearIcon?.tintColor = design.color(.textSecondary)
+        display.font = design.font(HYFont.f17.regular)
+        display.textColor = ink
+        for label: UILabel? in [titleLabel, counter, display, helperLabel] {
+            label?.adjustsFontForContentSizeCategory = design.fonts.dynamicType
+        }
+        editor.tintColor = design.color(.primary)
+        let mode = design.theme.mode
+        let keyboard: UIKeyboardAppearance = mode == .system ? .default : mode == .dark ? .dark : .light
+        if let field = editor as? UITextField {
+            field.font = display.font
+            field.textColor = display.isHidden ? ink : .clear
+            field.keyboardAppearance = keyboard
+            field.adjustsFontForContentSizeCategory = design.fonts.dynamicType
+        } else if let view = editor as? UITextView {
+            view.font = display.font
+            view.textColor = ink
+            view.keyboardAppearance = keyboard
+            view.adjustsFontForContentSizeCategory = design.fonts.dynamicType
+        }
+        updatePlaceholder()
+        render()
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
@@ -86,8 +140,10 @@ public final class HYInputView: UIView {
     }
 
     public func setPlaceholder(_ value: String) {
-        guard value != placeholder else { return }
-        placeholder = value
+        placeholderKey = value
+        let translated = localization?.strings[value] ?? value
+        guard translated != placeholder else { return }
+        placeholder = translated
         updatePlaceholder()
         render()
     }
@@ -128,6 +184,7 @@ public final class HYInputView: UIView {
         stack.setCustomSpacing(16, after: row)
         if let helperText, !helperText.isEmpty {
             let helper = design.label(helperText, HYFont.f13.regular)
+            helperLabel = helper
             helper.textColor = ink.withAlphaComponent(0.48)
             stack.addArrangedSubview(helper)
         }
@@ -188,6 +245,7 @@ public final class HYInputView: UIView {
         addSubview(button)
         let icon = UIImageView(image: clearImage() ?? UIImage(systemName: "xmark.circle.fill"))
         icon.contentMode = .scaleAspectFit
+        clearIcon = icon
         icon.tintColor = design.color(.textSecondary)
         icon.translatesAutoresizingMaskIntoConstraints = false
         button.addSubview(icon)
@@ -262,8 +320,19 @@ public final class HYInputView: UIView {
         setNeedsLayout()
     }
 
+    public override func didMoveToSuperview() {
+        super.didMoveToSuperview()
+        hyRefreshDesignContext()
+    }
+
+    public override func didMoveToWindow() {
+        super.didMoveToWindow()
+        hyRefreshDesignContext()
+    }
+
     public override func layoutSubviews() {
         super.layoutSubviews()
+        hyRefreshDesignContext()
         measureMultiline()
     }
 
@@ -294,6 +363,7 @@ public final class HYInputView: UIView {
 
     private func sync(userEdit: Bool = false) {
         let composing = editor.markedTextRange != nil
+        if !composing, let pendingStyle { applyStyle(pendingStyle) }
         var value = (editor as? UITextView)?.text ?? ""
         if let field = editor as? UITextField, case .singleLine(let allowed, _) = style {
             let raw = field.text ?? ""

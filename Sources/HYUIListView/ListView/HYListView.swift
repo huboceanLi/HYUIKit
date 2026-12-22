@@ -31,6 +31,7 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
     private var submitted: [Entry] = []
     private var viewport = CGSize.zero
     private var hasPendingData = false
+    private var needsPresentationUpdate = false
     private var pendingAnimation = false
     private var pendingScroll: (id: Model.ID, animated: Bool, top: CGFloat?)?
 
@@ -174,6 +175,14 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
         }
     }
 
+    /// 字体、语言或颜色变化时，重新测量页头并刷新现有行和吸顶组头，保留模型标识和滚动容器。
+    public func invalidatePresentation() {
+        invalidateHeaderLayout()
+        needsPresentationUpdate = true
+        hasPendingData = true
+        setNeedsLayout()
+    }
+
     /// 将尺寸和内容合并在同一笔事务里，首次获得有效宽度后才测量行。
     public override func layoutSubviews() {
         super.layoutSubviews()
@@ -189,7 +198,10 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
             size != viewport || hasPendingData || pendingScroll != nil || pendingHeaderOffset != nil
         else { return }
         let snapshot = hasPendingData ? makeEntries(items, headerTravel) : submitted
-        let changes = hasPendingData ? ListChanges(from: submitted, to: snapshot) : ListChanges()
+        let changes =
+            hasPendingData
+            ? ListChanges(from: submitted, to: snapshot, reconfigureAll: needsPresentationUpdate)
+            : ListChanges()
         let resize = viewport != size
         let motion = UIView.areAnimationsEnabled && !UIAccessibility.isReduceMotionEnabled
         var target = pendingScroll.flatMap { request -> HYListViewScrollToItem? in
@@ -224,6 +236,7 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
         viewport = size
         pendingScroll = nil
         hasPendingData = false
+        needsPresentationUpdate = false
         pendingAnimation = false
         guard resize || !changes.isEmpty || target != nil else { return }
         if resize || target != nil || !changes.removed.isEmpty {

@@ -64,7 +64,7 @@ private final class OverlayActionButton: UIButton {
     private var ring: UIImageView?
     private var loading = false
     var accessibilityIdentifierForLoading = "HYAlert.loading"
-    var indicatorColor: UIColor?
+    var indicatorColor: UIColor? { didSet { ring?.tintColor = indicatorColor } }
 
     override func layoutSubviews() {
         super.layoutSubviews()
@@ -152,7 +152,15 @@ public final class HYOverlayHandle: UIViewController {
     /// 关闭原因。`action` 的关联值为操作数组的下标，从 0 开始。
     /// `cancel` 为取消按钮，`backdrop` 为点击遮罩，`programmatic` 为主动关闭，`hostRemoved` 为展示提前终止。
     public enum Reason { case action(Int), cancel, backdrop, programmatic, hostRemoved }
-    private let design: HYDesign
+    private var design: HYDesign
+    private var presentation: HYDesignSnapshot?
+    private weak var headingLabel: UILabel?
+    private weak var bodyLabel: UILabel?
+    private weak var headingIcon: UIImageView?
+    private var errorKey: String?
+    private var alertWidth: NSLayoutConstraint?
+    private var heightLimit: NSLayoutConstraint?
+    private var actionHeights: [NSLayoutConstraint] = []
     private let bottom: Bool
     private let options: HYAlertOptions
     private var disabledActions = Set<Int>()
@@ -160,7 +168,7 @@ public final class HYOverlayHandle: UIViewController {
     private let body: String?
     private let content: UIView?
     private let actions: [HYAction]
-    private let layout: HYDesign.Layout
+    private let layout: HYDesign.Layout?
     private var state = HYActionState()
     private var callback: ((Reason) -> Void)?
     private var task: Task<Void, Never>?
@@ -192,7 +200,7 @@ public final class HYOverlayHandle: UIViewController {
         self.heading = title
         self.body = message
         self.content = content
-        self.layout = layout ?? design.components.alert.buttonLayout
+        self.layout = layout
         self.actions = actions
         self.callback = onClose
         super.init(nibName: nil, bundle: nil)
@@ -203,7 +211,7 @@ public final class HYOverlayHandle: UIViewController {
 
     /// 居中与贴底卡片共用的底层展示入口。`bottom` 决定位置，`layout` 决定操作区排列。
     /// - Returns: 成功发起展示后返回句柄，宿主或内容不符合展示条件时返回 `nil`。
-    public static func presentCard(from host: UIViewController, design: HYDesign, bottom: Bool,
+    public static func presentCard(from host: UIViewController, design: HYDesign?, context: HYDesignContext? = nil, bottom: Bool,
                                         title: String?, message: String?, content: UIView?,
                                         layout: HYDesign.Layout?, options: HYAlertOptions = .init(), actions: [HYAction],
                                         submitIndicator: SubmitIndicator? = nil,
@@ -217,10 +225,17 @@ public final class HYOverlayHandle: UIViewController {
         if bottom, case .picker = bottomLayout {
             guard actions.count == 2, actions[1].role == .cancel, content != nil else { return nil }
         }
-        let card = HYOverlayHandle(design: design, bottom: bottom, title: title, message: message,
+        let context = context ?? (design == nil ? host.view.hyDesignSource() : nil)
+        let card = HYOverlayHandle(design: context?.snapshot.design ?? design ?? .current,
+                                   bottom: bottom, title: title, message: message,
                                    content: content, layout: layout, options: options, actions: actions, onClose: onClose)
         card.bottomLayout = bottomLayout
         card.submitIndicator = submitIndicator ?? (bottom && !card.isCustom ? loadingIndicator(compact: card.isPicker) : nil)
+        // 模态卡片由 UIKit 挂到新的视图层级，显式延续来源页的配置。
+        card.view.hyDesignContext = context ?? design.map { HYDesignContext(design: $0) }
+        context?.bind(card, key: "HYOverlay") { handle, snapshot, _ in
+            handle.applyPresentation(snapshot)
+        }
         host.view.endEditing(true)
         // 卡片自行处理入场，避免系统交叉淡入改变玻璃祖先视图的透明度。
         host.present(card, animated: false)
@@ -290,7 +305,9 @@ public final class HYOverlayHandle: UIViewController {
             button.accessibilityIdentifier = "HYOverlay.action.\(i)"
             button.isEnabled = !disabledActions.contains(i)
             button.addAction(UIAction { [weak self] _ in self?.tap(i) }, for: .touchUpInside)
-            button.heightAnchor.constraint(greaterThanOrEqualToConstant: isPicker ? 44 : metrics.height).isActive = true
+            let height = button.heightAnchor.constraint(greaterThanOrEqualToConstant: isPicker ? 44 : metrics.height)
+            height.isActive = true
+            actionHeights.append(height)
             buttons.append(button)
         }
         if bottom {
@@ -317,17 +334,20 @@ public final class HYOverlayHandle: UIViewController {
         } else {
             let width = card.widthAnchor.constraint(equalToConstant: design.components.alert.maxWidth)
             width.priority = .defaultHigh
+            alertWidth = width
             NSLayoutConstraint.activate([
                 width, card.widthAnchor.constraint(lessThanOrEqualTo: area.widthAnchor, constant: -40),
                 card.centerYAnchor.constraint(equalTo: area.centerYAnchor)
             ])
         }
+        let limit = card.heightAnchor.constraint(lessThanOrEqualTo: area.heightAnchor,
+                                                 multiplier: bottom ? 0.92 : design.components.alert.maxHeightRatio)
+        heightLimit = limit
         NSLayoutConstraint.activate([
             dim.topAnchor.constraint(equalTo: view.topAnchor), dim.bottomAnchor.constraint(equalTo: view.bottomAnchor),
             dim.leadingAnchor.constraint(equalTo: view.leadingAnchor), dim.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             center, fit, padding,
-            card.heightAnchor.constraint(lessThanOrEqualTo: area.heightAnchor,
-                multiplier: bottom ? 0.92 : design.components.alert.maxHeightRatio),
+            limit,
             scroll.topAnchor.constraint(equalTo: contentHost.topAnchor),
             scroll.bottomAnchor.constraint(equalTo: contentHost.bottomAnchor),
             scroll.leadingAnchor.constraint(equalTo: contentHost.leadingAnchor),
@@ -347,7 +367,9 @@ public final class HYOverlayHandle: UIViewController {
         let accent = design.color(.init(rawValue: design.components.button.backgroundColor))
         let foreground = design.color(primary ? .onPrimary : (role == .destructive ? .destructive : .textPrimary))
         let iconOnly = isPicker && role == .cancel
-        let base = design.buttonStyle(action.title, role: role)
+        let title = presentation?.text(action.title) ?? action.title
+        button.accessibilityLabel = title
+        let base = design.buttonStyle(title, role: role)
         let busy = button.configuration?.showsActivityIndicator ?? false
         button.indicatorColor = foreground
         button.configurationUpdateHandler = nil
@@ -371,7 +393,7 @@ public final class HYOverlayHandle: UIViewController {
             config.titleLineBreakMode = base.titleLineBreakMode
         }
         #endif
-        config.title = iconOnly ? nil : action.title
+        config.title = iconOnly ? nil : title
         config.image = iconOnly ? UIImage(systemName: "xmark") : nil
         config.cornerStyle = .capsule
         config.contentInsets = iconOnly ? .zero : .init(top: 10, leading: 16, bottom: 10, trailing: 16)
@@ -471,6 +493,7 @@ public final class HYOverlayHandle: UIViewController {
         if let image = options.image {
             let icon = UIImageView(image: image)
             icon.contentMode = .scaleAspectFit
+            headingIcon = icon
             icon.tintColor = design.color(.primary)
             icon.isAccessibilityElement = false
             icon.heightAnchor.constraint(equalToConstant: 48).isActive = true
@@ -482,6 +505,7 @@ public final class HYOverlayHandle: UIViewController {
         }
         if let heading {
             let label = design.label(heading, bottom ? HYFont.f17.bold : HYFont.size(19).semibold)
+            headingLabel = label
             label.accessibilityTraits.insert(.header)
             label.textAlignment = options.titleAlignment
             stack.addArrangedSubview(label)
@@ -489,6 +513,7 @@ public final class HYOverlayHandle: UIViewController {
         if body != nil || options.attributedMessage != nil {
             let label = design.label(body ?? "", bottom ? HYFont.f15.regular : HYFont.f17.regular,
                                      color: bottom ? .textSecondary : .textPrimary)
+            bodyLabel = label
             label.textAlignment = options.messageAlignment
             if let attributed = options.attributedMessage { label.attributedText = attributed }
             stack.addArrangedSubview(label)
@@ -499,13 +524,44 @@ public final class HYOverlayHandle: UIViewController {
         stack.addArrangedSubview(errorLabel)
     }
 
+    private func applyPresentation(_ snapshot: HYDesignSnapshot) {
+        design = snapshot.design
+        presentation = snapshot
+        loadViewIfNeeded()
+        snapshot.apply(to: view)
+        headingLabel?.text = heading.map { snapshot.text($0) }
+        headingLabel?.font = design.font(bottom ? HYFont.f17.bold : HYFont.size(19).semibold)
+        headingLabel?.textColor = design.color(.textPrimary)
+        headingLabel?.adjustsFontForContentSizeCategory = design.fonts.dynamicType
+        headingIcon?.tintColor = design.color(.primary)
+        if options.attributedMessage == nil {
+            bodyLabel?.text = body.map { snapshot.text($0) }
+            bodyLabel?.font = design.font(bottom ? HYFont.f15.regular : HYFont.f17.regular)
+            bodyLabel?.textColor = design.color(bottom ? .textSecondary : .textPrimary)
+            bodyLabel?.adjustsFontForContentSizeCategory = design.fonts.dynamicType
+        }
+        errorLabel.text = errorKey.map { snapshot.text($0) }
+        errorLabel.font = design.font(HYFont.f15.medium)
+        errorLabel.textColor = design.color(.destructive)
+        alertWidth?.constant = design.components.alert.maxWidth
+        if !bottom, let area, heightLimit?.multiplier != design.components.alert.maxHeightRatio {
+            heightLimit?.isActive = false
+            heightLimit = card.heightAnchor.constraint(lessThanOrEqualTo: area.heightAnchor,
+                                                        multiplier: design.components.alert.maxHeightRatio)
+            heightLimit?.isActive = true
+        }
+        let metrics = bottom ? design.components.sheet.actions : design.components.alert.actions
+        actionsBox.spacing = metrics.spacing
+        for height in actionHeights { height.constant = isPicker ? 44 : metrics.height }
+        applyMaterial()
+        view.setNeedsLayout()
+    }
+
     // 贴底面板由布局阶段统一设置底板与内容的四角。
     @objc private func applyMaterial() {
         // 降低透明度可在展示期间切换，保持原按钮、禁用状态和正在执行的操作。
         defer {
-            if bottom {
-                for (button, action) in zip(buttons, actions) { styleButton(button, action: action) }
-            }
+            for (button, action) in zip(buttons, actions) { styleButton(button, action: action) }
         }
         let solid = UIAccessibility.isReduceTransparencyEnabled || design.theme.material == .solid
         let radius = design.components.alert.cornerRadius
@@ -578,9 +634,9 @@ public final class HYOverlayHandle: UIViewController {
         // 不依赖设备类型。两段文字都能放下时才使用等宽横排。
         let room = (list.bounds.width - actionsBox.spacing) / 2 - 32
         let font = design.font(HYFont.f17.semibold)
-        let horizontal = layout != .vertical && actions.count == 2 &&
+        let horizontal = (layout ?? design.components.alert.buttonLayout) != .vertical && actions.count == 2 &&
             !traitCollection.preferredContentSizeCategory.isAccessibilityCategory &&
-            actions.allSatisfy { ($0.title as NSString).size(withAttributes: [.font: font]).width <= room }
+            actions.allSatisfy { ((presentation?.text($0.title) ?? $0.title) as NSString).size(withAttributes: [.font: font]).width <= room }
         let axis: NSLayoutConstraint.Axis = horizontal ? .horizontal : .vertical
         if actionsBox.axis != axis {
             actionsBox.axis = axis
@@ -688,7 +744,8 @@ public final class HYOverlayHandle: UIViewController {
                     for (index, button) in self.buttons.enumerated() {
                         button.isEnabled = !self.disabledActions.contains(index)
                     }
-                    self.errorLabel.text = error
+                    self.errorKey = error
+                    self.errorLabel.text = self.presentation?.text(error) ?? error
                     self.errorLabel.isHidden = false
                     self.view.layoutIfNeeded()
                     if self.bodyFit != nil {
@@ -726,6 +783,7 @@ public final class HYOverlayHandle: UIViewController {
 
     private func finish(_ reason: Reason) {
         guard state.finish() else { return }
+        HYDesignContext.unbind(self, key: "HYOverlay")
         if let submitIndicator {
             for button in buttons {
                 button.setLoading(false, indicator: submitIndicator, animated: false)

@@ -6,11 +6,11 @@ final class KeyboardGallery: UIViewController {
     private let design: HYDesign
     private let scroll = UIScrollView()
     private var lastFormSize = CGSize.zero
-    private lazy var phone = HYInput.make(placeholder: "Phone number", design: design)
-    private lazy var proceed = HYButton("Continue", design: design) { [weak self] in
+    private lazy var phone = HYInput.make(placeholder: "Phone number")
+    private lazy var proceed = HYButton("Continue") { [weak self] in
         guard let self else { return }
         view.endEditing(true)
-        HYToast.show("登录演示，未发送验证码", in: view, design: design)
+        HYToast.show("登录演示，未发送验证码", in: view)
     }
 
     init(design: HYDesign) {

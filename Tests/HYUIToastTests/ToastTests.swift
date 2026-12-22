@@ -9,6 +9,29 @@ final class ToastTests: XCTestCase {
     }
 
     @MainActor
+    func testContextUpdatesVisibleCardInPlace() throws {
+        let context = HYDesignContext()
+        let host = UIView()
+        defer { HYToast.hide(in: host) }
+        host.hyDesignContext = context
+        HYToast.show("成功", in: host, duration: 0, action: .init("关闭") {})
+        let card = try XCTUnwrap(cards(in: host).first)
+        let message = try XCTUnwrap(card.subviews.compactMap { $0 as? UILabel }.first)
+        let size = message.font.pointSize
+        context.update {
+            $0.fontScale = 1.5
+            $0.localization = .init("ar", strings: ["成功": "نجاح", "关闭": "إغلاق"])
+        }
+        XCTAssertTrue(cards(in: host).first === card)
+        XCTAssertEqual(card.semanticContentAttribute, .forceRightToLeft)
+        XCTAssertEqual(message.text, "نجاح")
+        XCTAssertGreaterThan(message.font.pointSize, size)
+        XCTAssertEqual(card.subviews.compactMap { $0 as? UIButton }.first?.currentTitle, "إغلاق")
+        host.hyDesignContext = HYDesignContext(localization: .init("en", strings: ["成功": "Success"]))
+        XCTAssertEqual(message.text, "Success")
+    }
+
+    @MainActor
     func testDefaultCardStyleAndSpacing() throws {
         let design = try HYDesign.defaults()
         XCTAssertEqual(design.palette["toastTint"]?.light, "#D9212121")

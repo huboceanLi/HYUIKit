@@ -16,7 +16,7 @@ install! 'cocoapods', :integrate_targets => false
 platform :ios, '15.0'
 target 'Client' do
   use_frameworks!
-  hyui_pods *%w[$selection].map { |name| "HYUI#{name}" }
+  hyui_pods *%w[$selection].map { |name| name == 'UIKitExtensions' ? name : "HYUI#{name}" }
 end
 RUBY
   (cd "$dir"; pod install --silent)
@@ -27,7 +27,7 @@ folder, selection, expected = Path(sys.argv[1]), *sys.argv[2:]
 pods = folder/'Pods'
 specs = [json.loads(p.read_text()) for p in (pods/'Local Podspecs').glob('*.podspec.json')]
 names = {s['name'] for s in specs}
-required = {'HYUI'+n.split('/')[0] for n in (selection+' '+expected).split()}
+required = {n if n == 'UIKitExtensions' else 'HYUI'+n.split('/')[0] for n in (selection+' '+expected).split()}
 assert required == names, (required, names)
 assert len({s['version'] for s in specs}) == 1
 has_toast = 'HYUIToast' in names
@@ -38,6 +38,8 @@ has_alert = 'HYUIAlert' in names
 lock = (folder/'Podfile.lock').read_text().split('DEPENDENCIES:')[0]
 installed = set(re.findall(r'^  - ([\w-]+)(?:/[\w/-]+)? \(', lock, re.M))
 external = {'lottie-ios'} if has_toast else set()
+if 'HYUIDesign' in names:
+    external.add('HYSwiftSignalKit')
 if 'HYUIListView' in names:
     external.update({'HYAsyncDisplayKit', 'HYSwiftSignalKit', 'HYUIKitRuntimeUtils'})
 assert installed == names | external, installed
@@ -75,11 +77,11 @@ for s in specs:
         for part in s['subspecs']:
             source = Path(part['source_files'])
             assert (source.name+' in Sources' in project) == (part['name'] in selected)
-            assert set(re.findall(r'import (HY\w+)',source.read_text())) == set(part['dependencies'])
+            assert set(re.findall(r'import (\w+)',source.read_text())) == set(part['dependencies'])
         continue
     for source in Path('Sources',s['name']).rglob('*.swift'):
         assert source.name+' in Sources' in project, source
-        for dep in re.findall(r'import (HY\w+)',source.read_text()):
+        for dep in re.findall(r'import (HY\w+|UIKitExtensions)',source.read_text()):
             assert dep in s.get('dependencies', {}), (source,dep)
 print(selection, '→', ', '.join(sorted(names)))
 PY
@@ -98,10 +100,12 @@ verify Keyboard 'Core Design'
 verify 'Keyboard Input Button' 'Core Design'
 verify Navigation 'Core Design Presentation'
 verify Kit/Navigation 'Navigation Core Design Presentation'
+verify UIKitExtensions ''
+verify Kit/Extensions UIKitExtensions
 verify Alert 'Core Design Overlay'
 verify Sheet 'Core Design Overlay Presentation'
 verify 'Toast Button' 'Core Design'
-defaults='Core Design Toast Button Input Keyboard Navigation Alert Sheet Overlay Presentation'
+defaults='Core Design Toast Button Input Keyboard Navigation Alert Sheet Overlay Presentation UIKitExtensions'
 verify Kit "$defaults"
 verify 'Kit Kit/ListView' "$defaults ListView"
 (cd Example && pod install --deployment --silent)

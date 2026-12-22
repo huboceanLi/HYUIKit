@@ -69,10 +69,10 @@ final class SheetGallery: GalleryPage {
         section("选择与校验", [
             example("时间选择与提交重试", "clock") { $0.pickTime($1) },
             example("输入校验与键盘避让", "text.cursor") { page, design in
-                let field = design.input(placeholder: "请输入 2 至 12 个字符")
+                let field = HYInput.make(placeholder: "请输入 2 至 12 个字符")
                 field.accessibilityLabel = "分组名称"
                 field.addAction(UIAction { [weak field] _ in field?.resignFirstResponder() }, for: .editingDidEndOnExit)
-                HYSheet.picker(from: page, design: design, title: "新建分组", content: field,
+                HYSheet.picker(from: page, design: page.material.selectedSegmentIndex == 0 ? nil : design, title: "新建分组", content: field,
                                cancelTitle: "取消", confirmTitle: "完成", submit: {
                     let count = (field.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).count
                     return (2...12).contains(count) ? nil : "名称长度应为 2 至 12 个字符"
@@ -82,10 +82,10 @@ final class SheetGallery: GalleryPage {
         section("系统面板与宽窗口", [
             row("带输入框的系统面板", icon: "keyboard") { [weak self] _ in
                 guard let self else { return }
-                let field = design.input(placeholder: "点此检查键盘避让")
+                let field = HYInput.make(placeholder: "点此检查键盘避让")
                 field.returnKeyType = .done
                 field.addAction(UIAction { [weak field] _ in field?.resignFirstResponder() }, for: .editingDidEndOnExit)
-                HYSheet.show(from: self, design: design, content: group([
+                HYSheet.show(from: self, content: group([
                     design.label("输入示例", HYFont.f17.semibold), field
                 ], gap: 12), anchorWhenWide: false)
             },
@@ -144,7 +144,7 @@ final class SheetGallery: GalleryPage {
         close.configuration = config
         close.heightAnchor.constraint(greaterThanOrEqualToConstant: 50).isActive = true
         content.addArrangedSubview(close)
-        let handle = HYSheet.custom(from: self, design: design, content: content, style: style,
+        let handle = HYSheet.custom(from: self, design: material.selectedSegmentIndex == 0 ? nil : design, content: content, style: style,
                                     onClose: { [weak self] in self?.record($0) })
         close.addAction(UIAction { [weak handle] _ in handle?.close() }, for: .touchUpInside)
     }
@@ -163,7 +163,7 @@ final class SheetGallery: GalleryPage {
     @discardableResult
     private func show(_ snapshot: HYDesign, _ title: String, _ message: String?, _ actions: [HYAction],
                       content: UIView? = nil, backdrop: Bool = true) -> HYOverlayHandle? {
-        HYSheet.actions(from: self, design: snapshot, title: title, message: message, content: content,
+        HYSheet.actions(from: self, design: material.selectedSegmentIndex == 0 ? nil : snapshot, title: title, message: message, content: content,
                         dismissOnBackdrop: backdrop, actions: actions, onClose: { [weak self] in self?.record($0) })
     }
 
@@ -187,7 +187,7 @@ final class SheetGallery: GalleryPage {
         picker.preferredDatePickerStyle = .wheels
         picker.date = selectedTime
         var first = true
-        HYSheet.picker(from: self, design: snapshot, title: "提醒时间", content: picker,
+        HYSheet.picker(from: self, design: material.selectedSegmentIndex == 0 ? nil : snapshot, title: "提醒时间", content: picker,
                        cancelTitle: "关闭", confirmTitle: "保存", submit: {
             try? await Task.sleep(nanoseconds: 1_200_000_000)
             guard first else { return nil }
@@ -206,13 +206,13 @@ final class SheetGallery: GalleryPage {
     private func showPage(source: HYPresentationSource) {
         let page = UIViewController()
         page.view.backgroundColor = design.color(.background)
-        let done = HYButton("关闭面板", design: design) { [weak page] in page?.dismiss(animated: true) }
+        let done = HYButton("关闭面板") { [weak page] in page?.dismiss(animated: true) }
         done.translatesAutoresizingMaskIntoConstraints = false
         page.view.addSubview(done)
         NSLayoutConstraint.activate([
             done.centerXAnchor.constraint(equalTo: page.view.centerXAnchor),
             done.centerYAnchor.constraint(equalTo: page.view.centerYAnchor)
         ])
-        HYSheet.show(from: self, design: design, controller: page, source: source)
+        HYSheet.show(from: self, controller: page, source: source)
     }
 }

@@ -32,7 +32,7 @@ public extension HYNavigation {
         }
         let id: String
         let content: Content
-        let label: String
+        var label: String
         let handler: ((HYPresentationSource) -> Void)?
         let menu: UIMenu?
         /// 强调主操作，使用页面主题色。

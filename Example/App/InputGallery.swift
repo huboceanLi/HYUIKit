@@ -2,6 +2,7 @@ import UIKit
 import HYUIKit
 
 final class InputGallery: GalleryPage {
+    override var updatesInPlace: Bool { true }
     private var name = ""
     private var notes = ""
     private var code = ""
@@ -23,17 +24,17 @@ final class InputGallery: GalleryPage {
     private func addForm() {
         let nameField = HYInput.singleLine(title: "名称", placeholder: "输入名称", maximumLength: 12,
                                            helperText: "最多 12 个字符。试试拼音组词、组合表情和粘贴长文。",
-                                           returnKeyType: .next, design: design)
+                                           returnKeyType: .next)
         let details = HYInput.multiline(title: "备注", placeholder: "可以换行，内容越多，输入区越高。",
                                         maximumLength: 80, helperText: "剩余 20 个字符时开始计数。",
-                                        minimumHeight: 72, design: design)
+                                        minimumHeight: 72)
         nameField.setText(name)
         details.setText(notes)
         nameField.onTextChange = { [weak self] in self?.name = $0 }
         details.onTextChange = { [weak self] in self?.notes = $0 }
         nameField.onSubmit = { [weak details] _ in details?.becomeFirstResponder() }
         let summary = hint("")
-        let save = HYButton("提交示例", design: design) { [weak self] in
+        let save = HYButton("提交示例") { [weak self] in
             self?.view.endEditing(true)
             self?.notify("校验通过，示例内容仅保留在本页")
         }
@@ -78,7 +79,7 @@ final class InputGallery: GalleryPage {
         let field = HYInput.singleLine(title: "编号", placeholder: "请粘贴 A12B34",
                                        helperText: "仅保留数字。点击下方回填，检查原值中的字母是否保留。",
                                        keyboardType: .numbersAndPunctuation, returnKeyType: .done,
-                                       allowedCharacters: .decimalDigits, design: design)
+                                       allowedCharacters: .decimalDigits)
         field.setText(code)
         field.onSubmit = { [weak field] _ in field?.resignFirstResponder() }
         field.onTextChange = { [weak self] in self?.code = $0 }
@@ -114,7 +115,7 @@ final class InputGallery: GalleryPage {
     }
 
     private func addNativeInput() {
-        let field = HYInput.make(placeholder: "输入一段文字", design: design)
+        let field = HYInput.make(placeholder: "输入一段文字")
         field.accessibilityLabel = "示例文案"
         field.returnKeyType = .done
         let submit = { [weak self, weak field] in
@@ -122,16 +123,16 @@ final class InputGallery: GalleryPage {
             let text = (field.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             if text.isEmpty {
                 field.becomeFirstResponder()
-                HYToast.warning("请先输入文字", in: view, design: design)
+                HYToast.warning("请先输入文字", in: view)
             } else {
                 field.resignFirstResponder()
-                HYToast.show(text, in: view, design: design, policy: .replace)
+                HYToast.show(text, in: view, policy: .replace)
             }
         }
         field.addAction(UIAction { _ in submit() }, for: .editingDidEndOnExit)
         section("原生输入与校验", [
-            field, HYButton("提交", design: design, action: submit),
-            HYButton("清空并继续输入", role: .secondary, design: design) { [weak field] in
+            field, HYButton("提交", action: submit),
+            HYButton("清空并继续输入", role: .secondary) { [weak field] in
                 field?.text = nil
                 field?.becomeFirstResponder()
             }

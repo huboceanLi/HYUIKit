@@ -4,11 +4,12 @@
 
 ## 模块边界
 
-仓库维护 13 个模块，包含可选的 [ListView](ListView.md)，每个模块由独立的 podspec 描述依赖和资源。Overlay 和 Presentation 是内部共享模块，通常由组件引入。
+仓库维护 14 个模块，包含可选的 [ListView](ListView.md)，每个模块由独立的 podspec 描述依赖和资源。Overlay 和 Presentation 是内部共享模块，通常由组件引入。
 
 | 模块 | 直接依赖 | 职责 |
 |---|---|---|
-| HYUIKit | 默认导出 Design 和七个 UI 子库 | CocoaPods 按 [Subspec](../Sources/HYUIKit/Subspecs) 编译导出文件 |
+| HYUIKit | 默认导出 Design、UIKitExtensions 和七个 UI 子库 | CocoaPods 按 [Subspec](../Sources/HYUIKit/Subspecs) 编译导出文件 |
+| UIKitExtensions | 无其他 Pod 依赖 | [String 扩展](../Sources/UIKitExtensions/String+UIKitExtensions.swift) 处理字符边界、编码、正则和格式化，使用系统 CryptoKit 生成兼容摘要 |
 | HYUIListView | HYAsyncDisplayKit、HYSwiftSignalKit、HYUIKitRuntimeUtils | 按需创建行视图、增量更新、滚动与节点布局 |
 | HYUIButton | Design | 原生按钮、图文排列和加载 |
 | HYUIInput | Design | 原生输入框、单行与多行表单、清除图标 |
@@ -19,7 +20,7 @@
 | HYUINavigation | Design、Presentation | 系统导航栏、原生操作项、菜单、返回、入栈和分栏详情 |
 | HYUIOverlay | Design、Core | 操作按钮、弹层生命周期和异步提交 |
 | HYUIPresentation | Design | 视图与栏按钮来源、关联转场 |
-| HYUIDesign | Core | 设计快照、布局计算、UIKit 样式和唯一默认资源 |
+| HYUIDesign | Core、HYSwiftSignalKit | 配置订阅、设计快照、布局计算、UIKit 样式和唯一默认资源 |
 | HYUICore | 无 | Foundation 配置合并和操作状态 |
 
 `HYUIKit/Core` 和 `HYUIKit/ListView` 分别导出独立 Swift 模块。列表的动画、手势、节点布局与辅助函数留在列表模块内。只有示例层负责把主题快照应用到行视图。
@@ -33,7 +34,25 @@
 3. HYDesign.current 延迟缓存主 Bundle 的加载结果。项目配置无效时记录错误并回退到默认值，默认资源也不可用时使用最小应急样式。定位错误可显式调用 `try HYDesign.load()`。
 4. `HYDesign.load(overrides:)` 从库默认值派生快照。要继承项目配置，使用 `project.applying(overrides:)`。窗口或页面将快照通过 `design:` 传给组件，单次参数优先。
 
-示例中的琥珀、森林主题各自保存在子目录，实际宿主只需按需提供一份增量文件。字体注册、主题模式应用和文案本地化由宿主负责。
+示例中的琥珀、森林主题各自保存在子目录，实际宿主只需按需提供一份增量文件。字体注册、翻译来源和用户偏好存储由宿主负责。
+
+## 默认配置与视图层级
+
+[DesignEnvironment](../Sources/HYUIDesign/DesignEnvironment.swift) 将局部配置保存在容器上。默认组件从最近的祖先、窗口和应用共享配置依次查找。更换或移除容器覆盖会重新连接受影响的子树，在已有局部覆盖处停止。已显式指定配置的控件保持原数据源。
+
+[HYDesignContext.shared](../Sources/HYUIDesign/DesignContext.swift) 从 HYDesign.current 初始化。窗口可以直接使用共享配置，也可以像 HYGallery 一样挂载子级。业务偏好只写入目标层，未覆盖的字段继续跟随上级。标准控件挂载或移动时重新查找来源，原生页面通过零尺寸视图接收窗口变化。订阅者持续使用同一个订阅源，替换上游时自动解除旧订阅。
+
+Toast 的来源是提示容器，导航的来源是所属控制器。模态展示可能脱离原来的视图层级，Alert 和 Sheet 在展示时把来源页的订阅源挂到弹层根视图。自定义内容中的默认组件也遵循这套规则。
+
+## 页面如何收到配置变化
+
+原有 `design:` 模式在创建视图时读取快照。动态颜色和系统字号由 UIKit 处理。HYGallery 传统示例切换主题时执行 `refresh()`，重建示例区域，其他页面在再次出现时比较配置。
+
+[HYDesignContext](../Sources/HYUIDesign/DesignContext.swift) 在主线程合并本地覆盖和父级快照。一次 `update` 比较一次主题色与材质、外观、字体、语言、方向、布局和动画。完全相同的结果不通知。HYSwiftSignalKit 的 `ValuePromise` 同步分发新快照和差异。订阅回调中产生的新版本排在当前版本之后。
+
+`bind` 将订阅保存在对象上，弱引用对象。每个绑定首次收到完整快照。独立的 `observe` 返回取消令牌。窗口通过 `attach(to:)` 同步主题色、明暗和界面方向。系统明暗仍由 UIKit 动态颜色解析，系统内容大小由 UIFontMetrics 和控件的动态字体能力响应。
+
+[测试中心](../Example/App/DesignContextGallery.swift) 保留输入控件、导航操作和弹层，切换时只更新相关属性。列表由宿主绑定配置并通知重算行高，单装列表无需设计资源。正在显示的 Toast 保留原计时，排队条目创建视图时读取最新外观。业务输入、勾选状态、异步提交和自定义内容的生命周期独立于设计快照。
 
 ## Button 的展示与加载
 

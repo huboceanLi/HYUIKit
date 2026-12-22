@@ -14,8 +14,10 @@ public final class HYButton: UIButton {
 
     /// 设为 false 时使用当前设计配置的固定圆角。
     public var usesCapsuleShape: Bool {
-        didSet { if oldValue != usesCapsuleShape { applyShape() } }
+        get { capsuleOverride ?? (design.theme.material == .automatic || design.theme.material == .glass) }
+        set { capsuleOverride = newValue; applyShape() }
     }
+    private var capsuleOverride: Bool?
 
     /// 加载时保留图文占位，阻止重复触发。结束时遵循宿主最近一次设置的可用状态。
     public var loading = false {
@@ -54,7 +56,8 @@ public final class HYButton: UIButton {
         }
     }
 
-    private let design: HYDesign
+    private var design: HYDesign
+    private lazy var minimumHeight = heightAnchor.constraint(greaterThanOrEqualToConstant: design.components.button.height)
     private let styleRole: Role
     private var requestedEnabled = true
     private var previousAutomaticUpdates = true
@@ -62,15 +65,18 @@ public final class HYButton: UIButton {
     private let rotationKey = "HYButton.rotation"
 
     /// 创建文字按钮。主操作和危险操作使用强调色，次要和取消使用中性底色。
-    public init(_ title: String, role: Role = .primary, design: HYDesign = .current,
+    public init(_ title: String, role: Role = .primary, design: HYDesign? = nil,
                 action: @escaping () -> Void) {
-        self.design = design
+        self.design = design ?? HYDesignContext.shared.snapshot.design
         self.styleRole = role
-        usesCapsuleShape = design.theme.material == .automatic || design.theme.material == .glass
         super.init(frame: .zero)
-        applyStyle(title: title)
-        accessibilityLabel = title
-        heightAnchor.constraint(greaterThanOrEqualToConstant: design.components.button.height).isActive = true
+        if design == nil {
+            bind(to: hyDesignSource(tracksHierarchy: false), title: title)
+        } else {
+            applyStyle(title: title)
+            accessibilityLabel = title
+        }
+        minimumHeight.isActive = true
         addAction(UIAction { [weak self] _ in
             guard let self, self.isEnabled, !self.loading else { return }
             action()
@@ -82,9 +88,29 @@ public final class HYButton: UIButton {
                            name: UIAccessibility.reduceMotionStatusDidChangeNotification, object: nil)
     }
 
+    /// 原地更新样式与标题，不替换按钮、图片、事件和提交状态。
+    public convenience init(_ title: String, image: UIImage? = nil, position: ImagePosition = .leading,
+                            spacing: CGFloat = 8, role: Role = .primary, context: HYDesignContext,
+                            action: @escaping () -> Void) {
+        self.init(title, image: image, position: position, spacing: spacing, role: role,
+                  design: context.snapshot.design, action: action)
+        bind(to: context, title: title)
+    }
+
+    public func bind(to context: HYDesignContext, title: String, accessibilityLabel: String? = nil) {
+        context.bind(self, key: "HYButton") { button, snapshot, _ in
+            button.design = snapshot.design
+            snapshot.apply(to: button)
+            button.minimumHeight.constant = snapshot.design.components.button.height
+            button.accessibilityLabel = snapshot.text(accessibilityLabel ?? title)
+            button.applyStyle(title: snapshot.text(title))
+            button.invalidateIntrinsicContentSize()
+        }
+    }
+
     /// 图文按钮。图片加载失败时自动收起间距。
     public convenience init(_ title: String, image: UIImage?, position: ImagePosition = .leading,
-                            spacing: CGFloat = 8, role: Role = .primary, design: HYDesign = .current,
+                            spacing: CGFloat = 8, role: Role = .primary, design: HYDesign? = nil,
                             action: @escaping () -> Void) {
         self.init(title, role: role, design: design, action: action)
         setContentImage(image, position: position, spacing: spacing)
@@ -92,9 +118,14 @@ public final class HYButton: UIButton {
 
     /// 纯图标按钮。读屏名称由调用方提供，触控宽度至少为 44 pt。
     public convenience init(image: UIImage, accessibilityLabel: String, role: Role = .secondary,
-                            design: HYDesign = .current, action: @escaping () -> Void) {
-        self.init("", image: image, role: role, design: design, action: action)
-        self.accessibilityLabel = accessibilityLabel
+                            design: HYDesign? = nil, context: HYDesignContext? = nil, action: @escaping () -> Void) {
+        self.init("", image: image, role: role,
+                  design: context?.snapshot.design ?? design ?? HYDesignContext.shared.snapshot.design, action: action)
+        if design == nil || context != nil {
+            bind(to: context ?? hyDesignSource(tracksHierarchy: false), title: "", accessibilityLabel: accessibilityLabel)
+        } else {
+            self.accessibilityLabel = accessibilityLabel
+        }
         configuration?.contentInsets = .zero
         widthAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
     }
@@ -151,7 +182,7 @@ public final class HYButton: UIButton {
             style.image = current.image
             style.imagePlacement = current.imagePlacement
             style.imagePadding = current.imagePadding
-            if let attributed = current.attributedTitle { style.attributedTitle = attributed }
+            if current.title == title, let attributed = current.attributedTitle { style.attributedTitle = attributed }
             style.subtitle = current.subtitle
         }
         configuration = style
@@ -219,13 +250,20 @@ public final class HYButton: UIButton {
 
     public override func layoutSubviews() {
         super.layoutSubviews()
+        hyRefreshDesignContext()
         guard let indicator else { return }
         updateContentVisibility()
         indicator.center = CGPoint(x: bounds.midX, y: bounds.midY)
     }
 
+    public override func didMoveToSuperview() {
+        super.didMoveToSuperview()
+        hyRefreshDesignContext()
+    }
+
     public override func didMoveToWindow() {
         super.didMoveToWindow()
+        hyRefreshDesignContext()
         if window != nil { updateMotion() }
     }
 }

@@ -8,11 +8,19 @@ public struct HYNavigation {
     public enum ScrollBehavior { case automatic, fixed, minimize }
     private weak var owner: UIViewController?
     private let design: HYDesign
+    private var context: HYDesignContext?
+    private let inheritsDesign: Bool
 
     /// 弱引用当前页面。传入所在窗口的设计快照，页面释放后操作自动失效。
-    public init(_ owner: UIViewController, design: HYDesign = .current) {
+    public init(_ owner: UIViewController, design: HYDesign? = nil) {
         self.owner = owner
-        self.design = design
+        self.design = design ?? HYDesignContext.shared.snapshot.design
+        inheritsDesign = design == nil
+    }
+
+    public init(_ owner: UIViewController, context: HYDesignContext) {
+        self.init(owner, design: context.snapshot.design)
+        self.context = context
     }
 
     /// 左右操作按各自从外到内的顺序排列。未传 leading 时保留系统返回或宿主的左侧操作。
@@ -20,6 +28,25 @@ public struct HYNavigation {
     public func configure(title: String, titleView: UIView? = nil, leading: [Item]? = nil,
                           trailing: [Item] = [], scroll: ScrollBehavior = .automatic) {
         guard let owner else { return }
+        guard let context = context ?? (inheritsDesign ? owner.view.hyDesignSource() : nil) else {
+            HYDesignContext.unbind(owner, key: "HYNavigation")
+            apply(to: owner, title: title, titleView: titleView, leading: leading, trailing: trailing, scroll: scroll)
+            return
+        }
+        context.bind(owner, key: "HYNavigation") { page, snapshot, changes in
+            guard !changes.isDisjoint(with: [.appearance, .theme, .language, .direction]) else { return }
+            func localized(_ item: Item) -> Item {
+                var result = item
+                result.label = snapshot.text(item.label)
+                return result
+            }
+            HYNavigation(page, design: snapshot.design).apply(to: page, title: snapshot.text(title),
+                titleView: titleView, leading: leading?.map(localized), trailing: trailing.map(localized), scroll: scroll)
+        }
+    }
+
+    private func apply(to owner: UIViewController, title: String, titleView: UIView?,
+                       leading: [Item]?, trailing: [Item], scroll: ScrollBehavior) {
         let nav = owner.navigationItem
         nav.title = title
         nav.titleView = titleView

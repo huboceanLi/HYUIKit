@@ -25,6 +25,30 @@ final class AlertTests: XCTestCase {
     }
 
     @MainActor
+    func testLivePresentationKeepsControlState() throws {
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        let host = host(in: window)
+        let context = HYDesignContext()
+        host.view.hyDesignContext = context
+        let box = HYAlertCheckbox("同意")
+        let card = try XCTUnwrap(HYAlert.show(from: host, title: "标题", content: box,
+                                              actions: [HYAction("保存")]))
+        box.bind(to: card, actionAt: 0)
+        let button = try XCTUnwrap(descendants(card.view).first { $0.accessibilityIdentifier == "HYOverlay.action.0" } as? UIButton)
+        context.update {
+            $0.fontScale = 1.25
+            $0.localization = .init("en", strings: ["标题": "Title", "保存": "Save", "同意": "Agree"])
+        }
+        XCTAssertEqual(button.configuration?.title, "Save")
+        XCTAssertFalse(button.isEnabled)
+        XCTAssertEqual(box.accessibilityLabel, "Agree")
+        XCTAssertTrue(descendants(card.view).contains { ($0 as? UILabel)?.text == "Title" })
+        XCTAssertTrue(box.isDescendant(of: card.view))
+        host.view.hyDesignContext = HYDesignContext(localization: .init("fr", strings: ["同意": "Accepter"]))
+        XCTAssertEqual(box.accessibilityLabel, "Accepter")
+    }
+
+    @MainActor
     func testInvalidRequestsKeepContentInPlace() {
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
         let host = host(in: window)
