@@ -1,5 +1,6 @@
 #if canImport(TransitionKit) && canImport(HYUIListView)
     import HYUIButton
+    import HYUIDesign
     import HYUIListView
     import TransitionKit
     import UIKit
@@ -24,7 +25,9 @@
         private lazy var list = HYListView<Track, UIButton>(
             height: { [context] _, _ in
                 let design = context.snapshot.design
-                let lines = design.font(HYFont.f17.semibold).lineHeight + design.font(HYFont.f13.regular).lineHeight
+                let lines =
+                    design.font(HYFont.f17.semibold).lineHeight
+                    + design.font(HYFont.f13.regular).lineHeight
                 return max(88, ceil(lines) + 32)
             },
             makeView: { [weak self] in
@@ -46,13 +49,16 @@
                 style.title = snapshot.text(titles[track.album])
                 let side = track.album + 1
                 let volume = track.id / colors.count + 1
-                style.subtitle = snapshot.formatted("gallery.record.side", defaultValue: "面 \(side) · 第 \(volume) 辑")
-                style.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
+                style.subtitle = snapshot.formatted(
+                    "gallery.record.side", defaultValue: "面 \(side) · 第 \(volume) 辑")
+                style.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer {
+                    attributes in
                     var result = attributes
                     result.font = design.font(HYFont.f17.semibold)
                     return result
                 }
-                style.subtitleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
+                style.subtitleTextAttributesTransformer = UIConfigurationTextAttributesTransformer {
+                    attributes in
                     var result = attributes
                     result.font = design.font(HYFont.f13.regular)
                     result.foregroundColor = design.color(.textSecondary)
@@ -81,8 +87,12 @@
         private let disc = UIImageView(image: RecordArtwork.disc())
         private let sleeve = UIImageView()
         private let name = UILabel()
-        private let waveform = UIStackView()
-        private let controls = UIStackView()
+        private let waveform = UIView()
+        private let bars = (0..<23).map { _ in UIView() }
+        private lazy var close = HYButton(
+            "收起", image: UIImage(systemName: "chevron.down"), role: .secondary, context: context
+        ) { [weak self] in self?.closePlayer() }
+        private lazy var controls = GalleryActionRow([play, close])
         private lazy var play = HYButton(
             "暂停", image: UIImage(systemName: "pause.fill"), context: context
         ) {
@@ -99,28 +109,16 @@
 
         override func viewDidLoad() {
             super.viewDidLoad()
-            let close = HYButton(
-                "收起", image: UIImage(systemName: "chevron.down"), role: .secondary, context: context
-            ) {
-                [weak self] in self?.closePlayer()
-            }
             close.accessibilityIdentifier = "records.close"
             play.accessibilityIdentifier = "records.play"
-            controls.spacing = 12
-            controls.distribution = .fillEqually
-            controls.addArrangedSubview(play)
-            controls.addArrangedSubview(close)
             name.accessibilityIdentifier = "records.title"
             name.textAlignment = .center
             name.adjustsFontSizeToFitWidth = true
             name.textColor = .white
-            waveform.spacing = 4
-            waveform.distribution = .fillEqually
-            for _ in 0..<23 {
-                let bar = UIView()
+            for bar in bars {
                 bar.layer.cornerRadius = 2
                 bar.backgroundColor = .white
-                waveform.addArrangedSubview(bar)
+                waveform.addSubview(bar)
             }
             sleeve.clipsToBounds = true
             sleeve.accessibilityIdentifier = "records.sleeve"
@@ -148,6 +146,8 @@
                 page.view.tintColor = design.color(.primary)
                 page.name.font = design.font(HYFont.size(22).semibold, style: .title2)
                 page.name.adjustsFontForContentSizeCategory = design.fonts.dynamicType
+                page.controls.minimumButtonHeight = max(44, design.components.button.height)
+                page.controls.setNeedsLayout()
                 page.list.invalidatePresentation()
                 if let id = page.selected, !page.closing {
                     page.name.text = snapshot.text(page.titles[id % page.colors.count])
@@ -162,8 +162,9 @@
 
         override func viewDidLayoutSubviews() {
             super.viewDidLayoutSubviews()
-            let area = view.safeAreaLayoutGuide.layoutFrame
-            guard area != lastArea || playerNeedsLayout else { return }
+            let area = HYViewport.resolve(in: view).frame
+            let resized = area != lastArea
+            guard resized || playerNeedsLayout else { return }
             playerNeedsLayout = false
             lastArea = area
             let width = min(660, area.width)
@@ -171,8 +172,11 @@
                 x: area.midX - width / 2, y: area.minY, width: width, height: area.height)
             backdrop.frame = view.bounds
             glow.frame = backdrop.bounds
-            if selected != nil {
-                if closing { finishClosing() } else { layoutPlayer(using: .immediate) }
+            guard selected != nil else { return }
+            if closing {
+                if resized { finishClosing() }
+            } else {
+                layoutPlayer(using: .immediate)
             }
         }
 
@@ -202,6 +206,9 @@
                 item.alpha = item === sleeve ? 1 : 0
             }
             let motion = allowsMotion
+            playing = motion
+            updatePlayback()
+            playerNeedsLayout = false
             let transition: ComponentTransition = motion ? .spring(duration: 0.62) : .immediate
             layoutPlayer(using: transition)
             transition.setAlpha(view: backdrop, alpha: 1)
@@ -212,40 +219,51 @@
                 transition.animatePosition(
                     view: item, from: CGPoint(x: 0, y: 36), to: .zero, delay: delay, additive: true)
             }
-            playing = motion
-            updatePlayback()
             UIAccessibility.post(notification: .screenChanged, argument: name)
         }
 
         private func layoutPlayer(using transition: ComponentTransition) {
-            let area = lastArea.insetBy(dx: 16, dy: 8)
-            let width = min(540, max(0, area.width))
-            let widest = controls.arrangedSubviews.map { $0.intrinsicContentSize.width }.max() ?? 0
-            controls.axis = widest * 2 + controls.spacing > width ? .vertical : .horizontal
-            let controlHeight = max(52, controls.systemLayoutSizeFitting(
-                CGSize(width: width, height: UIView.layoutFittingCompressedSize.height),
-                withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel).height)
-            let textHeight = max(32, name.font.lineHeight)
-            let footer = controlHeight + textHeight + 88
-            let side = max(24, min(width * 0.68, area.height - footer))
-            let top = area.midY - (side + footer) / 2
+            let area = lastArea.insetBy(
+                dx: min(16, lastArea.width / 2), dy: min(8, lastArea.height / 2))
+            let width = min(540, area.width)
+            let controlHeight = max(52, GalleryLayout.height(of: controls, width: width))
+            let textHeight = min(
+                max(32, ceil(name.font.lineHeight)), max(0, area.height - controlHeight))
+            // 矮窗优先保留操作区，再按剩余高度缩小唱片、声波与间距。
+            let remaining = max(0, area.height - controlHeight - textHeight)
+            let gapScale = min(1, remaining / 150)
+            let footer = controlHeight + textHeight + 88 * gapScale
+            let side = min(width * 0.68, max(0, area.height - footer))
+            let top = max(area.minY, area.midY - (side + footer) / 2)
             let rtl = view.effectiveUserInterfaceLayoutDirection == .rightToLeft
-            let cover = CGRect(x: area.midX - side * (rtl ? 0.29 : 0.71), y: top, width: side, height: side)
+            let cover = CGRect(
+                x: area.midX - side * (rtl ? 0.29 : 0.71), y: top, width: side, height: side)
             transition.setFrame(view: sleeve, frame: cover)
             transition.setCornerRadius(layer: sleeve.layer, cornerRadius: side * 0.075)
             // 唱片有旋转变换，始终独立设置 bounds 和中心，避免按旋转后的外接矩形布局。
             let size = side * 0.94
             transition.setBounds(view: disc, bounds: CGRect(x: 0, y: 0, width: size, height: size))
             transition.setPosition(
-                view: disc, position: CGPoint(x: area.midX + side * (rtl ? -0.24 : 0.24), y: cover.midY), delay: 0.1
+                view: disc,
+                position: CGPoint(x: area.midX + side * (rtl ? -0.24 : 0.24), y: cover.midY),
+                delay: 0.1
             )
             name.frame = CGRect(
-                x: area.midX - width / 2, y: cover.maxY + 22, width: width, height: textHeight)
+                x: area.midX - width / 2, y: cover.maxY + 22 * gapScale, width: width,
+                height: textHeight)
+            let waveWidth = min(180, width)
             waveform.frame = CGRect(
-                x: area.midX - 90, y: name.frame.maxY + 14, width: 180, height: 28)
+                x: area.midX - waveWidth / 2, y: name.frame.maxY + 14 * gapScale,
+                width: waveWidth, height: 28 * gapScale)
+            let stride = waveWidth / CGFloat(max(1, bars.count))
+            for (index, bar) in bars.enumerated() {
+                // 动画持续缩放声波，窗口变化时只更新原始尺寸和中心。
+                bar.bounds.size = CGSize(width: max(0, stride - 4), height: waveform.bounds.height)
+                bar.center = CGPoint(x: (CGFloat(index) + 0.5) * stride, y: waveform.bounds.midY)
+            }
             controls.frame = CGRect(
-                x: name.frame.minX, y: waveform.frame.maxY + 24, width: width, height: controlHeight
-            )
+                x: name.frame.minX, y: waveform.frame.maxY + 24 * gapScale, width: width,
+                height: controlHeight)
         }
 
         private func togglePlaying() {
@@ -266,6 +284,9 @@
             if reduced { playing = false }
             play.bind(to: context, title: playing ? "暂停" : "播放")
             play.setContentImage(UIImage(systemName: playing ? "pause.fill" : "play.fill"))
+            controls.setNeedsLayout()
+            playerNeedsLayout = true
+            view.setNeedsLayout()
             renderDisc()
             guard playing else { return }
             link = SharedDisplayLinkDriver.shared.add(framesPerSecond: .fps(60)) { [weak self] dt in
@@ -277,7 +298,7 @@
 
         private func renderDisc() {
             disc.transform = CGAffineTransform(rotationAngle: angle)
-            for (index, bar) in waveform.arrangedSubviews.enumerated() {
+            for (index, bar) in bars.enumerated() {
                 let wave = abs(
                     sin(CGFloat(index) * 0.73 + angle * 6) * cos(CGFloat(index) + angle * 3))
                 bar.transform = CGAffineTransform(scaleX: 1, y: playing ? 0.18 + 0.82 * wave : 0.16)

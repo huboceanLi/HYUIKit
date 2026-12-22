@@ -28,12 +28,11 @@
         var allowsTwoFingers = false
         var allowsSimultaneousRows = false
 
-        func rowHeight(in traits: UITraitCollection) -> CGFloat {
-            let title = UIFont.preferredFont(forTextStyle: .headline, compatibleWith: traits)
-                .lineHeight
+        @MainActor
+        func rowHeight(design: HYDesign) -> CGFloat {
+            let title = design.font(HYFont.f17.semibold, style: .headline).lineHeight
             if layout == .compact { return max(48, ceil(title) + 20) }
-            let detail = UIFont.preferredFont(forTextStyle: .subheadline, compatibleWith: traits)
-                .lineHeight
+            let detail = design.font(HYFont.f15.regular, style: .subheadline).lineHeight
             return ceil(title + detail) + (layout == .cards ? 46 : 32)
         }
     }
@@ -84,8 +83,8 @@
         private var style: ReadingStyle
         private let design: HYDesign
         private let onChange: (ReadingStyle) -> Void
-        private let pinSwitch = UISwitch()
-        private let pinRow = UIStackView()
+        private let pinRow = GallerySwitchRow(label: UILabel())
+        private var pinSwitch: UISwitch { pinRow.toggle }
         private lazy var list = HYListView<Choice, UIButton>(
             height: { choice, _ in choice.height },
             makeView: { UIButton(type: .system) },
@@ -120,29 +119,30 @@
             list.accessibilityIdentifier = "list.styles"
             configurePinRow()
             // 吸顶开关固定在选项下方，窄窗或半屏展示时也可以直接操作。
-            let stack = UIStackView(arrangedSubviews: [list, pinRow])
-            stack.axis = .vertical
-            stack.translatesAutoresizingMaskIntoConstraints = false
-            view.addSubview(stack)
-            let area = view.safeAreaLayoutGuide
-            NSLayoutConstraint.activate([
-                stack.leadingAnchor.constraint(equalTo: area.leadingAnchor, constant: 12),
-                stack.trailingAnchor.constraint(equalTo: area.trailingAnchor, constant: -12),
-                stack.topAnchor.constraint(equalTo: area.topAnchor),
-                stack.bottomAnchor.constraint(equalTo: area.bottomAnchor),
-            ])
+            view.addSubview(list)
+            view.addSubview(pinRow)
             render()
         }
 
+        override func viewDidLayoutSubviews() {
+            super.viewDidLayoutSubviews()
+            let area = GalleryLayout.content(in: view, horizontal: 12, vertical: 0)
+            let width = max(0, area.width - 24)
+            let height = min(area.height / 2, GalleryLayout.height(of: pinRow, width: width))
+            let reserved = pinRow.isHidden ? 0 : min(area.height, height + 24)
+            pinRow.frame = CGRect(
+                x: area.midX - width / 2, y: area.maxY - reserved + 12,
+                width: width, height: height)
+            list.frame = CGRect(
+                x: area.minX, y: area.minY, width: area.width, height: area.height - reserved)
+        }
+
         private func configurePinRow() {
-            let label = UILabel()
+            let label = pinRow.label
             label.text = "组头吸顶"
             label.font = .preferredFont(forTextStyle: .body)
             label.adjustsFontForContentSizeCategory = true
             label.textColor = design.color(.textPrimary)
-            label.numberOfLines = 0
-            label.isAccessibilityElement = false
-
             pinSwitch.accessibilityIdentifier = "list.styles.pinHeaders"
             pinSwitch.accessibilityLabel = label.text
             pinSwitch.onTintColor = design.color(.primary)
@@ -153,13 +153,6 @@
                     updated.pinsHeaders = self.pinSwitch.isOn
                     self.apply(updated)
                 }, for: .valueChanged)
-
-            pinRow.alignment = .center
-            pinRow.spacing = 12
-            pinRow.isLayoutMarginsRelativeArrangement = true
-            pinRow.directionalLayoutMargins = .init(top: 12, leading: 12, bottom: 12, trailing: 12)
-            pinRow.addArrangedSubview(label)
-            pinRow.addArrangedSubview(pinSwitch)
         }
 
         override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
@@ -174,6 +167,7 @@
 
         private func render() {
             pinRow.isHidden = style.layout != .grouped
+            view.setNeedsLayout()
             pinSwitch.isOn = style.pinsHeaders
             let font = UIFont.preferredFont(forTextStyle: .body, compatibleWith: traitCollection)
             let height = max(56, ceil(font.lineHeight) + 24)

@@ -10,6 +10,7 @@ public struct HYNavigation {
     private let design: HYDesign
     private var context: HYDesignContext?
     private let inheritsDesign: Bool
+    private static var hiddenKey: UInt8 = 0
 
     /// 弱引用当前页面。传入所在窗口的设计快照，页面释放后操作自动失效。
     public init(_ owner: UIViewController, design: HYDesign? = nil) {
@@ -21,6 +22,25 @@ public struct HYNavigation {
     public init(_ owner: UIViewController, context: HYDesignContext) {
         self.init(owner, design: context.snapshot.design)
         self.context = context
+    }
+
+    /// 在 HYNavigationController 中为当前页面记录显隐偏好，默认显示。
+    /// 可以在入栈前设置。未选中的子页面只更新自己的偏好。
+    public func setHidden(_ hidden: Bool, animated: Bool = false) {
+        guard let owner else { return }
+        objc_setAssociatedObject(owner, &Self.hiddenKey, hidden, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+        guard let host = Self.activeHost(for: owner) else { return }
+        (host.navigationController as? HYNavigationController)?.refreshNavigation(for: host, animated: animated)
+    }
+
+    static func prefersHiddenBar(_ page: UIViewController) -> Bool {
+        objc_getAssociatedObject(page, &hiddenKey) as? Bool ?? false
+    }
+
+    /// 只允许容器明确选中的直接子页面代表它操作导航栈。
+    static func activeHost(for page: UIViewController) -> UIViewController? {
+        guard let container = page.parent as? HYNavigationHosting else { return page }
+        return container.activeNavigationChild === page ? container : nil
     }
 
     /// 左右操作按各自从外到内的顺序排列。未传 leading 时保留系统返回或宿主的左侧操作。
@@ -65,6 +85,9 @@ public struct HYNavigation {
             }
         }
         #endif
+        if let container = owner.parent as? HYNavigationHosting, container.activeNavigationChild === owner {
+            container.refreshNavigation()
+        }
     }
 
     private func actions(_ specs: [Item], replacing old: [UIBarButtonItem]?, owner: UIViewController) -> [UIBarButtonItem] {
@@ -94,32 +117,39 @@ public struct HYNavigation {
 
     /// 只有当前可见页能返回。优先出栈，模态根页面则关闭自身，普通根页面保持不动。
     public func back(animated: Bool = true) {
-        guard let owner, owner.presentedViewController == nil, owner.transitionCoordinator == nil else { return }
-        if let nav = owner.navigationController {
-            guard nav.visibleViewController === owner, nav.transitionCoordinator == nil else { return }
+        guard let owner, let host = Self.activeHost(for: owner),
+              owner.presentedViewController == nil, host.presentedViewController == nil,
+              host.transitionCoordinator == nil else { return }
+        if let nav = host.navigationController {
+            guard nav.visibleViewController === host, nav.transitionCoordinator == nil else { return }
             if nav.viewControllers.count > 1 {
                 nav.popViewController(animated: animated)
             } else if nav.presentingViewController?.presentedViewController === nav {
                 nav.dismiss(animated: animated)
             }
-        } else if owner.presentingViewController?.presentedViewController === owner {
-            owner.dismiss(animated: animated)
+        } else if host.presentingViewController?.presentedViewController === host {
+            host.dismiss(animated: animated)
         }
     }
 
     /// 从可见页面压入二级页面。当前已有转场时忽略请求，来源不可用时沿用系统动画。
     public func push(_ target: UIViewController, source: HYPresentationSource? = nil) {
-        guard let owner, let nav = owner.navigationController, nav.visibleViewController === owner,
-              nav.transitionCoordinator == nil else { return }
+        guard target.parent == nil, let owner, let host = Self.activeHost(for: owner),
+              let nav = host.navigationController, nav.visibleViewController === host,
+              nav.transitionCoordinator == nil, !nav.viewControllers.contains(where: { $0 === target }) else { return }
         source?.prepare(target, from: owner)
         nav.pushViewController(target, animated: true)
     }
 
     /// 展开的分栏容器展示详情列，折叠或单栏容器使用普通入栈。
     public func showDetail(_ target: UIViewController) {
-        guard let owner else { return }
+        guard target.parent == nil, let owner, let host = Self.activeHost(for: owner) else { return }
+        if let nav = host.navigationController, nav.visibleViewController !== host { return }
         if let split = owner.splitViewController, !split.isCollapsed {
-            split.showDetailViewController(UINavigationController(rootViewController: target), sender: owner)
+            let detail = host.navigationController is HYNavigationController
+                ? HYNavigationController(rootViewController: target)
+                : UINavigationController(rootViewController: target)
+            split.showDetailViewController(detail, sender: owner)
         } else { push(target) }
     }
 }

@@ -108,6 +108,14 @@
             XCTAssertEqual(refresh.bounds.width, more.bounds.width, accuracy: 0.5)
             let list = try XCTUnwrap(find("list.refresh", in: page.view))
             XCTAssertGreaterThan(list.bounds.height, 0)
+            for direction: UISemanticContentAttribute in [.forceLeftToRight, .forceRightToLeft] {
+                page.view.semanticContentAttribute = direction
+                page.view.setNeedsLayout()
+                page.view.layoutIfNeeded()
+                XCTAssertEqual(refresh.frame.minX < more.frame.minX, direction == .forceLeftToRight)
+                XCTAssertFalse(refresh.frame.intersects(more.frame))
+                XCTAssertLessThanOrEqual(more.frame.maxY, list.frame.minY)
+            }
         }
 
         func testReorderInheritsWindowAndKeepsMode() throws {

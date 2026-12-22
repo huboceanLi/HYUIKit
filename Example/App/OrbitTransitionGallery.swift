@@ -1,5 +1,6 @@
 #if canImport(TransitionKit)
     import HYUIButton
+    import HYUIDesign
     import TransitionKit
     import UIKit
 
@@ -9,6 +10,7 @@
         private var allowsMotion: Bool {
             context.snapshot.design.animation.enabled && !UIAccessibility.isReduceMotionEnabled
         }
+        private let scroll = UIScrollView()
         private let sky = OrbitCanvas()
         private let timeline = UISlider()
         private let status = UILabel()
@@ -35,42 +37,14 @@
             timeline.addAction(UIAction { [weak self] _ in self?.scrub() }, for: .valueChanged)
             status.numberOfLines = 0
             status.textAlignment = .center
-            let scroll = UIScrollView()
-            let column = UIStackView(arrangedSubviews: [sky, launch, timeline, status])
-            column.axis = .vertical
-            column.spacing = 16
-            column.translatesAutoresizingMaskIntoConstraints = false
-            scroll.translatesAutoresizingMaskIntoConstraints = false
+            scroll.contentInsetAdjustmentBehavior = .never
             view.addSubview(scroll)
-            scroll.addSubview(column)
-            let safe = view.safeAreaLayoutGuide
-            let width = column.widthAnchor.constraint(
-                equalTo: scroll.frameLayoutGuide.widthAnchor, constant: -36)
-            width.priority = .defaultHigh
-            // 高窗口居中，横屏或大字号下允许内容自然撑高并滚动。
-            let preferredHeight = scroll.contentLayoutGuide.heightAnchor.constraint(
-                equalTo: scroll.frameLayoutGuide.heightAnchor)
-            preferredHeight.priority = UILayoutPriority(200)
-            NSLayoutConstraint.activate([
-                scroll.leadingAnchor.constraint(equalTo: safe.leadingAnchor),
-                scroll.trailingAnchor.constraint(equalTo: safe.trailingAnchor),
-                scroll.topAnchor.constraint(equalTo: safe.topAnchor),
-                scroll.bottomAnchor.constraint(equalTo: safe.bottomAnchor),
-                scroll.contentLayoutGuide.widthAnchor.constraint(
-                    equalTo: scroll.frameLayoutGuide.widthAnchor),
-                scroll.contentLayoutGuide.heightAnchor.constraint(
-                    greaterThanOrEqualTo: scroll.frameLayoutGuide.heightAnchor),
-                preferredHeight,
-                column.centerYAnchor.constraint(equalTo: scroll.contentLayoutGuide.centerYAnchor),
-                column.topAnchor.constraint(
-                    greaterThanOrEqualTo: scroll.contentLayoutGuide.topAnchor, constant: 16),
-                column.centerXAnchor.constraint(equalTo: scroll.frameLayoutGuide.centerXAnchor),
-                column.widthAnchor.constraint(lessThanOrEqualToConstant: 560), width,
-                sky.heightAnchor.constraint(equalTo: sky.widthAnchor),
-                timeline.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
-            ])
+            scroll.addSubview(launch)
+            scroll.addSubview(timeline)
+            scroll.addSubview(status)
             // 飞机可以穿过画布下边缘，按钮和滑块仍保留各自的触控区域。
-            column.bringSubviewToFront(sky)
+            sky.isUserInteractionEnabled = false
+            scroll.addSubview(sky)
             NotificationCenter.default.addObserver(
                 self, selector: #selector(reset),
                 name: UIAccessibility.reduceMotionStatusDidChangeNotification, object: nil)
@@ -85,6 +59,7 @@
                 page.status.font = design.font(HYFont.f15.regular, style: .subheadline)
                 page.status.adjustsFontForContentSizeCategory = design.fonts.dynamicType
                 page.status.textColor = design.color(.textSecondary)
+                page.view.setNeedsLayout()
                 if changes.contains(.motion), !page.allowsMotion, page.animator != nil {
                     page.stop()
                 } else {
@@ -95,6 +70,26 @@
 
         override func viewDidLayoutSubviews() {
             super.viewDidLayoutSubviews()
+            scroll.frame = HYViewport.resolve(in: view).frame
+            let width = min(560, max(0, scroll.bounds.width - 36))
+            let x = (scroll.bounds.width - width) / 2
+            let buttonHeight = max(
+                context.snapshot.design.components.button.height,
+                GalleryLayout.height(of: launch, width: width))
+            let textHeight = GalleryLayout.height(of: status, width: width)
+            let height = width + buttonHeight + 44 + textHeight + 3 * 16
+            // 高窗口居中，横屏或大字号下保留上下滚动空间。
+            let top = max(16, (scroll.bounds.height - height) / 2)
+            sky.frame = CGRect(x: x, y: top, width: width, height: width)
+            launch.bounds.size = CGSize(width: width, height: buttonHeight)
+            launch.center = CGPoint(
+                x: scroll.bounds.width / 2, y: sky.frame.maxY + 16 + buttonHeight / 2)
+            timeline.frame = CGRect(
+                x: x, y: sky.frame.maxY + 32 + buttonHeight, width: width, height: 44)
+            status.frame = CGRect(
+                x: x, y: timeline.frame.maxY + 16, width: width, height: textHeight)
+            scroll.contentSize = CGSize(width: scroll.bounds.width, height: height + 2 * top)
+            if timeline.value < 0.18 { launch.layoutIfNeeded() }
             if let icon = launch.imageView, timeline.value < 0.18 {
                 sky.flightOrigin = icon.convert(
                     CGPoint(x: icon.bounds.midX, y: icon.bounds.midY), to: sky)
@@ -165,7 +160,11 @@
             } else {
                 action = ("发射纸飞机", "paperplane.fill", "轻触发射，也可以拖动时间轴。")
             }
-            status.text = context.snapshot.text(action.2)
+            let message = context.snapshot.text(action.2)
+            if status.text != message {
+                status.text = message
+                view.setNeedsLayout()
+            }
             // 语言变化时 HYButton 自行刷新，仅在飞行状态改变时替换绑定和图标。
             guard actionKey != action.0 else { return }
             actionKey = action.0

@@ -451,6 +451,35 @@ struct ListHeaderTests {
         return nil
     }
 
+    @Test("页头兼容业务内部约束和按宽度手动测量，重排时不写入宿主约束")
+    func headerMeasurement() {
+        final class ManualHeader: UIView {
+            override func sizeThatFits(_ size: CGSize) -> CGSize {
+                CGSize(width: size.width, height: size.width < 400 ? 120 : 80)
+            }
+        }
+        let list = Page(makeView: { UILabel() }, configure: { _, _ in })
+        let manual = ManualHeader()
+        list.headerView = manual
+        for width: CGFloat in [640, 320, 640] {
+            list.frame = CGRect(x: 0, y: 0, width: width, height: 500)
+            list.layoutIfNeeded()
+            #expect(manual.bounds.height == (width < 400 ? 120 : 80))
+        }
+        let custom = UIView()
+        let height = custom.heightAnchor.constraint(equalToConstant: 96)
+        height.isActive = true
+        list.headerView = custom
+        list.layoutIfNeeded()
+        #expect(custom.bounds.height == 96)
+        height.constant = 128
+        list.invalidateHeaderLayout()
+        list.layoutIfNeeded()
+        #expect(custom.bounds.height == 128)
+        #expect(height.isActive)
+        #expect(list.constraints.isEmpty)
+    }
+
     @Test("滚过吸顶点后剩余位移继续移动正文，反向滑动复用同一个纵向手势")
     func continuousScroll() throws {
         var labels: [Int: UILabel] = [:]

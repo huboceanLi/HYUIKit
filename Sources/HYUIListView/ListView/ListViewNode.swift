@@ -1020,8 +1020,10 @@ open class HYListViewNode: ASDisplayNode, HYListViewProtocol {
             strongSelf.accumulatedTransferVelocityOffset += currentVelocity
             let signFactor: CGFloat =
                 strongSelf.accumulatedTransferVelocityOffset >= 0.0 ? 1.0 : -1.0
+            // 同一窗口可能移到不同倍率的显示器，滚动和指示器都按当前视图对齐。
+            let scale = max(1, strongSelf.view.traitCollection.displayScale)
             let remainder = abs(strongSelf.accumulatedTransferVelocityOffset).remainder(
-                dividingBy: hyListViewScreenPixel)
+                dividingBy: 1 / scale)
             var currentOffset = strongSelf.scroller.contentOffset
             let addedDela = strongSelf.accumulatedTransferVelocityOffset - remainder * signFactor
             currentOffset.y += addedDela
@@ -1043,7 +1045,7 @@ open class HYListViewNode: ASDisplayNode, HYListViewProtocol {
                 strongSelf.decelerationAnimator = nil
             }
             var contentOffset = strongSelf.scroller.contentOffset
-            contentOffset.y = hyListViewFloorToScreenPixels(currentOffset.y)
+            contentOffset.y = floor(currentOffset.y * scale) / scale
             strongSelf.scroller.setContentOffset(contentOffset, animated: false)
         })
         self.decelerationAnimator?.isPaused = false
@@ -5911,10 +5913,11 @@ open class HYListViewNode: ASDisplayNode, HYListViewProtocol {
                     self.visibleSize.height - self.scrollIndicatorInsets.bottom - indicatorTopInset
                     - indicatorBottomInset - indicatorHeight
 
-                let indicatorOffset = hyListViewCeilToScreenPixels(
+                let scale = max(1, self.view.traitCollection.displayScale)
+                let position =
                     upperBound * (1.0 - approximateScrollingProgress)
-                        + lowerBound * approximateScrollingProgress
-                )
+                    + lowerBound * approximateScrollingProgress
+                let indicatorOffset = ceil(position * scale) / scale
 
                 var indicatorFrame = CGRect(
                     origin: CGPoint(

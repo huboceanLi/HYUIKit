@@ -82,6 +82,10 @@ Toast 的来源是提示容器，导航的来源是所属控制器。模态展�
 
 [HYNavigation](../Sources/HYUINavigation/Navigation.swift) 在当前页面的 UINavigationItem 上设置标题与左右操作。系统导航控制器负责布局、滚动和转场。默认保留系统返回入口，只有显式设置左侧操作才接管返回。页面传入的闭包可先确认再调用 `back()`。组件不修改全局导航外观或返回手势代理。
 
+[HYNavigationController](../Sources/HYUINavigation/HYNavigationController.swift) 支持单导航栈。使用 `HYNavigationController(rootViewController: root)` 创建，页面通过 `HYNavigation(self).setHidden(true)` 隐藏自己的导航栏，其他页面默认显示。导航控制器通过 `willShow` 和 `didShow` 同步页面偏好，交互返回取消后按实际栈顶恢复。默认由控制器自身担任导航代理。子类重写这两个方法时应调用 `super`，更换代理时需转发这两个回调。
+
+自定义容器遵循 `HYNavigationHosting`，通过 `activeNavigationChild` 返回当前显示的直接子控制器，完成子页面切换后调用 `refreshNavigation()`。容器将自己的导航栏标题、左右按钮、外观和滚动偏好交给选中页管理。各子页面独立调用 `HYNavigation(self).configure(...)`，按钮状态保存在各自的 `navigationItem` 中。未选中页面可以更新自己的配置，无法代表容器跳转。手动修改子页面的原生 `navigationItem` 后也应由容器调用 `refreshNavigation()`。
+
 [操作描述](../Sources/HYUINavigation/NavigationItem.swift) 使用页面内唯一的标识。同侧同标识操作复用 [NavigationAction](../Sources/HYUINavigation/NavigationAction.swift)，它继承 UIBarButtonItem。文字和图标使用原生 target/action，菜单直接绑定 UIMenu。点击时核对当前操作项，转场时按标识重新查找锚点。0.5 秒点击间隔按操作独立记录。仅加载期间临时设置 UIActivityIndicatorView，退出时清空 customView，并恢复最近设置的可用状态。
 
 返回、关闭和完成图标随 `HYUINavigationResources.bundle` 交付，缺失时使用系统图标。导航栏的常规标题、背景、分组、尺寸和触摸范围交给 UIKit。iOS 27.1 及以上支持侧栏时，图标使用 `verticalPreferred`，文字使用 `automatic`。同一操作从图标变成文字时同步更新布局偏好。

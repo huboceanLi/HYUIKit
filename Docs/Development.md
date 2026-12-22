@@ -30,6 +30,30 @@ Podfile、Podfile.lock、工作区、工程及共享 Scheme 纳入版本管理�
 - 公开 API 用 Swift 文档注释说明参数、回调时机、失败条件和回退行为。变更既有调用或部署版本时提供迁移说明。
 - 使用库内示例验证公共行为。宿主联调单独安排，避免在公共库引入具体项目的业务逻辑。
 
+## 布局规范
+
+**组件内部和所有 Demo 必须使用 Frame 布局。业务宿主可以用 Frame 或 Auto Layout 放置组件。** 这两条规则分别约束子视图的排版和组件外框的归属。
+
+| 范围 | 规则 |
+|---|---|
+| 组件内部 | 在 `layoutSubviews()` 中按当前 `bounds` 设置所管理子视图的 `frame`。视图有变换时使用 `bounds` 和 `center`。 |
+| Gallery 和 Demo | 控制器在 `viewDidLayoutSubviews()` 中计算内容区并设置各视图的 Frame。示例行、组头、弹层和自定义指示器遵守相同规则。 |
+| 业务宿主 | 可以直接设置组件的 `frame`，也可以将其加入层级后关闭自动转约束并添加外部约束。组件不修改自身外框或替宿主切换 `translatesAutoresizingMaskIntoConstraints`。业务传入的自定义内容可以自行选择内部布局方式。 |
+
+组件和示例代码不得使用 `NSLayoutConstraint`、布局锚点约束、SnapKit 等约束 DSL 或 `UIStackView` 排版。可以读取系统布局指南的 `layoutFrame`。已依赖 HYUIDesign 的页面可直接读取 `HYViewport.resolve(in: view).frame`，避免重复扣减安全区。保留 UIKit 系统控件自身的内部实现。
+
+### 测量与更新
+
+- 初始化时安装子视图和事件。布局时只做必要的测量与定位。内容、字号、语言或方向变化后调用 `setNeedsLayout()`，避免在布局回调中反复强制刷新。
+- 需要按内容测量时实现 `sizeThatFits(_:)`，测量和实际排版使用相同的字体、间距与换行规则。具有自然尺寸的控件按需实现 `intrinsicContentSize`，尺寸变化时调用 `invalidateIntrinsicContentSize()`。依赖外部尺寸的列表等容器由宿主给定宽高。
+- 以当前窗口中的容器为准，使用逻辑起止方向布局。为窄宽、长文案和大字号确定换行、压缩或重排方式，保证尺寸非负，保留焦点、选中态和滚动位置。
+
+### 布局验收
+
+1. 检查组件和 Demo 的布局路径，包括封装的辅助方法，确认没有间接安装约束。用测试宿主分别直接设置 Frame 和添加外部约束，检查相同可用尺寸下内容排版一致，宿主更新尺寸后组件不覆盖外框。
+2. 用同一实例检查 iPhone 横竖屏、iPad 分屏后恢复、Mac Catalyst 连续缩放。结合大字号、长文本和 RTL 检查遮挡、裁切、触控区域及键盘焦点。
+3. 记录静态检查和实际运行各自的结果。未明确要求构建时，不运行需要编译的验证。
+
 ## 轻量检查
 
 在仓库根目录执行。需要 macOS、可用的 iOS 和 Mac Catalyst SDK、Swift 6 工具链、CocoaPods 及 Python 3。

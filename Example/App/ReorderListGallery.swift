@@ -13,7 +13,9 @@
         private lazy var context = view.hyDesignSource()
         private static let modes = ["gallery.reorder.off", "部分可拖", "全部可拖"]
         private let mode = UISegmentedControl(items: ReorderListGallery.modes)
-        private let haptics = UISwitch()
+        private lazy var feedback = GallerySwitchRow(
+            label: context.label("触觉反馈", HYFont.f17.regular))
+        private var haptics: UISwitch { feedback.toggle }
         private let hint = UILabel()
         private var queue: [Track] = []
         private lazy var list = HYListView<Track, UIListContentView>(
@@ -25,7 +27,6 @@
 
         override func viewDidLoad() {
             super.viewDidLoad()
-            let label = context.label("触觉反馈", HYFont.f17.regular)
             mode.accessibilityIdentifier = "list.reorder.mode"
             haptics.isOn = true
             mode.selectedSegmentIndex = 1
@@ -37,22 +38,10 @@
             list.clipsToBounds = true
             list.layer.cornerRadius = 16
 
-            let feedback = UIStackView(arrangedSubviews: [label, haptics])
-            feedback.alignment = .center
-            let stack = UIStackView(arrangedSubviews: [mode, feedback, hint, list])
-            stack.axis = .vertical
-            stack.spacing = 12
-            stack.translatesAutoresizingMaskIntoConstraints = false
-            view.addSubview(stack)
-            let area = HYContentArea(in: view)
-            let width = stack.widthAnchor.constraint(equalTo: area.widthAnchor, constant: -32)
-            width.priority = .defaultHigh
-            NSLayoutConstraint.activate([
-                width, stack.widthAnchor.constraint(lessThanOrEqualToConstant: 720),
-                stack.centerXAnchor.constraint(equalTo: area.centerXAnchor),
-                stack.topAnchor.constraint(equalTo: area.topAnchor, constant: 12),
-                stack.bottomAnchor.constraint(equalTo: area.bottomAnchor, constant: -12),
-            ])
+            view.addSubview(mode)
+            view.addSubview(feedback)
+            view.addSubview(hint)
+            view.addSubview(list)
 
             let titles = ["沿岸公路", "旧车站", "雨后街角", "晚风", "过隧道", "日落之前", "灯塔", "回程"]
             queue = (0..<32).map { Track(id: $0, title: titles[$0 % titles.count]) }
@@ -73,6 +62,24 @@
                 page.mode.applyGalleryStyle(snapshot, titles: Self.modes)
                 page.refreshPresentation()
             }
+        }
+
+        override func viewDidLayoutSubviews() {
+            super.viewDidLayoutSubviews()
+            let area = GalleryLayout.content(in: view)
+            let width = area.width
+            mode.frame = CGRect(
+                x: area.minX, y: area.minY, width: width, height: mode.intrinsicContentSize.height)
+            let height = min(
+                max(44, area.height / 4), GalleryLayout.height(of: feedback, width: width))
+            feedback.frame = CGRect(
+                x: area.minX, y: mode.frame.maxY + 8, width: width, height: height)
+            let hintY = min(area.maxY, feedback.frame.maxY + 8)
+            let hintHeight = min(
+                (area.maxY - hintY) / 2, GalleryLayout.height(of: hint, width: width))
+            hint.frame = CGRect(x: area.minX, y: hintY, width: width, height: hintHeight)
+            let y = min(area.maxY, hint.frame.maxY + 12)
+            list.frame = CGRect(x: area.minX, y: y, width: width, height: area.maxY - y)
         }
 
         private func isLocked(_ track: Track) -> Bool {
@@ -101,6 +108,7 @@
                 "长按任意曲目拖动，靠近上下边缘时自动滚动。",
             ]
             hint.text = context.snapshot.text(keys[mode.selectedSegmentIndex])
+            view.setNeedsLayout()
             list.invalidatePresentation()
         }
 
@@ -109,8 +117,10 @@
             let movable = list.reordering != nil && !locked
             let snapshot = context.snapshot
             let design = snapshot.design
-            let title = String(format: "%02d    %@", locale: Locale(identifier: snapshot.localization.resolvedLanguage),
-                               track.id + 1, snapshot.text(track.title))
+            let title = String(
+                format: "%02d    %@",
+                locale: Locale(identifier: snapshot.localization.resolvedLanguage),
+                track.id + 1, snapshot.text(track.title))
             var content = UIListContentConfiguration.cell()
             content.text = title
             content.textProperties.font = design.font(HYFont.f17.regular)
@@ -133,7 +143,8 @@
         }
 
         private func action(for track: Track, offset: Int) -> UIAccessibilityCustomAction {
-            UIAccessibilityCustomAction(name: context.snapshot.text(offset < 0 ? "上移" : "下移")) { [weak self] _ in
+            UIAccessibilityCustomAction(name: context.snapshot.text(offset < 0 ? "上移" : "下移")) {
+                [weak self] _ in
                 guard let self, let index = queue.firstIndex(of: track) else { return false }
                 return list.moveItem(from: index, to: index + offset)
             }
@@ -190,22 +201,8 @@
             status.text = "长按「植物园」拖到第 1 天，也可以拖到第 3 天的空组。"
             list.accessibilityIdentifier = "list.groupedReorder"
             list.backgroundColor = design.color(.background)
-            let area = HYContentArea(in: view)
-            for child in [status, list] {
-                child.translatesAutoresizingMaskIntoConstraints = false
-                view.addSubview(child)
-            }
-            let width = list.widthAnchor.constraint(equalTo: area.widthAnchor, constant: -32)
-            width.priority = .defaultHigh
-            NSLayoutConstraint.activate([
-                width, list.widthAnchor.constraint(lessThanOrEqualToConstant: 720),
-                list.centerXAnchor.constraint(equalTo: area.centerXAnchor),
-                status.topAnchor.constraint(equalTo: area.topAnchor, constant: 12),
-                status.leadingAnchor.constraint(equalTo: list.leadingAnchor),
-                status.trailingAnchor.constraint(equalTo: list.trailingAnchor),
-                list.topAnchor.constraint(equalTo: status.bottomAnchor, constant: 12),
-                list.bottomAnchor.constraint(equalTo: area.bottomAnchor, constant: -12),
-            ])
+            view.addSubview(status)
+            view.addSubview(list)
 
             list.reordering = .grouped(
                 isHeader: { $0.isHeader },
@@ -213,6 +210,7 @@
                     guard let self else { return }
                     let stop = days[source.section].remove(at: source.row)
                     days[destination.section].insert(stop, at: destination.row)
+                    view.setNeedsLayout()
                     status.text =
                         "\(stop) · 第 \(source.section + 1) 天第 \(source.row + 1) 站 → 第 \(destination.section + 1) 天第 \(destination.row + 1) 站"
                 })
@@ -220,6 +218,15 @@
                 [Row.day(day)] + stops.map(Row.stop)
             }
             list.apply(rows)
+        }
+
+        override func viewDidLayoutSubviews() {
+            super.viewDidLayoutSubviews()
+            let area = GalleryLayout.content(in: view)
+            let height = min(area.height / 3, GalleryLayout.height(of: status, width: area.width))
+            status.frame = CGRect(x: area.minX, y: area.minY, width: area.width, height: height)
+            let y = min(area.maxY, status.frame.maxY + 12)
+            list.frame = CGRect(x: area.minX, y: y, width: area.width, height: area.maxY - y)
         }
 
         private func bind(_ view: UIListContentView, to row: Row) {

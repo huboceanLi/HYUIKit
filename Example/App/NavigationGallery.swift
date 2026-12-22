@@ -42,7 +42,7 @@ final class NavigationGallery: GalleryPage {
                 guard let self else { return }
                 let editor = Editor(settings: settings)
                 editor.modal = true
-                let stack = UINavigationController(rootViewController: editor)
+                let stack = HYNavigationController(rootViewController: editor)
                 stack.modalPresentationStyle = .fullScreen
                 present(stack, animated: true)
             }
@@ -102,6 +102,11 @@ final class NavigationGallery: GalleryPage {
         override func render() {
             nav.configure(title: "二级页面")
             section("系统返回", [
+                row("切换本页导航栏显隐", icon: "rectangle.topthird.inset.filled") { [weak self] _ in
+                    guard let self, let stack = navigationController else { return }
+                    nav.setHidden(!stack.isNavigationBarHidden, animated: true)
+                },
+                hint("隐藏导航栏后从屏幕边缘滑动。取消返回时本页保持隐藏，完成返回后上一页恢复导航栏。"),
                 HYButton("返回上一页") { [weak self] in self?.nav.back() }
             ])
         }

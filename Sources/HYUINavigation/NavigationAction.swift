@@ -76,15 +76,23 @@ final class NavigationAction: UIBarButtonItem {
         #endif
     }
 
+    /// 切换子页面后，即使新页面沿用相同的按钮标识，也不能接收原页面的事件或转场。
+    private static func currentItem(_ id: String, owner: UIViewController) -> UIBarButtonItem? {
+        guard let host = HYNavigation.activeHost(for: owner),
+              let item = HYNavigation.find(id, in: owner.navigationItem) else { return nil }
+        if host !== owner, HYNavigation.find(id, in: host.navigationItem) !== item { return nil }
+        return item
+    }
+
     @objc private func activate() {
         guard isEnabled, !loading, let owner, let handler, let id = accessibilityIdentifier,
-              HYNavigation.find(id, in: owner.navigationItem) === self else { return }
+              Self.currentItem(id, owner: owner) === self else { return }
         let now = CACurrentMediaTime()
         if !allowsRapidTaps, let lastTap, now - lastTap < 0.5 { return }
         lastTap = now
         handler(.item { [weak owner] in
             guard let owner, owner.viewIfLoaded?.window != nil else { return nil }
-            return HYNavigation.find(id, in: owner.navigationItem)
+            return Self.currentItem(id, owner: owner)
         })
     }
 }

@@ -58,6 +58,7 @@ final class ListCollapsingHeader: UIView {
 
     private func measuredHeight(of view: UIView, width: CGFloat) -> CGFloat {
         if let explicitHeight, explicitHeight.isFinite { return max(0, explicitHeight) }
+        // 这里只测量业务传入的自适应内容，不为页头或列表安装约束。
         let size = CGSize(width: width, height: UIView.layoutFittingCompressedSize.height)
         let height = view.systemLayoutSizeFitting(
             size, withHorizontalFittingPriority: .required,
