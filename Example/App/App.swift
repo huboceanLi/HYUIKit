@@ -13,6 +13,9 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         // 与 Podfile 的手动初始化开关配套，避免在 +load 阶段创建 UIView 时与 UIKit 启动互相等待。
         ASInitializeFrameworkMainThread()
         #endif
+        #if canImport(HYUILocalization)
+        LocalizationGallery.configureLanguages()
+        #endif
         return true
     }
 

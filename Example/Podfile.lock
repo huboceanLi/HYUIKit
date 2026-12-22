@@ -43,6 +43,8 @@ PODS:
     - HYUIKeyboard (= 0.2.0)
   - HYUIKit/ListView (0.2.0):
     - HYUIListView (= 0.2.0)
+  - HYUIKit/Localization (0.2.0):
+    - HYUILocalization (= 0.2.0)
   - HYUIKit/Navigation (0.2.0):
     - HYUINavigation (= 0.2.0)
   - HYUIKit/Sheet (0.2.0):
@@ -56,6 +58,7 @@ PODS:
     - HYAsyncDisplayKit (= 0.3.9)
     - HYSwiftSignalKit (= 0.1.2)
     - HYUIKitRuntimeUtils (= 1.0.6)
+  - HYUILocalization (0.2.0)
   - HYUINavigation (0.2.0):
     - HYUIDesign (= 0.2.0)
     - HYUIPresentation (= 0.2.0)
@@ -86,8 +89,10 @@ DEPENDENCIES:
   - HYUIKeyboard (from `..`)
   - HYUIKit (from `..`)
   - HYUIKit/ListView (from `..`)
+  - HYUIKit/Localization (from `..`)
   - HYUIKit/Storage (from `..`)
   - HYUIListView (from `..`)
+  - HYUILocalization (from `..`)
   - HYUINavigation (from `..`)
   - HYUIOverlay (from `..`)
   - HYUIPresentation (from `..`)
@@ -121,6 +126,8 @@ EXTERNAL SOURCES:
     :path: ".."
   HYUIListView:
     :path: ".."
+  HYUILocalization:
+    :path: ".."
   HYUINavigation:
     :path: ".."
   HYUIOverlay:
@@ -145,9 +152,10 @@ SPEC CHECKSUMS:
   HYUIDesign: e03a26174d958b2b7f1f64a119d0904692758c4d
   HYUIInput: 88ba9e6ffe2537e8e2ca744d6ded5f62f51ce9ca
   HYUIKeyboard: d29fb9217be6e06bd8fb42e7a31cdbaea71d1008
-  HYUIKit: 1a1606838f4ed4096c35c5afdc7cb5f728f127cb
+  HYUIKit: 2a5776ff8519d80e7eef2ebb20bf98c1f53d644a
   HYUIKitRuntimeUtils: 19409bdd4fa60b959e3bf5c57892ae33a1a012c8
   HYUIListView: d0b262fca6697395a8a6cd15e007e6e25a561552
+  HYUILocalization: 3db3323537e4b9f9ae8e5a425038b12b1f1074a3
   HYUINavigation: d332f3869d66a7bc4e19b4604eef1a065595b981
   HYUIOverlay: 2632254961c25f6a877e5d5dc848ce452433ba62
   HYUIPresentation: c5f69769bfc0734413206a38e1752ca93871c85a
@@ -157,6 +165,6 @@ SPEC CHECKSUMS:
   lottie-ios: 6467ca7035120c5b0e0acee58bb679cf15875686
   UIKitExtensions: 0ff8aac000463254c1bb68deba93e9bba5cdfc3b
 
-PODFILE CHECKSUM: eee73ae7d640cfae5de36dfb1831ec08dcfbfddd
+PODFILE CHECKSUM: d584ecf29d787dd25cc863e9eafdc8f6bfc6237f
 
 COCOAPODS: 1.17.0

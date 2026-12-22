@@ -35,7 +35,7 @@ for platform in ios catalyst; do
   echo "$platform Lottie"
   checkSwift -suppress-warnings -whole-module-optimization -emit-module -module-name Lottie -emit-module-path "$out/Lottie.swiftmodule" "${lottie[@]}"
   # 按照依赖顺序生成模块接口，最后通过总库检查示例能否访问所有公开组件。
-  for module in HYUICore HYUIDesign HYUIPresentation HYUIOverlay HYUIButton HYUIInput HYUIKeyboard HYUIToast HYUINavigation HYUIAlert HYUISheet UIKitExtensions HYUIStorage; do
+  for module in HYUICore HYUIDesign HYUIPresentation HYUIOverlay HYUIButton HYUIInput HYUIKeyboard HYUIToast HYUINavigation HYUIAlert HYUISheet UIKitExtensions HYUIStorage HYUILocalization; do
     echo "$platform $module"
     checkSwift -enable-testing -emit-module -module-name "$module" -emit-module-path "$out/$module.swiftmodule" "Sources/$module/"*.swift
   done
@@ -45,7 +45,7 @@ for platform in ios catalyst; do
   checkSwift -typecheck -module-name HYGallery Example/App/*.swift
   if [[ $platform == ios ]]; then
     dev=$(xcrun --sdk iphoneos --show-sdk-platform-path)/Developer
-    # 临时接口覆盖默认组件和独立存储模块。列表测试依赖工作区中由 CocoaPods 集成的第三方模块。
+    # 临时接口覆盖默认组件和独立存储、国际化模块。列表测试依赖工作区中由 CocoaPods 集成的第三方模块。
     tests=()
     for source in Tests/*/*.swift; do
       [[ $source == Tests/HYUIListViewTests/* ]] || tests+=("$source")

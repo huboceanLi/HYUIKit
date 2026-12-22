@@ -71,7 +71,7 @@ for state in ('Checked', 'Unchecked'):
         name = f'HYAlert{state}@{scale}x.png'
         assert project.count(name + ' in Resources */ =') == int(has_alert), name
 for s in specs:
-    if s['name'] == 'HYUIStorage':
+    if s['name'] in {'HYUIStorage', 'HYUILocalization'}:
         assert s['pod_target_xcconfig']['APPLICATION_EXTENSION_API_ONLY'] == 'YES'
         assert not s.get('dependencies')
     if s['name'] == 'HYUIKit':
@@ -94,6 +94,8 @@ verify ListView ''
 verify Kit/ListView ListView
 verify Storage ''
 verify Kit/Storage Storage
+verify Localization ''
+verify Kit/Localization Localization
 verify Kit/Core Core
 verify Kit/Button 'Button Core Design'
 verify Kit/Input 'Input Core Design'
@@ -113,5 +115,5 @@ verify 'Toast Button' 'Core Design'
 defaults='Core Design Toast Button Input Keyboard Navigation Alert Sheet Overlay Presentation UIKitExtensions'
 verify Kit "$defaults"
 verify 'Kit Kit/ListView' "$defaults ListView"
-verify 'Kit Kit/ListView Kit/Storage' "$defaults ListView Storage"
+verify 'Kit Kit/ListView Kit/Storage Kit/Localization' "$defaults ListView Storage Localization"
 (cd Example && pod install --deployment --silent)
