@@ -9,6 +9,7 @@ extension CGRect: TransitionRectGeometry {}
 extension TransitionRectGeometry where Self == CGRect {
     /// 矩形中心点，使用标准化后的中点坐标。
     public var center: CGPoint {
-        CGPoint(x: midX, y: midY)
+        let rect: CGRect = self
+        return CGPoint(x: rect.midX, y: rect.midY)
     }
 }
