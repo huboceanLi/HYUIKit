@@ -83,6 +83,11 @@ final class Catalog: GalleryPage {
         #endif
         section("动画实验室", transitions, gap: 2)
         #endif
+        #if canImport(HYUIStorage)
+        section("文件存储", [
+            link(StorageGallery.self, "HYUIStorage", "媒体目录、文件读写与空间统计", "folder")
+        ])
+        #endif
         section("综合示例", [
             link(Gallery.self, "名片示例", "编辑、分享与页面配置覆盖", "person.crop.rectangle")
         ])
