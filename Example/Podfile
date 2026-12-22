@@ -4,7 +4,7 @@ platform :ios, minimum_ios
 
 target 'HYGallery' do
   use_frameworks!
-  hyui_pods 'HYUIKit', 'HYUIKit/ListView', 'HYUIKit/TransitionKit', 'HYUIKit/Storage'
+  hyui_pods 'HYUIKit', 'HYUIKit/ListView', 'HYUIKit/TransitionKit', 'HYUIKit/Storage', 'HYUIKit/MediaPicker'
   # 侧滑示例由 Gallery 自行提供动画视图。
   pod 'lottie-ios', '~> 4.6.1'
 

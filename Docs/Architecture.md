@@ -4,12 +4,13 @@
 
 ## 模块边界
 
-仓库维护 17 个模块，包含可选的 [ListView](ListView.md)、[Storage](Storage.md) 和 [TransitionKit](TransitionKit.md)，每个模块由独立的 podspec 描述依赖和资源。Overlay 和 Presentation 是内部共享模块，通常由组件引入。
+仓库维护 18 个模块，包含可选的 [ListView](ListView.md)、[MediaPicker](MediaPicker.md)、[Storage](Storage.md) 和 [TransitionKit](TransitionKit.md)，每个模块由独立的 podspec 描述依赖和资源。Overlay 和 Presentation 是内部共享模块，通常由组件引入。
 
 | 模块 | 直接依赖 | 职责 |
 |---|---|---|
 | HYUIKit | 默认导出 Design、UIKitExtensions 和八个 UI 子库 | CocoaPods 按 [Subspec](../Sources/HYUIKit/Subspecs) 编译导出文件 |
 | TransitionKit | HYAsyncDisplayKit、HYUIKitRuntimeUtils | 视图、节点和图层动画，交互进度及组件生命周期 |
+| HYUIMediaPicker | Design | [图片选择器](MediaPicker.md) 使用 Photos 读取相册，PhotosUI 管理有限访问。选中顺序与网格下标分离，关闭后交付 PHAsset |
 | HYUIStorage | 无其他 Pod 依赖 | [沙盒存储](Storage.md) 使用 Foundation 管理媒体和自定义目录。进程内通过共享 actor 串行执行，App Group 文件操作额外使用 NSFileCoordinator 跨进程协调 |
 | UIKitExtensions | 无其他 Pod 依赖 | [String 扩展](../Sources/UIKitExtensions/String+UIKitExtensions.swift) 处理字符边界、编码、正则和格式化，使用系统 CryptoKit 生成兼容摘要。[UIImage 扩展](../Sources/UIKitExtensions/UIImage+UIKitExtensions.swift) 提供模板与原色渲染、染色及透明度归一化。布局相关扩展包括[视图](../Sources/UIKitExtensions/UIView+Geometry.swift)和[矩形](../Sources/UIKitExtensions/CGRect+Geometry.swift)的几何属性、[安全区](../Sources/UIKitExtensions/UIView+SafeArea.swift)、[窗口信息](../Sources/UIKitExtensions/UIWindow+Metrics.swift)及[系统栏高度](../Sources/UIKitExtensions/UIViewController+Metrics.swift) |
 | HYUIListView | HYAsyncDisplayKit、HYSwiftSignalKit、HYUIKitRuntimeUtils | 按需创建行视图、增量更新、滚动与节点布局 |
@@ -80,6 +81,10 @@ Toast 的来源是提示容器，导航的来源是所属控制器。模态展�
 ## Navigation 的操作与返回
 
 [HYNavigation](../Sources/HYUINavigation/Navigation.swift) 在当前页面的 UINavigationItem 上设置标题与左右操作。系统导航控制器负责布局、滚动和转场。默认保留系统返回入口，只有显式设置左侧操作才接管返回。页面传入的闭包可先确认再调用 `back()`。组件不修改全局导航外观或返回手势代理。
+
+[HYNavigationController](../Sources/HYUINavigation/HYNavigationController.swift) 支持单导航栈。使用 `HYNavigationController(rootViewController: root)` 创建，页面通过 `HYNavigation(self).setHidden(true)` 隐藏自己的导航栏，其他页面默认显示。导航控制器通过 `willShow` 和 `didShow` 同步页面偏好，交互返回取消后按实际栈顶恢复。默认由控制器自身担任导航代理。子类重写这两个方法时应调用 `super`，更换代理时需转发这两个回调。
+
+自定义容器遵循 `HYNavigationHosting`，通过 `activeNavigationChild` 返回当前显示的直接子控制器，完成子页面切换后调用 `refreshNavigation()`。容器将自己的导航栏标题、左右按钮、外观和滚动偏好交给选中页管理。各子页面独立调用 `HYNavigation(self).configure(...)`，按钮状态保存在各自的 `navigationItem` 中。未选中页面可以更新自己的配置，无法代表容器跳转。手动修改子页面的原生 `navigationItem` 后也应由容器调用 `refreshNavigation()`。
 
 [操作描述](../Sources/HYUINavigation/NavigationItem.swift) 使用页面内唯一的标识。同侧同标识操作复用 [NavigationAction](../Sources/HYUINavigation/NavigationAction.swift)，它继承 UIBarButtonItem。文字和图标使用原生 target/action，菜单直接绑定 UIMenu。点击时核对当前操作项，转场时按标识重新查找锚点。0.5 秒点击间隔按操作独立记录。仅加载期间临时设置 UIActivityIndicatorView，退出时清空 customView，并恢复最近设置的可用状态。
 

@@ -112,6 +112,8 @@ verify 'TransitionKit ListView' ''
 verify 'Kit/ListView Kit/TransitionKit' 'ListView TransitionKit'
 verify ListView ''
 verify Kit/ListView ListView
+verify MediaPicker 'Core Design'
+verify Kit/MediaPicker 'MediaPicker Core Design'
 verify Storage ''
 verify Kit/Storage Storage
 verify Kit/Core Core
@@ -134,6 +136,7 @@ verify Sheet 'Core Design Overlay Presentation'
 verify 'Toast Button' 'Badge Core Design'
 defaults='Core Design Toast Badge Button Input Keyboard Navigation Alert Sheet Overlay Presentation UIKitExtensions'
 verify Kit "$defaults"
+verify 'Kit Kit/MediaPicker' "$defaults MediaPicker"
 verify 'Kit Kit/ListView' "$defaults ListView"
 verify 'Kit Kit/ListView Kit/Storage' "$defaults ListView Storage"
 (cd Example && pod install --deployment --silent)
