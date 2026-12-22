@@ -120,15 +120,20 @@ public final class HYButton: UIButton {
         bind(to: context, title: title)
     }
 
-    public func bind(to context: HYDesignContext, title: String, accessibilityLabel: String? = nil) {
+    /// 跟随配置源更新标题、角标、读屏名称和加载动效。重新绑定保留当前的提交状态。
+    public func bind(
+        to context: HYDesignContext, title: String, accessibilityLabel: String? = nil
+    ) {
         badgeContext = context
         badgeView?.bind(to: context)
         context.bind(self, key: "HYButton") { button, snapshot, _ in
+            let motionChanged = button.design.animation.enabled != snapshot.design.animation.enabled
             button.design = snapshot.design
             snapshot.apply(to: button)
             button.minimumHeight.constant = snapshot.design.components.button.height
             button.accessibilityLabel = snapshot.text(accessibilityLabel ?? title)
             button.applyStyle(title: snapshot.text(title))
+            if motionChanged { button.updateMotion() }
             button.invalidateIntrinsicContentSize()
         }
     }

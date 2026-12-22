@@ -44,6 +44,69 @@ list.apply([Entry(id: 1, title: "第一篇"), Entry(id: 2, title: "第二篇")])
 - `apply(_:animated:)` 接收完整快照。同一轮布局前只提交最后一份有效数据。ID 必须稳定且唯一，重复时返回 false 并保留原快照。推荐值类型，等值比较应覆盖影响显示及高度的字段，包括样式。
 - `items` 是最近接受的快照。调用 `scrollToItem(id:animated:)` 时可直接提供刚插入的 ID。目标在布局前被筛掉时忽略请求。若已开启减弱动态效果，列表跳过增删和定位动画。
 
+## 下拉刷新和上拉分页
+
+两个方向独立开启，默认都关闭。以下代码沿用上面的列表，示意宿主如何对接异步接口。示例中的 `fetchPage` 返回带有 `rows` 和 `nextCursor` 的一页数据，宿主持有游标。
+
+```swift
+list.pullToRefresh = .init { [weak self] request in
+    self?.load(request, firstPage: true)
+}
+list.loadMore = .init { [weak self] request in
+    self?.load(request, firstPage: false)
+}
+```
+
+把**所有与返回结果相关的写入**放进 `finish`。列表只接受当前请求的首次结果，过期时整个闭包都不会执行。网络回调若来自后台线程，请先切回主线程。
+
+```swift
+@MainActor
+private func load(_ request: HYListRefreshRequest, firstPage: Bool) {
+    let cursor = firstPage ? nil : nextCursor
+    let task = Task { [weak self, service] in
+        do {
+            let page = try await service.fetchPage(after: cursor)
+            guard let self else { return }
+            let result: HYListRefreshResult = page.nextCursor == nil ? .noMoreData : .success
+            request.finish(result) {
+                let rows = firstPage ? page.rows : self.list.items + page.rows
+                self.list.apply(rows)
+                self.nextCursor = page.nextCursor
+            }
+        } catch {
+            request.finish(.failure)
+        }
+    }
+    request.onCancel { task.cancel() }
+}
+```
+
+示例假定服务返回的行 ID 唯一。接口可能返回重叠页时，先按稳定 ID 合并并验证数据，再决定成功或失败。`finish` 的返回值表示请求是否仍有效，`apply` 的返回值表示行 ID 是否有效。先在外面改数组再调用 `finish` 无法撤销过期写入。
+
+### 触发和失效规则
+
+- 默认实际越界 60 点后松手触发，回拉到阈值以内或手势取消均不触发。空列表和短列表也能主动拉动。设置 `list.loadMorePreloadDistance = 160` 可在长列表向下浏览、末行已进入引擎预加载范围且距底部不超过 160 点时提前请求。拖动和随后减速合计最多一次，不会因首次布局、回弹、补页后仍未满屏而循环请求。
+- 按钮、键盘或辅助功能可调用 `beginRefreshing()` 和 `beginLoadingMore()`，返回是否启动了请求。重复触发会被忽略。刷新可取代分页，分页不能打断刷新。列表在提交结果的闭包内拒绝再次发起加载。
+- `.failure` 保留分页状态，可重试。`.noMoreData` 锁住分页，直到下拉成功、调用 `resetLoadMore()` 或重设分页配置。可通过 `isRefreshing`、`isLoadingMore`、`hasNoMoreData` 更新业务按钮。
+- 列表离窗、换绑分类、重设对应方向配置、在请求外提交不同快照或调用 `cancelLoading()` 均会使相关请求失效。即使行内容相同，切换账号、筛选条件等数据源时也应先调用 `cancelLoading()` 和 `resetLoadMore()`。单个任务也可用 `request.cancel()` 放弃。
+- 默认 30 秒超时，按失败处理并调用已注册的取消操作。设置 `timeout: nil` 关闭超时。不可取消的接口也可以安全地晚到，保持所有提交都经过 `request.finish` 即可。
+- 分段列表可在首次布局前设置 `pages.onPageBind = { segment, list in … }`，在闭包里按分类 ID 配置上下拉。复用时会清空上个分类的加载配置。数据和游标按分类保存在宿主中，缓存页切回时不重复绑定。
+
+### 自定义上下拉视图
+
+`pullToRefresh` 和 `loadMore` 均可指定 `threshold`、`height`、`timeout` 和 `makeIndicator`。让业务视图继承 `UIView` 并实现 `HYListRefreshIndicator.update(_:)`。工厂按方向懒创建独立视图，后续手势复用。视图悬浮在列表边缘，不插入业务行、不改变滚动范围、不拦截触控。加载中仍可滑动列表。
+
+```swift
+list.loadMore = .init(
+    threshold: 48,
+    height: 48,
+    makeIndicator: { PageProgressView() },
+    action: { [weak self] request in self?.load(request, firstPage: false) }
+)
+```
+
+在 `.pulling(progress:)` 中驱动进度，在 `.ready` 提示松手，在 `.loading` 播放动画，在 `.finished` 展示结果，在 `.idle` 停止动画。自定义视图内可嵌入业务自己的动画库。具体实现见 [上下拉加载示例](../Example/App/RefreshListGallery.swift)。
+
 ## 实时更新字号和主题
 
 同时使用 HYUIDesign 时，让 `height` 和 `configure` 闭包从页面的 `view.hyDesignSource().snapshot` 读取最新字体和颜色。订阅后，即使模型内容相同，列表也会在下一次布局重算行高并重新绑定可见行和组头。无需清空模型或重建列表。完整示例见[全局配置测试中心](../Example/App/DesignContextGallery.swift)。
@@ -287,3 +350,5 @@ list.moveItem(from: IndexPath(row: 0, section: 1), to: IndexPath(row: 0, section
 13. 进入「拖动排序」，在「部分可拖」下长按第 2 首拖过第 5 首，落点应停在锁定曲目前。切到「全部可拖」，拖至底部停留后反向拖回，检查边缘滚动和让位。关闭触觉反馈后重复操作，顺序仍能改变。关闭排序后应能正常滚动。
 14. 在「拖动排序」中开启全部可拖，分别把手指停在上下边缘，预览应完整可见且列表连续滚动，反向移动手指后能继续换位。
 15. 在「分组拖动排序」中，把第 2 天的「植物园」拖到第 1 天末尾，再拖入空的第 3 天。确认顶部提示显示正确的起止位置，组头保持先后顺序，空组可以再次接收行。
+16. 进入「上下拉加载」，先试回拉再松手，再连续下拉和上拉。打开「提前加载」，快速甩到底，每次手势最多新增一页。到末页后确认「加载更多」禁用，刷新成功后恢复。
+17. 选择「模拟旧分页晚到」，等两秒后确认只有 16 条新版本数据。再试「下一次失败」、取消加载、空列表和短列表。切换分屏宽度时指示器仍应居中，手势和按钮触发次数相同。

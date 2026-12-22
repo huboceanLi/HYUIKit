@@ -51,7 +51,7 @@ extension CALayer {
 }
 
 extension ComponentTransition.Animation.Curve {
-    fileprivate func asTimingFunction() -> CAMediaTimingFunction {
+    fileprivate func asTimingFunction() -> CAMediaTimingFunction? {
         switch self {
         case .easeInOut:
             return CAMediaTimingFunction(name: .easeInEaseOut)
@@ -62,7 +62,7 @@ extension ComponentTransition.Animation.Curve {
         case .custom(let a, let b, let c, let d):
             return CAMediaTimingFunction(controlPoints: a, b, c, d)
         case .spring, .bounce:
-            preconditionFailure()
+            return nil
         }
     }
 
@@ -1601,14 +1601,14 @@ public struct ComponentTransition {
     public func setGradientColors(
         layer: CAGradientLayer, colors: [UIColor], completion: ((Bool) -> Void)? = nil
     ) {
-        if let current = layer.colors {
-            if current.count == colors.count {
-                let currentColors = current.map { UIColor(cgColor: $0 as! CGColor) }
-                if currentColors == colors {
-                    completion?(true)
-                    return
-                }
-            }
+        if let current = layer.colors, current.count == colors.count,
+            zip(current, colors).allSatisfy({ value, color in
+                guard CFGetTypeID(value as CFTypeRef) == CGColor.typeID else { return false }
+                return CFEqual(value as CFTypeRef, color.cgColor)
+            })
+        {
+            completion?(true)
+            return
         }
 
         switch self.animation {
@@ -1754,6 +1754,7 @@ public struct ComponentTransition {
         }
     }
 
+    /// 沿抛物线移动图层。自定义弹簧按刚度和阻尼生成关键帧，末帧精确落在终点。
     public func animatePositionParabollic(
         layer: CALayer, from fromPosition: CGPoint, to toPosition: CGPoint, additive: Bool = false,
         completion: ((Bool) -> Void)? = nil
@@ -1762,29 +1763,26 @@ public struct ComponentTransition {
         case .none:
             completion?(true)
         case .curve(let duration, let curve):
-            let timingFunction: String
-            let mediaTimingFunction: CAMediaTimingFunction?
-            switch curve {
-            case .spring:
-                timingFunction = kCAMediaTimingFunctionSpring
-                mediaTimingFunction = nil
-            case .linear:
-                timingFunction = CAMediaTimingFunctionName.linear.rawValue
-                mediaTimingFunction = curve.asTimingFunction()
-            default:
-                timingFunction = CAMediaTimingFunctionName.easeInEaseOut.rawValue
-                mediaTimingFunction = curve.asTimingFunction()
+            guard duration.isFinite, duration > 0 else {
+                completion?(true)
+                return
             }
 
-            let keyframes = generateParabolicMotionKeyframes(from: fromPosition, to: toPosition)
+            let keyframes: [CGPoint]
+            if case .bounce = curve {
+                // 弹簧可能越过终点，不能用三次贝塞尔计时函数代替。采样后按时间线性播放。
+                let samples = min(
+                    4096, ceil(duration * Double(UIScreen.main.maximumFramesPerSecond)))
+                keyframes = generateParabolicMotionKeyframes(
+                    from: fromPosition, to: toPosition, steps: max(2, Int(samples)) + 1,
+                    progress: curve.solve(at:))
+            } else {
+                keyframes = generateParabolicMotionKeyframes(from: fromPosition, to: toPosition)
+            }
             layer.animateKeyframes(
                 values: keyframes.map(NSValue.init(cgPoint:)), duration: duration,
-                keyPath: "position", timingFunction: timingFunction,
-                mediaTimingFunction: mediaTimingFunction, removeOnCompletion: true,
-                additive: additive,
-                completion: { value in
-                    completion?(value)
-                })
+                keyPath: "position", mediaTimingFunction: curve.asTimingFunction(),
+                removeOnCompletion: true, additive: additive, completion: completion)
         }
     }
 
@@ -1814,7 +1812,8 @@ public struct ComponentTransition {
 private func generateParabolicMotionKeyframes(
     from start: CGPoint,
     to end: CGPoint,
-    steps: Int = 10
+    steps: Int = 10,
+    progress: ((CGFloat) -> CGFloat)? = nil
 ) -> [CGPoint] {
     let dampingRatio: CGFloat = 0.65  // < 1 => overshoot
     let angularFrequency: CGFloat = 16.0  // higher => snappier
@@ -1825,7 +1824,7 @@ private func generateParabolicMotionKeyframes(
     let dx = end.x - start.x
     let dy = end.y - start.y
     let chord = hypot(dx, dy)
-    if chord < 0.001 { return Array(repeating: start, count: steps) }
+    if chord < 0.001 { return [start, end] }
 
     // Control point (direction-aware arc: down arcs down, up arcs up)
     let liftMag = min(max(chord * liftFactor, minLift), maxLift)
@@ -1847,17 +1846,6 @@ private func generateParabolicMotionKeyframes(
             y: y
         )
     }
-
-    // Quadratic Bézier derivative: B'(t) = 2(1-t)(P1-P0) + 2t(P2-P1)
-    let bezierDerivative: (CGFloat) -> CGPoint = { t in
-        let tt = min(max(t, 0), 1)
-        let a = CGPoint(x: control.x - start.x, y: control.y - start.y)
-        let b = CGPoint(x: end.x - control.x, y: end.y - control.y)
-        let x = 2 * (1 - tt) * a.x + 2 * tt * b.x
-        let y = 2 * (1 - tt) * a.y + 2 * tt * b.y
-        return CGPoint(x: x, y: y)
-    }
-    let _ = bezierDerivative
 
     // Approximate curve length by sampling speeds (polyline integral)
     let approximateBezierLength: (Int) -> CGFloat = { samples in
@@ -1903,7 +1891,7 @@ private func generateParabolicMotionKeyframes(
     for i in 0..<steps {
         let alpha = CGFloat(i) / CGFloat(steps - 1)  // 0..1
         let time = alpha * duration
-        let tSpring = springProgress(time)
+        let tSpring = progress?(alpha) ?? springProgress(time)
 
         if tSpring <= 1.0 {
             frames.append(bezier(tSpring))

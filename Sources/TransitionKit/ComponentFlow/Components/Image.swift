@@ -53,7 +53,7 @@ public final class Image: Component {
         }
 
         required init?(coder aDecoder: NSCoder) {
-            preconditionFailure()
+            return nil
         }
 
         func update(

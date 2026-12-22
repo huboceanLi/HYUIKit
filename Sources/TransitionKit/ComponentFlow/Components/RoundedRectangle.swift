@@ -208,7 +208,7 @@ public final class FilledRoundedRectangleComponent: Component {
         }
 
         required init?(coder: NSCoder) {
-            fatalError("init(coder:) has not been implemented")
+            return nil
         }
 
         private func applyStaticCornerRadius() {
@@ -388,8 +388,9 @@ open class SolidRoundedCornersContainer: UIView {
         self.addSubview(self.cornersView)
     }
 
+    /// 仅支持以代码创建，解码时返回 nil。
     required public init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
+        return nil
     }
 
     private func applyStaticCornerRadius() {

@@ -30,7 +30,7 @@ public class _Environment {
     fileprivate func set<T: Equatable>(index: Int, value: EnvironmentValue<T>) {
         if let current = self.data[index] {
             self.data[index] = value
-            if current as! EnvironmentValue<T> != value {
+            if (current as? EnvironmentValue<T>) != value {
                 self._isUpdated = true
             }
         } else {
@@ -162,9 +162,20 @@ extension Environment {
 
 @resultBuilder
 public struct EnvironmentBuilder {
-    static var _environment: _Environment?
+    private static var activeEnvironment: _Environment?
+
+    // 构造环境期间可能同步更新另一个宿主。内层结束后继续使用外层缓存。
+    static func build<T>(in environment: Environment<T>, _ body: () -> Environment<T>)
+        -> Environment<T>
+    {
+        let previous = activeEnvironment
+        activeEnvironment = environment
+        defer { activeEnvironment = previous }
+        return body()
+    }
+
     private static func current<T>(_ type: T.Type) -> Environment<T> {
-        return self._environment as! Environment<T>
+        (activeEnvironment as? Environment<T>) ?? Environment<T>()
     }
 
     public struct Partial<T: Equatable> {

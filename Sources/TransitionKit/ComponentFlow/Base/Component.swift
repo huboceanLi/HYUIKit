@@ -15,92 +15,67 @@ public protocol _TypeErasedComponentContext: AnyObject {
 }
 
 class AnyComponentContext<EnvironmentType>: _TypeErasedComponentContext {
-    var erasedComponent: AnyComponent<EnvironmentType> {
-        get {
-            preconditionFailure()
-        }
-        set(value) {
-            preconditionFailure()
-        }
-    }
-    var erasedState: ComponentState {
-        preconditionFailure()
-    }
-    var erasedEnvironment: _Environment {
-        get {
-            return self.environment
-        }
-        set(value) {
-            self.environment = value as! Environment<EnvironmentType>
-        }
-    }
+    var erasedComponent: AnyComponent<EnvironmentType>
+    let erasedState: ComponentState
+    var environment = Environment<EnvironmentType>()
+    var erasedEnvironment: _Environment { environment }
+    let layoutResult = ComponentLayoutResult()
 
-    let layoutResult: ComponentLayoutResult
-    var environment: Environment<EnvironmentType>
-
-    init(environment: Environment<EnvironmentType>) {
-        self.layoutResult = ComponentLayoutResult()
-        self.environment = environment
+    init(component: AnyComponent<EnvironmentType>, state: ComponentState) {
+        erasedComponent = component
+        erasedState = state
     }
 }
 
-class ComponentContext<ComponentType: Component>: AnyComponentContext<ComponentType.EnvironmentType>
+final class ComponentContext<ComponentType: Component>:
+    AnyComponentContext<ComponentType.EnvironmentType>
 {
-    override var erasedComponent: AnyComponent<ComponentType.EnvironmentType> {
-        get {
-            return AnyComponent(self.component)
-        }
-        set(value) {
-            self.component = value.wrapped as! ComponentType
-        }
-    }
-
-    var component: ComponentType
     let state: ComponentType.State
 
-    override var erasedState: ComponentState {
-        return self.state
-    }
-
-    init(
-        component: ComponentType, environment: Environment<ComponentType.EnvironmentType>,
-        state: ComponentType.State
-    ) {
-        self.component = component
+    init(component: ComponentType) {
+        let state = component.makeState()
         self.state = state
-
-        super.init(environment: environment)
+        super.init(component: AnyComponent(component), state: state)
     }
 }
 
-private var typeErasedComponentContextKey: Int?
+private var typeErasedComponentContextKey: UInt8 = 0
 
 extension UIView {
+    private var componentContext: _TypeErasedComponentContext? {
+        objc_getAssociatedObject(self, &typeErasedComponentContextKey)
+            as? _TypeErasedComponentContext
+    }
+
+    // 两个组件可能使用相同的 UIView，状态和布局缓存仍然只能归原组件类型所有。
+    func canReuse<EnvironmentType>(for component: AnyComponent<EnvironmentType>) -> Bool {
+        guard let context = componentContext as? AnyComponentContext<EnvironmentType> else {
+            return false
+        }
+        return type(of: context.erasedComponent.wrapped) == type(of: component.wrapped)
+    }
+
+    func disconnectComponentState() {
+        componentContext?.erasedState._updated = nil
+    }
+
     func context<EnvironmentType>(component: AnyComponent<EnvironmentType>) -> AnyComponentContext<
         EnvironmentType
     > {
-        return self.context(typeErasedComponent: component) as! AnyComponentContext<EnvironmentType>
+        component.resolveContext(self)
     }
 
     func context<ComponentType: Component>(component: ComponentType) -> ComponentContext<
         ComponentType
     > {
-        return self.context(typeErasedComponent: component) as! ComponentContext<ComponentType>
-    }
-
-    func context(typeErasedComponent component: _TypeErasedComponent) -> _TypeErasedComponentContext
-    {
-        if let context = objc_getAssociatedObject(self, &typeErasedComponentContextKey)
-            as? _TypeErasedComponentContext
-        {
-            return context
-        } else {
-            let context = component._makeContext()
-            objc_setAssociatedObject(
-                self, &typeErasedComponentContextKey, context,
-                .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
-            return context
+        if let current = componentContext as? ComponentContext<ComponentType> {
+            return current
         }
+        disconnectComponentState()
+        let context = ComponentContext(component: component)
+        objc_setAssociatedObject(
+            self, &typeErasedComponentContextKey, context, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+        return context
     }
 }
 
@@ -157,18 +132,19 @@ extension Component {
     }
 
     public func _makeContext() -> _TypeErasedComponentContext {
-        return ComponentContext<Self>(
-            component: self, environment: Environment<EnvironmentType>(), state: self.makeState())
+        return ComponentContext(component: self)
     }
 
     public func _update(
         view: UIView, availableSize: CGSize, environment: Any, transition: ComponentTransition
     ) -> CGSize {
-        let view = view as! Self.View
+        guard let view = view as? Self.View,
+            let environment = environment as? Environment<EnvironmentType>
+        else { return .zero }
 
         return self.update(
             view: view, availableSize: availableSize, state: view.context(component: self).state,
-            environment: environment as! Environment<EnvironmentType>, transition: transition)
+            environment: environment, transition: transition)
     }
 
     public func _isEqual(to other: _TypeErasedComponent) -> Bool {
@@ -192,18 +168,17 @@ extension Component where Self.State == EmptyComponentState {
     }
 }
 
-public class ComponentGesture {
-    public static func tap(action: @escaping () -> Void) -> ComponentGesture {
-        preconditionFailure()
-    }
-}
+/// 旧版手势名称。与 Gesture 共用识别器及回调更新逻辑。
+public typealias ComponentGesture = Gesture
 
 public class AnyComponent<EnvironmentType>: _TypeErasedComponent, Equatable {
     public let wrapped: _TypeErasedComponent
+    fileprivate let resolveContext: (UIView) -> AnyComponentContext<EnvironmentType>
 
     public init<ComponentType: Component>(_ component: ComponentType)
     where ComponentType.EnvironmentType == EnvironmentType {
         self.wrapped = component
+        resolveContext = { $0.context(component: component) }
     }
 
     public static func == (lhs: AnyComponent<EnvironmentType>, rhs: AnyComponent<EnvironmentType>)
@@ -225,7 +200,7 @@ public class AnyComponent<EnvironmentType>: _TypeErasedComponent, Equatable {
     ) -> CGSize {
         return self.wrapped._update(
             view: view, availableSize: availableSize,
-            environment: environment as! Environment<EnvironmentType>, transition: transition)
+            environment: environment, transition: transition)
     }
 
     public func _isEqual(to other: _TypeErasedComponent) -> Bool {

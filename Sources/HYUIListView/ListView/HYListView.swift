@@ -25,6 +25,7 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
     var onPageOffsetChange: ((CGFloat) -> Void)?
 
     private let list = HYListViewNode()
+    private var refreshCoordinator: ListRefreshCoordinator?
     private var reorderCoordinator: ListReorderCoordinator?
     private let swipeCoordinator: ListSwipeCoordinator?
     private let makeEntries: ([Model], CGFloat) -> [Entry]
@@ -38,6 +39,10 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
 
     /// 最近一次被接受的数据快照。实际节点在下一次布局时更新。
     public private(set) var items: [Model] = []
+
+    /// 距列表底部多少点时提前分页。默认 nil 仅松手触发，负数或非有限值关闭预加载。
+    /// 仅在长列表向底部拖动或减速时生效，每次手势最多一次。短列表仍可上拉。
+    public var loadMorePreloadDistance: CGFloat?
 
     /// 长按拖动排序。默认 nil，修改配置或提交新快照会取消当前拖动。
     /// 落点改变后松手，列表先更新 items，再调用 onMove，不需要再次 apply。
@@ -112,9 +117,12 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
         addSubview(list.view)
         if let swipeCoordinator {
             swipeCoordinator.attach(to: list.view, scrollPan: list.scroller.panGestureRecognizer)
-            list.beganInteractiveDragging = { [weak swipeCoordinator] _ in
-                swipeCoordinator?.closeAll(animated: true)
-            }
+        }
+        list.beganInteractiveDragging = { [weak self] _ in
+            guard let self else { return }
+            self.swipeCoordinator?.closeAll(animated: true)
+            self.refreshCoordinator?.beginDrag(
+                offset: self.list.scroller.contentOffset.y, limit: self.scrollLimit)
         }
     }
 
@@ -156,6 +164,7 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
 
     /// 提交一份完整快照。同一轮布局中的多次提交合并到最后一次。
     ///
+    /// 在请求外提交不同数据会取消正在进行的加载。加载结果应在 request.finish 的闭包内提交。
     /// - Returns: 标识重复时返回 false 并保留原快照，否则返回 true。
     @discardableResult
     public func apply(_ models: [Model], animated: Bool = false) -> Bool {
@@ -165,6 +174,10 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
             guard identifiers.insert(model.id).inserted else { return false }
         }
         reorderCoordinator?.cancel()
+        if let refreshCoordinator, !refreshCoordinator.isCommitting {
+            refreshCoordinator.stopGesture()
+            if refreshCoordinator.current != nil && items != models { cancelLoading() }
+        }
         items = models
         hasPendingData = true
         pendingAnimation = animated
@@ -179,14 +192,18 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
 
     /// 将指定行尽量靠近可视区域顶部，为吸顶组头预留空间。末尾空间不足时贴底，布局前该行已被移除时忽略请求。
     public func scrollToItem(id: Model.ID, animated: Bool = true) {
+        refreshCoordinator?.stopGesture()
         pendingScroll = (id, animated, nil)
         setNeedsLayout()
     }
 
-    /// 列表离开窗口后取消排序，停止边缘滚动。
+    /// 列表离开窗口后取消排序和加载，停止边缘滚动。
     public override func didMoveToWindow() {
         super.didMoveToWindow()
-        if window == nil { reorderCoordinator?.cancel() }
+        if window == nil {
+            reorderCoordinator?.cancel()
+            cancelLoading()
+        }
     }
 
     /// 内容字号改变后重新测量自动高度页头。
@@ -211,6 +228,7 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
     public override func layoutSubviews() {
         super.layoutSubviews()
         guard bounds.width > 0, bounds.height > 0 else {
+            refreshCoordinator?.stopGesture()
             reorderCoordinator?.cancel()
             return
         }
@@ -220,7 +238,9 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
                 x: 0, y: header.pinned, width: bounds.width, height: bounds.height - header.pinned)
             prepareHeader(travel: header.travel, offset: header.offset)
         }
+        layoutRefresh()
         let size = listHost?.bounds.size ?? bounds.size
+        if size != viewport { refreshCoordinator?.stopGesture() }
         guard
             size != viewport || hasPendingData || pendingScroll != nil || pendingHeaderOffset != nil
         else { return }
@@ -291,6 +311,93 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
                 : nil,
             updateOpaqueState: nil
         )
+    }
+}
+
+// MARK: - 上下拉加载
+
+extension HYListView {
+    /// 下拉刷新。默认关闭，换配置或设为 nil 会取消这个方向的请求。
+    public var pullToRefresh: HYListRefresh? {
+        get { refreshCoordinator?.configuration(for: .top) }
+        set { configureRefresh(.top, with: newValue) }
+    }
+
+    /// 上拉分页。默认关闭，换配置或设为 nil 会取消分页并清除末页标记。
+    public var loadMore: HYListRefresh? {
+        get { refreshCoordinator?.configuration(for: .bottom) }
+        set { configureRefresh(.bottom, with: newValue) }
+    }
+
+    /// 正在刷新首屏数据。
+    public var isRefreshing: Bool { refreshCoordinator?.activeEdge == .top }
+
+    /// 正在加载下一页。
+    public var isLoadingMore: Bool { refreshCoordinator?.activeEdge == .bottom }
+
+    /// 最近一次加载已明确到达末页。刷新成功或调用 resetLoadMore 后恢复。
+    public var hasNoMoreData: Bool { refreshCoordinator?.noMoreData ?? false }
+
+    /// 主动刷新，不改变滚动位置。会取代未完成的分页。已刷新中或未配置时返回 false。
+    @discardableResult
+    public func beginRefreshing() -> Bool { refreshCoordinator?.begin(.top) ?? false }
+
+    /// 主动请求下一页。未配置、已有请求或到达末页时返回 false。
+    @discardableResult
+    public func beginLoadingMore() -> Bool { refreshCoordinator?.begin(.bottom) ?? false }
+
+    /// 停止本次手势并取消当前请求。切换查询条件时应在更换数据源前调用。
+    public func cancelLoading() { refreshCoordinator?.cancel() }
+
+    /// 取消未完成的分页，清除末页标记，不自动发起请求。
+    public func resetLoadMore() { refreshCoordinator?.resetLoadMore() }
+
+    private func configureRefresh(_ edge: ListRefreshEdge, with config: HYListRefresh?) {
+        if config == nil && refreshCoordinator == nil { return }
+        if refreshCoordinator == nil {
+            refreshCoordinator = ListRefreshCoordinator(host: self)
+            list.onUserScroll = { [weak self] delta in self?.updateRefresh(delta: delta) }
+            list.endedInteractiveDragging = { [weak self] _ in
+                guard let self else { return }
+                let state = self.list.scroller.panGestureRecognizer.state
+                self.refreshCoordinator?.endDrag(cancelled: state == .cancelled || state == .failed)
+            }
+            list.didEndScrolling = { [weak self] _ in self?.refreshCoordinator?.stopGesture() }
+        }
+        refreshCoordinator?.configure(edge, with: config)
+        if refreshCoordinator?.isEnabled == false {
+            refreshCoordinator = nil
+            list.onUserScroll = nil
+            list.endedInteractiveDragging = { _ in }
+            list.didEndScrolling = nil
+        }
+        layoutRefresh()
+    }
+
+    private var scrollLimit: CGFloat {
+        max(0, list.scroller.contentSize.height - list.scroller.bounds.height)
+    }
+
+    private func updateRefresh(delta: CGFloat) {
+        guard let refreshCoordinator else { return }
+        // 虚拟列表在中间区域会重置偏移。仅在末行进入节点范围后判断预加载距离。
+        let limit = scrollLimit
+        var canPreload = false
+        if loadMorePreloadDistance != nil, limit > headerTravel, !items.isEmpty,
+            case .known = list.visibleBottomContentOffset()
+        {
+            canPreload = true
+        }
+        refreshCoordinator.scroll(
+            offset: list.scroller.contentOffset.y, limit: limit, delta: delta,
+            preloadDistance: loadMorePreloadDistance, hasScrollableRows: canPreload)
+    }
+
+    private func layoutRefresh() {
+        guard let refreshCoordinator else { return }
+        let remainingHeader = headerTravel > 0 ? headerTravel - collapsedDistance : 0
+        let top = (listHost?.frame.minY ?? 0) + remainingHeader
+        refreshCoordinator.layout(topInset: top)
     }
 }
 
@@ -420,6 +527,8 @@ extension HYListView {
 
     // 跨分类复用时清除旧交互，即使两页拥有相同的行 ID 也要重新定位。
     func replacePage(with models: [Model], restoring position: ReadingPosition?) {
+        cancelLoading()
+        resetLoadMore()
         list.stopScrolling()
         closeSwipeActions(animated: false)
         pendingScroll = nil
@@ -455,6 +564,7 @@ extension HYListView {
     }
 
     func endPageInteraction() {
+        refreshCoordinator?.stopGesture()
         reorderCoordinator?.cancel()
         closeSwipeActions(animated: false)
         if headerTravel > 0 { list.stopScrolling() }
@@ -487,6 +597,8 @@ extension HYListView {
             if case .none = position { return }
             let offset = self.collapse(for: position)
             self.header?.move(to: offset)
+            self.refreshCoordinator?.layout(
+                topInset: (self.listHost?.frame.minY ?? 0) + self.headerTravel - offset)
             self.onPageOffsetChange?(offset)
         }
         setNeedsLayout()

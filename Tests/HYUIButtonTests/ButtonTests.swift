@@ -200,6 +200,33 @@ final class ButtonTests: XCTestCase {
     }
 
     @MainActor
+    func testLoadingTracksLiveMotionChangesWithoutReplacingIndicator() throws {
+        let enabled = try HYDesign.load(overrides: Data(#"{"animation":{"enabled":true}}"#.utf8))
+        let disabled = try HYDesign.load(overrides: Data(#"{"animation":{"enabled":false}}"#.utf8))
+        let context = HYDesignContext(design: enabled)
+        let button = HYButton("提交", context: context) {}
+        button.loading = true
+        let ring = try XCTUnwrap(
+            button.subviews.first { $0.accessibilityIdentifier == "HYButton.loading" })
+        let key = "HYButton.rotation"
+        if !UIAccessibility.isReduceMotionEnabled {
+            XCTAssertNotNil(ring.layer.animation(forKey: key))
+        }
+        context.update { $0.theme = disabled }
+        XCTAssertNil(ring.layer.animation(forKey: key))
+        XCTAssertFalse(button.isEnabled)
+        context.update { $0.theme = nil }
+        XCTAssertEqual(
+            ring.layer.animation(forKey: key) != nil, !UIAccessibility.isReduceMotionEnabled)
+        XCTAssertTrue(ring.superview === button)
+        XCTAssertEqual(
+            button.subviews.filter { $0.accessibilityIdentifier == "HYButton.loading" }.count, 1)
+        button.loading = false
+        XCTAssertNil(ring.layer.animation(forKey: key))
+        XCTAssertTrue(button.isEnabled)
+    }
+
+    @MainActor
     func testThemeShapeHighlightAndStaticLoading() throws {
         let patch = Data(#"{"theme":{"material":"solid"},"components":{"button":{"cornerRadius":9,"height":56}},"animation":{"enabled":false}}"#.utf8)
         let button = HYButton("确认", design: try HYDesign.load(overrides: patch)) {}

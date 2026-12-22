@@ -167,3 +167,198 @@ final class TransitionKitTests: XCTestCase {
         XCTAssertEqual(events, ["change", "done"])
     }
 }
+
+extension TransitionKitTests {
+    private final class TapContent: CombinedComponent {
+        typealias EnvironmentType = Empty
+        let gesture: ComponentGesture
+
+        init(gesture: ComponentGesture) {
+            self.gesture = gesture
+        }
+
+        static func == (lhs: TapContent, rhs: TapContent) -> Bool { lhs === rhs }
+
+        static var body: Body {
+            let child = makeChild(Rectangle.self)
+            return { context in
+                let item = child.update(
+                    component: Rectangle(color: .red), availableSize: context.availableSize,
+                    transition: context.transition)
+                context.add(item.gesture(context.component.gesture))
+                return item.size
+            }
+        }
+    }
+
+    private struct StatefulContent: Component {
+        typealias State = ComponentState
+        let state: ComponentState
+        func makeState() -> ComponentState { state }
+        static func == (lhs: Self, rhs: Self) -> Bool { lhs.state === rhs.state }
+
+        func update(
+            view: UIView, availableSize: CGSize, state: ComponentState,
+            environment: Environment<Empty>, transition: ComponentTransition
+        ) -> CGSize {
+            availableSize
+        }
+    }
+
+    @discardableResult
+    private func render<C: Component>(_ component: C, in host: ComponentHostView<Empty>) -> UIView?
+    where C.EnvironmentType == Empty {
+        _ = host.update(
+            transition: .immediate, component: AnyComponent(component), environment: {},
+            containerSize: CGSize(width: 100, height: 60))
+        return host.componentView
+    }
+
+    func testLegacyTapReusesRecognizerAndUpdatesAction() throws {
+        let host = ComponentHostView<Empty>()
+        var calls: [Int] = []
+        let initial = ComponentGesture.tap(action: { calls.append(1) })
+        let root = try XCTUnwrap(render(TapContent(gesture: initial), in: host))
+        let child = try XCTUnwrap(root.subviews.first)
+        let tap = try XCTUnwrap(child.gestureRecognizers?.first as? UITapGestureRecognizer)
+        render(TapContent(gesture: Gesture.tap { calls.append(2) }), in: host)
+        XCTAssertEqual(child.gestureRecognizers?.count, 1)
+        XCTAssertTrue(child.gestureRecognizers?.first === tap)
+        // 直接调用识别器已注册的 target，避免单元测试依赖合成触摸事件。
+        let selector = NSSelectorFromString("onAction")
+        XCTAssertTrue(tap.responds(to: selector))
+        if tap.responds(to: selector) { _ = tap.perform(selector) }
+        XCTAssertEqual(calls, [2])
+    }
+
+    func testParabolicBounceUsesParametersAndLandsExactly() throws {
+        let start = CGPoint(x: 5, y: 25)
+        let end = CGPoint(x: 205, y: 25)
+        func trajectory(damping: CGFloat) throws -> [CGPoint] {
+            let layer = CALayer()
+            let curve = ComponentTransition.Animation.Curve.bounce(stiffness: 220, damping: damping)
+            let transition = ComponentTransition(animation: .curve(duration: 0.6, curve: curve))
+            transition.animatePositionParabollic(layer: layer, from: start, to: end, additive: true)
+            let animation = try XCTUnwrap(
+                layer.animation(forKey: "position") as? CAKeyframeAnimation)
+            XCTAssertTrue(animation.isAdditive)
+            let points = try XCTUnwrap(animation.values as? [NSValue]).map { $0.cgPointValue }
+            XCTAssertEqual(points.first, start)
+            XCTAssertEqual(points.last, end)
+            XCTAssertTrue(points.allSatisfy { $0.x.isFinite && $0.y.isFinite })
+            XCTAssertTrue(points.contains { $0.y < start.y })
+            return points
+        }
+        let soft = try trajectory(damping: 18)
+        let firm = try trajectory(damping: 45)
+        XCTAssertNotEqual(soft, firm)
+    }
+
+    func testSameViewClassDifferentComponentRejectsLateStateUpdates() throws {
+        let host = ComponentHostView<Empty>()
+        let state = ComponentState()
+        let old = try XCTUnwrap(render(StatefulContent(state: state), in: host))
+        let late = try XCTUnwrap(state._updated)
+        let new = try XCTUnwrap(render(ZStack<Empty>([]), in: host))
+        XCTAssertFalse(new === old)
+        XCTAssertNil(old.superview)
+        XCTAssertNil(state._updated)
+        state.updated()
+        late(.immediate, false)
+        XCTAssertTrue(host.componentView === new)
+        XCTAssertEqual(host.subviews.count, 1)
+    }
+
+    func testDetachedHostReplacesMountedViewAtSameIndex() throws {
+        let host = ComponentView<Empty>()
+        let container = UIView()
+        let size = CGSize(width: 70, height: 40)
+        _ = host.update(
+            transition: .immediate, component: AnyComponent(Rectangle(color: .red)),
+            environment: {}, containerSize: size)
+        let old = try XCTUnwrap(host.view)
+        old.frame = CGRect(origin: CGPoint(x: 4, y: 7), size: size)
+        container.addSubview(old)
+        container.addSubview(UIView())
+        _ = host.update(
+            transition: .immediate, component: AnyComponent(Image(image: nil)),
+            environment: {}, containerSize: size)
+        let new = try XCTUnwrap(host.view as? Image.View)
+        XCTAssertNil(old.superview)
+        XCTAssertTrue(container.subviews.first === new)
+        XCTAssertEqual(new.frame, old.frame)
+    }
+
+    func testDirectAndKeyedChildrenReplaceOnlyIncompatibleViews() throws {
+        let host = ComponentHostView<Empty>()
+        let red = AnyComponent(Rectangle(color: .red))
+        let image = AnyComponent(Image(image: nil))
+        let direct = try XCTUnwrap(
+            render(TransformContents(content: red, translation: .zero), in: host))
+        let previous = try XCTUnwrap(direct.subviews.first)
+        render(TransformContents(content: image, translation: .zero), in: host)
+        XCTAssertNil(previous.superview)
+        XCTAssertTrue(direct.subviews.first is Image.View)
+
+        let first = AnyComponentWithIdentity(id: 1, component: red)
+        let second = AnyComponentWithIdentity(id: 2, component: red)
+        let stack = try XCTUnwrap(render(ZStack([first, second]), in: host))
+        let retained = try XCTUnwrap(stack.subviews.first)
+        let replaced = try XCTUnwrap(stack.subviews.last)
+        render(ZStack([AnyComponentWithIdentity(id: 2, component: image), first]), in: host)
+        XCTAssertEqual(stack.subviews.count, 2)
+        XCTAssertTrue(stack.subviews.first is Image.View)
+        XCTAssertTrue(stack.subviews.last === retained)
+        XCTAssertNil(replaced.superview)
+    }
+
+    func testButtonInStackRebindsActionsAndKeepsContent() throws {
+        let host = ComponentHostView<Empty>()
+        var events: [Int] = []
+        func bind(_ value: Int) {
+            let button = Button(content: AnyComponent(Rectangle(color: .blue))) {
+                events.append(value)
+            }
+            render(
+                ZStack([AnyComponentWithIdentity(id: 1, component: AnyComponent(button))]), in: host
+            )
+        }
+        bind(1)
+        let button = try XCTUnwrap(host.componentView?.subviews.first as? Button.View)
+        let content = try XCTUnwrap(button.content)
+        bind(1)
+        bind(2)
+        XCTAssertTrue(host.componentView?.subviews.first === button)
+        XCTAssertTrue(button.content === content)
+        button.sendActions(for: .touchUpInside)
+        XCTAssertEqual(events, [2])
+    }
+
+    func testButtonHitInsetsTreatAllFourEdgesIndependently() throws {
+        let host = ComponentHostView<Empty>()
+        let button = Button(content: AnyComponent(Rectangle(color: .black)), action: {})
+        let insets = UIEdgeInsets(top: 5, left: -10, bottom: -12, right: 8)
+        let view = try XCTUnwrap(render(button.withHitTestEdgeInsets(insets), in: host))
+        XCTAssertTrue(view.point(inside: CGPoint(x: -9, y: 20), with: nil))
+        XCTAssertFalse(view.point(inside: CGPoint(x: 93, y: 20), with: nil))
+        XCTAssertFalse(view.point(inside: CGPoint(x: 50, y: 4), with: nil))
+        XCTAssertTrue(view.point(inside: CGPoint(x: 50, y: 71), with: nil))
+        render(button.withHitTestEdgeInsets(nil), in: host)
+        XCTAssertFalse(view.point(inside: CGPoint(x: -9, y: 20), with: nil))
+    }
+
+    func testRectangleUpdatesTagWithoutReplacingView() throws {
+        let host = ComponentHostView<Empty>()
+        let first = NSObject()
+        let second = NSObject()
+        let view = try XCTUnwrap(render(Rectangle(color: .blue, tag: first), in: host))
+        XCTAssertTrue(host.findTaggedView(tag: first) === view)
+        render(Rectangle(color: .blue, tag: second), in: host)
+        XCTAssertNil(host.findTaggedView(tag: first))
+        XCTAssertTrue(host.findTaggedView(tag: second) === view)
+    }
+
+    func testStandaloneRectangleCenter() {
+        XCTAssertEqual(CGRect(x: 5, y: 9, width: 10, height: 12).center, CGPoint(x: 10, y: 15))
+    }
+}
