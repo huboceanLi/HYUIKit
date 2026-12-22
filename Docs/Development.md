@@ -42,7 +42,7 @@ git diff --check
 
 [基础检查](../Scripts/check.sh) 使用合成几何和临时命名资源包验证配置、布局与状态。[类型检查](../Scripts/typecheck.sh) 按示例锁文件执行 `pod install --deployment`，使用 HYSwiftSignalKit 和 lottie-ios 的源码生成临时模块接口，检查两个平台的默认组件、示例以及对应的 iOS 测试源码。列表依赖的第三方模块由 CocoaPods 集成，在 HYGallery 工作区验证。[Pod 检查](../Scripts/check-pods.sh) 在 .build 内安装不同依赖组合，并对示例执行 `pod install --deployment`。后两项会写入本地生成文件。
 
-在 HYGallery 工作区选择模拟器，按 `⌘U` 运行 [DesignContext](../Tests/HYDesignTests/DesignContextTests.swift)、[Design](../Tests/HYDesignTests/DesignTests.swift)、[Button](../Tests/HYUIButtonTests/ButtonTests.swift)、[Input](../Tests/HYUIInputTests/InputTests.swift)、[Navigation](../Tests/HYUINavigationTests/NavigationTests.swift)、[Keyboard](../Tests/HYUIKeyboardTests/KeyboardTests.swift)、[Alert](../Tests/HYUIAlertTests/AlertTests.swift)、[Sheet](../Tests/HYUISheetTests/SheetTests.swift)、[ListView](../Tests/HYUIListViewTests) 和 [Toast](../Tests/HYUIToastTests/ToastTests.swift) 单元测试。界面交互按下表验证。
+在 HYGallery 工作区选择模拟器，按 `⌘U` 运行 [DesignContext](../Tests/HYDesignTests/DesignContextTests.swift)、[Design](../Tests/HYDesignTests/DesignTests.swift)、[Badge](../Tests/HYUIBadgeTests/BadgeTests.swift)、[Button](../Tests/HYUIButtonTests/ButtonTests.swift)、[Input](../Tests/HYUIInputTests/InputTests.swift)、[Navigation](../Tests/HYUINavigationTests/NavigationTests.swift)、[Keyboard](../Tests/HYUIKeyboardTests/KeyboardTests.swift)、[Alert](../Tests/HYUIAlertTests/AlertTests.swift)、[Sheet](../Tests/HYUISheetTests/SheetTests.swift)、[ListView](../Tests/HYUIListViewTests) 和 [Toast](../Tests/HYUIToastTests/ToastTests.swift) 单元测试。界面交互按下表验证。
 
 ## 界面回归场景
 

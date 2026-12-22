@@ -4,16 +4,17 @@
 
 ## 模块边界
 
-仓库维护 16 个模块，包含可选的 [ListView](ListView.md)、[Storage](Storage.md) 和 [TransitionKit](TransitionKit.md)，每个模块由独立的 podspec 描述依赖和资源。Overlay 和 Presentation 是内部共享模块，通常由组件引入。
+仓库维护 17 个模块，包含可选的 [ListView](ListView.md)、[Storage](Storage.md) 和 [TransitionKit](TransitionKit.md)，每个模块由独立的 podspec 描述依赖和资源。Overlay 和 Presentation 是内部共享模块，通常由组件引入。
 
 | 模块 | 直接依赖 | 职责 |
 |---|---|---|
-| HYUIKit | 默认导出 Design、UIKitExtensions 和七个 UI 子库 | CocoaPods 按 [Subspec](../Sources/HYUIKit/Subspecs) 编译导出文件 |
+| HYUIKit | 默认导出 Design、UIKitExtensions 和八个 UI 子库 | CocoaPods 按 [Subspec](../Sources/HYUIKit/Subspecs) 编译导出文件 |
 | TransitionKit | HYAsyncDisplayKit、HYUIKitRuntimeUtils | 视图、节点和图层动画，交互进度及组件生命周期 |
 | HYUIStorage | 无其他 Pod 依赖 | [沙盒存储](Storage.md) 使用 Foundation 管理媒体和自定义目录。进程内通过共享 actor 串行执行，App Group 文件操作额外使用 NSFileCoordinator 跨进程协调 |
 | UIKitExtensions | 无其他 Pod 依赖 | [String 扩展](../Sources/UIKitExtensions/String+UIKitExtensions.swift) 处理字符边界、编码、正则和格式化，使用系统 CryptoKit 生成兼容摘要。[UIImage 扩展](../Sources/UIKitExtensions/UIImage+UIKitExtensions.swift) 提供模板与原色渲染、染色及透明度归一化。布局相关扩展包括[视图](../Sources/UIKitExtensions/UIView+Geometry.swift)和[矩形](../Sources/UIKitExtensions/CGRect+Geometry.swift)的几何属性、[安全区](../Sources/UIKitExtensions/UIView+SafeArea.swift)、[窗口信息](../Sources/UIKitExtensions/UIWindow+Metrics.swift)及[系统栏高度](../Sources/UIKitExtensions/UIViewController+Metrics.swift) |
 | HYUIListView | HYAsyncDisplayKit、HYSwiftSignalKit、HYUIKitRuntimeUtils | 按需创建行视图、增量更新、滚动与节点布局 |
-| HYUIButton | Design | 原生按钮、图文排列和加载 |
+| HYUIBadge | Design | 未读红点、数字气泡、动效和读屏文案 |
+| HYUIButton | Design、Badge | 原生按钮、图文排列、角标定位和加载 |
 | HYUIInput | Design | 原生输入框、单行与多行表单、清除图标 |
 | HYUIKeyboard | Design | 键盘避让、交互式收起与底部操作区定位 |
 | HYUIToast | Design、Lottie | 按容器排队的提示及独立动画资源包 |
@@ -63,6 +64,8 @@ Toast 的来源是提示容器，导航的来源是所属控制器。模态展�
 [测试中心](../Example/App/DesignContextGallery.swift) 保留输入控件、导航操作和弹层，切换时只更新相关属性。列表由宿主绑定配置并通知重算行高，单装列表无需设计资源。正在显示的 Toast 保留原计时，排队条目创建视图时读取最新外观。业务输入、勾选状态、异步提交和自定义内容的生命周期独立于设计快照。
 
 ## Button 的展示与加载
+
+[HYBadgeView](../Sources/HYUIBadge/BadgeView.swift) 管理角标状态、固有尺寸、配置继承和读屏文案。内层气泡只负责绘制和动效。按钮复用该视图，负责角标定位、加载时的显隐及合并读屏值。单装角标不引入按钮及加载圆环。
 
 [HYButton](../Sources/HYUIButton/Button.swift) 通过原生按钮配置排列图文，使用页面设计快照决定字体、颜色和材质。高亮状态由 UIKit 跟踪。进入加载状态时，原有图文保留布局，居中圆环接替显示。按钮单独记录宿主设定的可用状态，退出加载后恢复最近一次设置。
 

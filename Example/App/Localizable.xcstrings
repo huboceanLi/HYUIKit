@@ -2493,6 +2493,29 @@
         }
       }
     },
+    "未读红点、数字滚动与图标角标": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نقاط غير المقروء والأعداد المتحركة وشارات الأيقونات"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unread dots, rolling counts and icon badges"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未读红点、数字滚动与图标角标"
+          }
+        }
+      }
+    },
     "未读角标": {
       "extractionState": "manual",
       "localizations": {
@@ -3869,6 +3892,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "选择全局会清除当前窗口的覆盖。仅本页的修改不会影响其他页面。"
+          }
+        }
+      }
+    },
+    "选择红点或数字，同时查看图标和列表行的角标。选择 0 清除。": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختر النقطة أو عددًا لمعاينة الشارة على الأيقونة وفي الصف. اختر 0 لمسحهما."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a dot or count to preview both badges. Select 0 to clear them."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择红点或数字，同时查看图标和列表行的角标。选择 0 清除。"
           }
         }
       }
