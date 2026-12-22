@@ -2,7 +2,7 @@ import UIKit
 import HYUIDesign
 
 /// 气泡负责裁剪和缩放，两个数字独立滚动。模型层始终保留最终状态。
-final class ButtonBadgeView: UIView {
+final class BadgeBubble: UIView {
     private static let duration: CFTimeInterval = 0.2
     private let current = UILabel()
     private let previous = UILabel()
@@ -10,13 +10,13 @@ final class ButtonBadgeView: UIView {
 
     init(design: HYDesign) {
         super.init(frame: .zero)
-        accessibilityIdentifier = "HYButton.badge"
+        accessibilityIdentifier = "HYBadgeView.bubble"
         accessibilityElementsHidden = true
         isUserInteractionEnabled = false
         clipsToBounds = true
         layer.borderWidth = 1.5
-        current.accessibilityIdentifier = "HYButton.badge.current"
-        previous.accessibilityIdentifier = "HYButton.badge.previous"
+        current.accessibilityIdentifier = "HYBadgeView.bubble.current"
+        previous.accessibilityIdentifier = "HYBadgeView.bubble.previous"
         previous.alpha = 0
         for label in [previous, current] {
             label.textAlignment = .center
@@ -42,7 +42,7 @@ final class ButtonBadgeView: UIView {
         layer.borderColor = outline.resolvedColor(with: traitCollection).cgColor
     }
 
-    /// 圆点与数字直接切换。连续的 99+ 只更新按钮的实际计数。
+    /// 圆点与数字直接切换。连续的 99+ 不重复滚动。
     func display(_ text: String?, animated: Bool) {
         let first = bounds.isEmpty
         guard first || current.text != text else { return }
@@ -72,10 +72,11 @@ final class ButtonBadgeView: UIView {
     }
 
     /// 退场视图不再复用，完成回调只能移除它自己。
-    func dismiss(animated: Bool) {
+    func dismiss(animated: Bool, completion: @escaping () -> Void) {
         stopMotion()
         guard animated, current.text != nil else {
             removeFromSuperview()
+            completion()
             return
         }
         let shrink = CABasicAnimation(keyPath: "transform.scale")
@@ -85,7 +86,10 @@ final class ButtonBadgeView: UIView {
         shrink.fillMode = .forwards
         shrink.isRemovedOnCompletion = false
         CATransaction.begin()
-        CATransaction.setCompletionBlock { [weak self] in self?.removeFromSuperview() }
+        CATransaction.setCompletionBlock { [weak self] in
+            self?.removeFromSuperview()
+            completion()
+        }
         layer.add(shrink, forKey: "transform.scale")
         CATransaction.commit()
     }
@@ -107,7 +111,7 @@ final class ButtonBadgeView: UIView {
     }
 
     private func animate(_ target: CALayer, _ path: String, from: CGFloat, to: CGFloat,
-                         duration: CFTimeInterval = ButtonBadgeView.duration) {
+                         duration: CFTimeInterval = BadgeBubble.duration) {
         let animation = CABasicAnimation(keyPath: path)
         animation.fromValue = from
         animation.toValue = to

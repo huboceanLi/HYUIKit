@@ -5,7 +5,10 @@ PODS:
   - HYUIAlert (0.2.0):
     - HYUIDesign (= 0.2.0)
     - HYUIOverlay (= 0.2.0)
+  - HYUIBadge (0.2.0):
+    - HYUIDesign (= 0.2.0)
   - HYUIButton (0.2.0):
+    - HYUIBadge (= 0.2.0)
     - HYUIDesign (= 0.2.0)
     - HYUIDesign/ButtonLoading (= 0.2.0)
   - HYUICore (0.2.0)
@@ -21,6 +24,7 @@ PODS:
     - HYUIDesign (= 0.2.0)
   - HYUIKit (0.2.0):
     - HYUIKit/Alert (= 0.2.0)
+    - HYUIKit/Badge (= 0.2.0)
     - HYUIKit/Button (= 0.2.0)
     - HYUIKit/Design (= 0.2.0)
     - HYUIKit/Extensions (= 0.2.0)
@@ -31,6 +35,8 @@ PODS:
     - HYUIKit/Toast (= 0.2.0)
   - HYUIKit/Alert (0.2.0):
     - HYUIAlert (= 0.2.0)
+  - HYUIKit/Badge (0.2.0):
+    - HYUIBadge (= 0.2.0)
   - HYUIKit/Button (0.2.0):
     - HYUIButton (= 0.2.0)
   - HYUIKit/Design (0.2.0):
@@ -83,6 +89,7 @@ PODS:
 
 DEPENDENCIES:
   - HYUIAlert (from `..`)
+  - HYUIBadge (from `..`)
   - HYUIButton (from `..`)
   - HYUICore (from `..`)
   - HYUIDesign (from `..`)
@@ -113,6 +120,8 @@ SPEC REPOS:
 
 EXTERNAL SOURCES:
   HYUIAlert:
+    :path: ".."
+  HYUIBadge:
     :path: ".."
   HYUIButton:
     :path: ".."
@@ -149,12 +158,13 @@ SPEC CHECKSUMS:
   HYAsyncDisplayKit: 5dce728b5468fe797d025c4db01dbe5e426e5118
   HYSwiftSignalKit: b258ef7f9d44aa9af100686bb85764c903916408
   HYUIAlert: e37b748b03c69c8424d1876330c26370217cba2b
-  HYUIButton: e623fb9f4dfdcadb284db0e3b932dfb42b4a0ff3
+  HYUIBadge: 3c185c2cbd76544781f14e43c30ea9276f1a7095
+  HYUIButton: 391a91873fb1efb9a12efa30691ae04b5c67535d
   HYUICore: 2f09db99ffebd96269846755f1438988ae9409bc
   HYUIDesign: 1a80bbdbf4d99ac99dc7be7de197ad86be025b34
   HYUIInput: 88ba9e6ffe2537e8e2ca744d6ded5f62f51ce9ca
   HYUIKeyboard: d29fb9217be6e06bd8fb42e7a31cdbaea71d1008
-  HYUIKit: ba9e6104c83d4abdbc497796bc9e62865f7bb280
+  HYUIKit: 450f22dd61254da496f613e7e2ffcd99fd8cea6d
   HYUIKitRuntimeUtils: 19409bdd4fa60b959e3bf5c57892ae33a1a012c8
   HYUIListView: d0b262fca6697395a8a6cd15e007e6e25a561552
   HYUINavigation: d332f3869d66a7bc4e19b4604eef1a065595b981

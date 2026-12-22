@@ -77,6 +77,7 @@ final class Catalog: GalleryPage {
             ], gap: 2)
         #endif
         section("基础组件", [
+            link(BadgeGallery.self, "HYBadgeView", "未读红点、数字滚动与图标角标", "bell.badge"),
             link(ButtonGallery.self, "HYButton", "玻璃按钮、图文排列、按压与加载", "hand.tap"),
             link(InputGallery.self, "HYInput", "单行、多行、组词与字数校验", "character.cursor.ibeam"),
             // 使用普通入栈，避免缩放转场的下拖返回和交互式收键盘争抢手势。

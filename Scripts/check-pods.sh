@@ -115,22 +115,24 @@ verify Kit/ListView ListView
 verify Storage ''
 verify Kit/Storage Storage
 verify Kit/Core Core
-verify Kit/Button 'Button Core Design'
+verify Badge 'Core Design'
+verify Kit/Badge 'Badge Core Design'
+verify Kit/Button 'Button Badge Core Design'
 verify Kit/Input 'Input Core Design'
 verify Kit/Keyboard 'Keyboard Core Design'
 verify Toast 'Core Design'
-verify Button 'Core Design'
+verify Button 'Badge Core Design'
 verify Input 'Core Design'
 verify Keyboard 'Core Design'
-verify 'Keyboard Input Button' 'Core Design'
+verify 'Keyboard Input Button' 'Badge Core Design'
 verify Navigation 'Core Design Presentation'
 verify Kit/Navigation 'Navigation Core Design Presentation'
 verify UIKitExtensions ''
 verify Kit/Extensions UIKitExtensions
 verify Alert 'Core Design Overlay'
 verify Sheet 'Core Design Overlay Presentation'
-verify 'Toast Button' 'Core Design'
-defaults='Core Design Toast Button Input Keyboard Navigation Alert Sheet Overlay Presentation UIKitExtensions'
+verify 'Toast Button' 'Badge Core Design'
+defaults='Core Design Toast Badge Button Input Keyboard Navigation Alert Sheet Overlay Presentation UIKitExtensions'
 verify Kit "$defaults"
 verify 'Kit Kit/ListView' "$defaults ListView"
 verify 'Kit Kit/ListView Kit/Storage' "$defaults ListView Storage"
