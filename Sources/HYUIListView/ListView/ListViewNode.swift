@@ -244,6 +244,9 @@ open class HYListViewNode: ASDisplayNode, HYListViewProtocol {
 
     public final var keepMinimalScrollHeightWithTopInset: CGFloat?
 
+    // 折叠区是一行真实的滚动内容。短列表也要能滚过它，边界校正和系统减速共用同一个下界。
+    var minimumScrollDistance: CGFloat = 0
+
     public final var itemNodeHitTest: ((CGPoint) -> Bool)?
 
     public final var stackFromBottom: Bool = false
@@ -1321,6 +1324,11 @@ open class HYListViewNode: ASDisplayNode, HYListViewProtocol {
             }
         }
 
+        if minimumScrollDistance > 0, topItemFound, bottomItemFound {
+            completeHeight = max(completeHeight, visibleSize.height + minimumScrollDistance)
+            bottomItemEdge = max(bottomItemEdge, topItemEdge + completeHeight)
+        }
+
         if let keepMinimalScrollHeightWithTopInset = self.keepMinimalScrollHeightWithTopInset,
             topItemFound
         {
@@ -1823,6 +1831,10 @@ open class HYListViewNode: ASDisplayNode, HYListViewProtocol {
             if topItemFound && bottomItemFound {
                 for itemNode in self.itemNodes {
                     completeHeight += itemNode.apparentBounds.height
+                }
+
+                if minimumScrollDistance > 0 {
+                    completeHeight = max(completeHeight, visibleSize.height + minimumScrollDistance)
                 }
 
                 if let keepMinimalScrollHeightWithTopInset = self

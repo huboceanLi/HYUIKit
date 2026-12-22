@@ -65,6 +65,99 @@ list.hyDesignSource().bind(list, key: "reading") { list, snapshot, _ in
 
 组件默认不吸顶。在初始化时传入 `isPinnedHeader: { $0.isPinnedHeader }` 标记每组的起始行。标记行和后续行共享一个组头，直到下一个标记行。组头沿用原行的高度和绑定闭包，背景应不透明。切换开关后重新提交快照即可，调用 `scrollToItem` 定位到组内时会为吸顶组头留出空间。
 
+## 分段列表
+
+在 Gallery 首页选择「列表组件 → 分段列表」。横向拖动内容时，选中标记和文字颜色跟随手指。标题能放下时等宽排列，窄窗下按标题宽度滚动，特别长的单个标题会截断。[分段列表示例](../Example/App/SegmentedListGallery.swift) 演示了 12 个频道、收藏、重排和样式切换。
+
+`HYListSegmentedView` 随 ListView 提供，不需要安装 JXSegmentedView。每个分类共用一套列表创建方式。下面沿用前面的 `Entry`，在控制器里把分段列表作为普通 UIView 布局。
+
+```swift
+struct Channel: Identifiable, Equatable {
+    let id: Int
+    let title: String
+    let articles: [Entry]
+}
+
+let channels = HYListSegmentedView<Channel, Entry, UILabel>(
+    title: { $0.title },
+    items: { $0.articles },
+    makeList: {
+        HYListView(
+            makeView: { UILabel() },
+            configure: { label, article in label.text = article.title })
+    })
+channels.frame = view.bounds
+channels.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+view.addSubview(channels)
+channels.apply([
+    Channel(id: 1, title: "推荐", articles: [Entry(id: 1, title: "窗边的一小时")]),
+    Channel(id: 2, title: "收藏", articles: []),
+])
+```
+
+### 选择与更新
+
+- 默认选中首项。用 `apply(_:selectedID:)` 指定首屏，后续提交按 ID 保留选择。选中项删除后选取原位置的下一项或末项。重复分类 ID 或无效的指定 ID 会使提交返回 false。
+- `select(id:animated:)` 用于代码切换。相邻页可以平滑翻页，跨多页直接定位。选择改变后通过 `onSelectionChange` 返回分类 ID。手势翻页在停稳后通知，提交快照不会触发通知。再次点按当前标题触发 `onReselect`。
+- 默认使用下划线，可设 `channels.indicator = .capsule` 并通过 `tintColor` 设置强调色。关闭 `isPagingEnabled` 可保留标题点击和代码切换。手势翻页开启时，行已配置的侧滑方向优先用于行操作。
+- 分类模型的等值比较需覆盖标题和内容变化。大数据量时可把行数据存在宿主，用 `items` 按分类 ID 读取。异步请求完成后先更新宿主数据，再调用 `reload(id:)`。未加载页会在进入视口时取最新数据，不会因为收到请求结果提前创建。
+
+### 复用与阅读位置
+
+- `makeList` 每次返回一个新列表，可直接使用组头、侧滑和自定义行高。首屏只请求选中页，翻页时按需加载，最多同时持有 3 个列表实例。连续切换时复用最久未访问且已离开视口的列表。标题也复用可见单元。
+- 回收前保存首个可见行的 ID 和相对顶部的位置。返回时优先恢复该行，行已删除则从顶部开始。删除分类会清理它的阅读位置。
+- 同一分类内行 ID 必须唯一，重复时该页显示为空。不同分类可使用相同的行 ID。如果标题、图标或点击行为取决于分类，行模型必须包含相应字段并参与等值比较。请勿长期持有 `selectedList`，实例复用后它可能已显示另一个分类。
+
+## 连续滚动的资料头
+
+普通 `HYListView` 和 `HYListSegmentedView` 都接受业务提供的 `UIView`。普通列表直接设置 `list.headerView = profile`。分段列表把同一个页头放在所有分类上方，只需给外层分段列表配置一次。
+
+```swift
+// 默认使用内容高度，完全折叠后分段栏吸顶。
+channels.headerView = profile
+
+// 也可指定总高度和保留高度，收起后保留视图底部的 52 点。
+channels.setHeader(profile, height: 240, pinnedHeight: 52)
+channels.onHeaderProgressChange = { [weak avatar] progress in
+    avatar?.alpha = 1 - progress
+}
+```
+
+- 不传高度时按当前宽度进行 Auto Layout 测量，必要时使用 `sizeThatFits` 或已有高度。窗口尺寸和动态字号变化时自动重新测量。内容变化后调用 `invalidateHeaderLayout()`。设 `headerView = nil` 移除页头。
+- `pinnedHeight` 默认 0。与总高度相同时整个页头固定。窗口过矮时会尽量为列表保留 44 点。折叠进度从 0 到 1，固定页头的进度为 0。
+- 页头的可折叠部分占用列表的一段滚动距离。列表使用同一条纵向手势和系统减速曲线跨过吸顶位置。上滑超过折叠距离后继续移动正文，反向先回到正文顶部再展开资料。短列表和空列表也保留完整折叠行程。
+- 分段栏和资料头不随分类横移。半展开时切换，目标页优先对齐共享页头。吸顶时切换，各分类可保留各自的阅读位置。只有当前页能更新共享页头。滚动期间不重新测量资料头，也不提交分类快照。
+
+## 自定义指示器
+
+默认使用 `.underline`。可直接选 `.capsule` 或 `.none`，也可以只修改需要调整的参数。
+
+```swift
+channels.indicator = .underline(width: 24, height: 4, cornerRadius: 2, bottomInset: 3)
+channels.indicator = .capsule(
+    color: .systemTeal.withAlphaComponent(0.16),
+    insets: .init(top: 6, left: 4, bottom: 6, right: 4))
+channels.indicator = .custom(MyIndicatorView())
+```
+
+普通自定义视图自动占满当前标题区域，位于文字下方。每个分段栏持有一个指示器实例，切换样式不重建分类列表。要根据翻页进度改变形状，实现 `HYListSegmentIndicatorContent`。
+
+```swift
+final class MyIndicatorView: UIView, HYListSegmentIndicatorContent {
+    private let line = UIView()
+
+    func updateIndicator(_ context: HYListSegmentIndicatorContext) {
+        if line.superview == nil { addSubview(line) }
+        let p = context.progress
+        let width = min(bounds.width, 24 + 80 * p * (1 - p))
+        line.backgroundColor = tintColor
+        line.frame = CGRect(x: bounds.midX - width / 2, y: bounds.maxY - 5, width: width, height: 3)
+    }
+}
+```
+
+`fromIndex` 和 `toIndex` 对应数据顺序，`fromFrame` 和 `toFrame` 使用分段栏的可见坐标。反向拖回时进度倒退，停稳后两端索引相同且进度归零。业务动画只更新现有视图，避免在回调中创建资源。完整示例见[个人主页](../Example/App/ProfileListGallery.swift)。
+
 ## 左右侧滑
 
 默认不开启。为普通行提供 `swipeActions` 即可启用，返回 `nil` 或空的 `HYListSwipeActions()` 可禁用某一行。吸顶组头不参与侧滑。下面沿用前面的 `Entry`，在控制器里按 ID 处理操作。
@@ -142,3 +235,7 @@ list.swipeTouchPolicy = HYListSwipeTouchPolicy(
 6. 滚动到第三辑中间，在「样式」里关闭再开启「组头吸顶」。确认开关不会将列表滚回第一辑，顶部只有一个可点击的组头，继续滚动时第四辑自然顶替第三辑。
 7. 从首页进入「左右侧滑」，右滑切换已读，左滑查看跟手的静音动画和删除按钮。开启「全滑执行首个操作」后，向左全滑只切换静音。切换到分组布局后，组头仍能折叠和吸顶。
 8. 在支持多点触控的设备上，先单独开启「同一行允许双指」，再单独开启「允许多行同时侧滑」，最后同时开启。分别验证同一行和不同文章的拖动，确认手势取消或收起时没有触发操作。
+9. 进入「分段列表」，向下滚动推荐频道，连续访问至少 4 个其他频道，再回到推荐。确认阅读位置恢复，未增删频道时累计创建的列表不超过 3 个。再次点按当前标题可回到顶部。
+10. 在「样式」中切换胶囊标记、关闭左右翻页、反转频道顺序，再切换到 3 个频道。确认保留的频道仍显示原有收藏，标题点击可用。改变 iPad 或 Mac Catalyst 的窗口宽度，选中标题和内容应始终对应。
+11. 从「列表组件 → 个人主页」进入。在头像、分段标题和正文上分别快速上滑，一次甩动应跨过吸顶点继续滚动内容。反向滑回时不松手也能展开资料头。
+12. 半收起时横向切换到「文件」和「语音」，检查短列表与空列表能继续展开或收起。吸顶后切换至少四个分类并返回，核对原来的阅读位置。展开简介、调整窗口宽度，再切换「保留简介按钮」和指示器样式。

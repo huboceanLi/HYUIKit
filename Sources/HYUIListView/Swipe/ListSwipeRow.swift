@@ -130,7 +130,10 @@ final class ListSwipeRow: UIView, UIGestureRecognizerDelegate {
         _ gestureRecognizer: UIGestureRecognizer,
         shouldBeRequiredToFailBy other: UIGestureRecognizer
     ) -> Bool {
-        other === coordinator.scrollPan
+        // 可侧滑的方向优先交给行，未配置的方向仍交给分页容器。
+        if other === coordinator.scrollPan { return true }
+        guard let pager = other.view as? ListSegmentPager else { return false }
+        return other === pager.panGestureRecognizer
     }
 
     func gestureRecognizer(

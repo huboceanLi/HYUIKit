@@ -274,3 +274,313 @@ struct ListSwipeTests {
         return row
     }
 }
+
+@MainActor
+struct SegmentedListTests {
+    private struct Channel: Identifiable, Equatable {
+        let id: Int
+        var name: String { "频道 \(id)" }
+    }
+
+    private struct Story: Identifiable, Equatable {
+        let id: Int
+        let channel: Int
+    }
+
+    private typealias Segments = HYListSegmentedView<Channel, Story, UILabel>
+
+    @Test("首屏只绑定选中分类，跨页跳转不加载中间页，反复切换最多创建三个列表")
+    func boundedReuse() throws {
+        var created = 0
+        var loaded = [Int]()
+        var changes = [Int]()
+        let view = Segments(
+            title: { $0.name },
+            items: { channel in
+                loaded.append(channel.id)
+                return [Story(id: 0, channel: channel.id)]
+            },
+            makeList: {
+                created += 1
+                return HYListView(
+                    makeView: { UILabel() },
+                    configure: { label, row in
+                        label.text = String(row.channel)
+                    })
+            })
+        let channels = (0..<100).map { Channel(id: $0) }
+        view.onSelectionChange = { changes.append($0) }
+        #expect(view.apply(channels, selectedID: 2))
+        #expect(loaded.isEmpty)
+        view.frame = CGRect(x: 0, y: 0, width: 320, height: 320)
+        view.layoutIfNeeded()
+        let first = try #require(view.selectedList)
+        #expect(loaded == [2])
+        view.select(id: 99, animated: false)
+        view.select(id: 99, animated: false)
+        #expect(loaded == [2, 99])
+        #expect(changes == [99])
+        view.select(id: 17, animated: false)
+        view.select(id: 33, animated: false)
+        #expect(view.selectedList === first)
+        #expect(first.items.first?.channel == 33)
+        for id in 0..<100 { view.select(id: id, animated: false) }
+        #expect(created == 3)
+        #expect(view.selectedID == 99)
+    }
+
+    @Test("相同快照、重排与尺寸变化保留实例，重复分类和无效选择不覆盖当前页")
+    func stableSelection() throws {
+        var requests = [Int]()
+        let view = Segments(
+            title: { $0.name },
+            items: { channel in
+                requests.append(channel.id)
+                return []
+            },
+            makeList: { HYListView(makeView: { UILabel() }, configure: { _, _ in }) })
+        let a = Channel(id: 1)
+        let b = Channel(id: 2)
+        let c = Channel(id: 3)
+        view.frame = CGRect(x: 0, y: 0, width: 700, height: 300)
+        view.apply([a, b, c], selectedID: 2)
+        view.layoutIfNeeded()
+        let original = try #require(view.selectedList)
+        view.apply([a, b, c])
+        view.apply([b, c, a])
+        view.indicator = .capsule
+        view.frame.size.width = 260
+        view.layoutIfNeeded()
+        #expect(view.selectedList === original)
+        #expect(!view.apply([a, a]))
+        #expect(!view.apply([a, c], selectedID: 2))
+        #expect(!view.select(id: 42))
+        #expect(view.selectedID == 2)
+        view.reload(id: 1)
+        #expect(requests == [2])
+        view.reload(id: 2)
+        #expect(requests == [2, 2])
+        view.apply([c, a])
+        view.layoutIfNeeded()
+        #expect(view.selectedID == 3)
+        view.apply([])
+        view.layoutIfNeeded()
+        #expect(view.selectedID == nil)
+        #expect(view.selectedList == nil)
+    }
+
+    @Test("回收后按首行 ID 恢复阅读位置，其他分类使用相同行 ID 时从顶部开始")
+    func readingPosition() throws {
+        let view = Segments(
+            title: { $0.name },
+            items: { channel in (0..<120).map { Story(id: $0, channel: channel.id) } },
+            makeList: { HYListView(makeView: { UILabel() }, configure: { _, _ in }) })
+        view.frame = CGRect(x: 0, y: 0, width: 320, height: 300)
+        view.apply((0...4).map { Channel(id: $0) })
+        view.layoutIfNeeded()
+        let first = try #require(view.selectedList)
+        first.scrollToItem(id: 40, animated: false)
+        first.layoutIfNeeded()
+        let anchor = try #require(first.readingPosition)
+        #expect(anchor.id == 40)
+        for id in 1...3 { view.select(id: id, animated: false) }
+        #expect(view.selectedList === first)
+        #expect(first.readingPosition?.id == 0)
+        view.select(id: 0, animated: false)
+        #expect(view.selectedList?.readingPosition?.id == anchor.id)
+        #expect(view.selectedList?.readingPosition?.top == anchor.top)
+        // 新快照已经移除了阅读锚点，回退到当前数据的第一行。
+        first.replacePage(with: [Story(id: 7, channel: 4)], restoring: anchor)
+        first.layoutIfNeeded()
+        #expect(first.readingPosition?.id == 7)
+    }
+
+    @Test("滑动中不提前回调，取消和多次结束不重复通知，RTL 使用镜像页码", arguments: [false, true])
+    func interactiveSelection(rtl: Bool) throws {
+        let view = Segments(
+            title: { $0.name }, items: { _ in [] },
+            makeList: { HYListView(makeView: { UILabel() }, configure: { _, _ in }) })
+        view.semanticContentAttribute = rtl ? .forceRightToLeft : .forceLeftToRight
+        view.frame = CGRect(x: 0, y: 0, width: 320, height: 300)
+        view.apply([Channel(id: 1), Channel(id: 2)])
+        var changes: [Int] = []
+        view.onSelectionChange = { changes.append($0) }
+        view.layoutIfNeeded()
+        let pager = try #require(view.subviews.compactMap { $0 as? ListSegmentPager }.first)
+        let start: CGFloat = rtl ? 320 : 0
+        #expect(pager.contentOffset.x == start)
+        pager.contentOffset.x = 160
+        #expect(changes.isEmpty)
+        pager.contentOffset.x = start
+        pager.scrollViewDidEndDragging(pager, willDecelerate: false)
+        #expect(changes.isEmpty)
+        pager.contentOffset.x = 320 - start
+        pager.scrollViewDidEndDecelerating(pager)
+        pager.scrollViewDidEndScrollingAnimation(pager)
+        #expect(changes == [2])
+    }
+
+    @Test("宽窗等分，窄窗使用自然宽度，指示器在不等宽分类之间插值")
+    func titleMetrics() {
+        let wide = ListSegmentMetrics(widths: [60, 100], size: CGSize(width: 300, height: 48))
+        #expect(wide.frames.map(\.width) == [150, 150])
+        let narrow = ListSegmentMetrics(widths: [60, 100], size: CGSize(width: 120, height: 48))
+        #expect(narrow.frames.map(\.width) == [60, 100])
+        #expect(narrow.frame(at: 0.5) == CGRect(x: 30, y: 0, width: 80, height: 48))
+        #expect(narrow.frame(at: 10) == narrow.frames.last)
+    }
+}
+
+@MainActor
+struct ListHeaderTests {
+    private struct Item: Identifiable, Equatable { let id: Int }
+    private typealias Page = HYListView<Item, UILabel>
+
+    private final class Indicator: UIView, HYListSegmentIndicatorContent {
+        var context: HYListSegmentIndicatorContext?
+        func updateIndicator(_ context: HYListSegmentIndicatorContext) {
+            self.context = context
+        }
+    }
+
+    private func scroller(in view: UIView) -> HYListViewScroller? {
+        if let result = view as? HYListViewScroller { return result }
+        for child in view.subviews {
+            if let result = scroller(in: child) { return result }
+        }
+        return nil
+    }
+
+    @Test("滚过吸顶点后剩余位移继续移动正文，反向滑动复用同一个纵向手势")
+    func continuousScroll() throws {
+        var labels: [Int: UILabel] = [:]
+        let list = Page(makeView: { UILabel() }, configure: { labels[$1.id] = $0 })
+        let profile = UIView()
+        list.setHeader(profile, height: 160, pinnedHeight: 40)
+        list.frame = CGRect(x: 0, y: 0, width: 320, height: 500)
+        list.apply((0..<100).map { Item(id: $0) })
+        list.layoutIfNeeded()
+        let scroll = try #require(scroller(in: list))
+        let pan = scroll.panGestureRecognizer
+        let first = try #require(labels[0])
+        var progress: [CGFloat] = []
+        list.onHeaderProgressChange = { progress.append($0) }
+        for y: CGFloat in [60, 120, 144, 120, 60, 0] {
+            scroll.contentOffset.y = y
+            #expect(first.convert(first.bounds, to: list).minY == 160 - y)
+            #expect(profile.frame.minY == -min(120, y))
+            #expect(scroll.panGestureRecognizer === pan)
+            #expect(pan.view === list)
+        }
+        #expect(progress == [0.5, 1, 0.5, 0])
+        #expect(list.items.count == 100)
+    }
+
+    @Test("空列表和短列表也有完整的折叠行程，移除页头不保留额外滚动范围", arguments: [0, 2])
+    func shortContent(count: Int) throws {
+        let list = Page(makeView: { UILabel() }, configure: { _, _ in })
+        list.frame = CGRect(x: 0, y: 0, width: 320, height: 480)
+        let header = UIView()
+        list.setHeader(header, height: 180, pinnedHeight: 60)
+        list.apply((0..<count).map { Item(id: $0) })
+        list.layoutIfNeeded()
+        let scroll = try #require(scroller(in: list))
+        #expect(scroll.contentSize.height == 540)
+        scroll.contentOffset.y = 120
+        #expect(header.frame.minY == -120)
+        list.headerView = nil
+        list.layoutIfNeeded()
+        #expect(header.superview == nil)
+        #expect(scroll.contentSize.height <= 480)
+        #expect(list.items.count == count)
+    }
+
+    @Test("共享单份页头，翻页同步半收起进度，停稳后只允许当前页更新页头")
+    func sharedHeader() throws {
+        let pages = HYListSegmentedView<Item, Item, UILabel>(
+            title: { String($0.id) },
+            items: { section in section.id == 1 ? [] : (0..<60).map { Item(id: $0) } },
+            makeList: { Page(makeView: { UILabel() }, configure: { _, _ in }) })
+        let profile = UIView()
+        pages.setHeader(profile, height: 200)
+        pages.frame = CGRect(x: 0, y: 0, width: 320, height: 560)
+        pages.apply((0..<6).map { Item(id: $0) })
+        pages.layoutIfNeeded()
+        let first = try #require(pages.selectedList)
+        let original = try #require(scroller(in: first))
+        original.contentOffset.y = 100
+        let bar = try #require(pages.subviews.compactMap { $0 as? ListSegmentBar }.first)
+        #expect(bar.frame.minY == 100)
+        pages.select(id: 1, animated: false)
+        let empty = try #require(pages.selectedList)
+        let active = try #require(scroller(in: empty))
+        #expect(active.panGestureRecognizer.view === pages)
+        #expect(original.panGestureRecognizer.view !== pages)
+        #expect(empty.collapsedDistance == 100)
+        original.contentOffset.y = 40
+        #expect(bar.frame.minY == 100)
+        active.contentOffset.y = 200
+        #expect(bar.frame.minY == 0)
+        pages.select(id: 4, animated: false)
+        #expect(pages.headerView === profile)
+        #expect(pages.selectedList?.collapsedDistance == 200)
+    }
+
+    @Test("翻页预览取消后，再次吸顶进入该分类仍能恢复原来的阅读行")
+    func cancelledPreview() throws {
+        let pages = HYListSegmentedView<Item, Item, UILabel>(
+            title: { String($0.id) },
+            items: { _ in (0..<100).map { Item(id: $0) } },
+            makeList: { Page(makeView: { UILabel() }, configure: { _, _ in }) })
+        pages.semanticContentAttribute = .forceLeftToRight
+        pages.setHeader(UIView(), height: 200)
+        pages.frame = CGRect(x: 0, y: 0, width: 320, height: 600)
+        pages.apply([Item(id: 0), Item(id: 1)])
+        pages.layoutIfNeeded()
+        let first = try #require(pages.selectedList)
+        let scroll = try #require(scroller(in: first))
+        scroll.contentOffset.y = 200
+        pages.select(id: 1, animated: false)
+        let second = try #require(pages.selectedList)
+        second.scrollToItem(id: 30, animated: false)
+        second.layoutIfNeeded()
+        pages.select(id: 0, animated: false)
+        scroll.contentOffset.y = 100
+        let pager = try #require(pages.subviews.compactMap { $0 as? ListSegmentPager }.first)
+        pager.contentOffset.x = 90
+        #expect(second.collapsedDistance == 100)
+        pager.contentOffset.x = 0
+        pager.scrollViewDidEndDragging(pager, willDecelerate: false)
+        scroll.contentOffset.y = 200
+        pages.select(id: 1, animated: false)
+        #expect(second.readingPosition?.id == 30)
+    }
+
+    @Test("自定义指示器复用同一视图，逆向回拖、RTL、换样式和隐藏均使用当前状态")
+    func customIndicator() throws {
+        let bar = ListSegmentBar(frame: CGRect(x: 0, y: 0, width: 300, height: 48))
+        let view = Indicator()
+        bar.indicator = .custom(view)
+        bar.setTitles(["甲", "乙", "丙"], traits: bar.traitCollection)
+        bar.layoutIfNeeded()
+        let host = try #require(view.superview)
+        bar.show(0.75)
+        #expect(view.context?.progress == 0.75)
+        #expect(host.frame.minX == 75)
+        bar.show(0.25)
+        #expect(view.context?.progress == 0.25)
+        #expect(view.superview === host)
+        bar.rightToLeft = true
+        bar.show(2)
+        bar.show(1.5)
+        #expect(view.context?.fromIndex == 0)
+        #expect(view.context?.toIndex == 1)
+        #expect(view.context?.fromFrame.minX == 200)
+        #expect(view.context?.toFrame.minX == 100)
+        bar.indicator = .underline(width: 20, height: 4, bottomInset: 2)
+        #expect(view.superview == nil)
+        #expect(host.frame == CGRect(x: 190, y: 42, width: 20, height: 4))
+        bar.indicator = .none
+        #expect(host.isHidden)
+    }
+}

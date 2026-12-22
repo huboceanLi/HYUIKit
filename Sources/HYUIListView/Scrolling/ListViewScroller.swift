@@ -1,6 +1,8 @@
 import UIKit
 
 public final class HYListViewScroller: UIScrollView, UIGestureRecognizerDelegate {
+    var limitsPanToVertical = false
+
     override public init(frame: CGRect) {
         super.init(frame: frame)
 
@@ -25,6 +27,11 @@ public final class HYListViewScroller: UIScrollView, UIGestureRecognizerDelegate
     override public func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer)
         -> Bool
     {
+        if limitsPanToVertical, let pan = gestureRecognizer as? UIPanGestureRecognizer {
+            let velocity = pan.velocity(in: pan.view)
+            let delta = velocity == .zero ? pan.translation(in: pan.view) : velocity
+            if abs(delta.x) > abs(delta.y) { return false }
+        }
         if gestureRecognizer is UIPanGestureRecognizer,
             let gestureRecognizers = gestureRecognizer.view?.gestureRecognizers
         {
