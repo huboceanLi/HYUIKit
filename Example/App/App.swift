@@ -15,7 +15,17 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         // 与 Podfile 的手动初始化开关配套，避免在 +load 阶段创建 UIView 时与 UIKit 启动互相等待。
         ASInitializeFrameworkMainThread()
         #endif
+        // 在创建第一个窗口前恢复共享配置。新场景连接时不重新配置其他窗口。
+        if let designs = try? GallerySettings.catalog.get() {
+            HYDesignContext.shared.usePreferences(.init(themes: GallerySettings.themes(designs)))
+        }
         return true
+    }
+
+    func application(_ application: UIApplication, didDiscardSceneSessions sessions: Set<UISceneSession>) {
+        for session in sessions {
+            HYDesignPreferences(key: GallerySettings.windowKey(session)).clear()
+        }
     }
 
     func application(_ application: UIApplication, configurationForConnecting session: UISceneSession,
@@ -26,7 +36,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 }
 
-/// 在窗口创建时加载库默认值和两份增量配置，方便在同一页面比较结果。
+/// 重新连接同一场景时恢复该窗口的覆盖。
 final class GalleryScene: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
@@ -34,12 +44,7 @@ final class GalleryScene: UIResponder, UIWindowSceneDelegate {
         let window = UIWindow(windowScene: scene)
         self.window = window
         do {
-            // 演示工程将两个同名文件放入不同子目录。实际宿主只有一份增量配置时可以直接使用 HYDesign.current。
-            let directory = (Bundle.main.resourceURL ?? Bundle.main.bundleURL).appendingPathComponent("Design")
-            let designs = try [HYDesign.defaults()] + ["Amber", "Forest"].map {
-                try HYDesign.load(from: directory.appendingPathComponent($0))
-            }
-            let settings = try GallerySettings(designs)
+            let settings = try GallerySettings(session: session)
             settings.context.attach(to: window)
             let navigation = UINavigationController(rootViewController: Catalog(settings: settings))
             settings.context.bind(navigation.navigationBar) { bar, snapshot, _ in

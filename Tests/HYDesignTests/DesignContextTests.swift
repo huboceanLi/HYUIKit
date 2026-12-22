@@ -106,7 +106,9 @@ final class DesignContextTests: XCTestCase {
     @MainActor
     func testSharedUpdatesUnattachedAndExistingComponents() {
         let shared = HYDesignContext.shared
-        defer { shared.reset() }
+        let preferences = shared.preferences
+        shared.usePreferences(nil)
+        defer { shared.usePreferences(preferences) }
         let button = HYButton("global.test") {}
         shared.update { $0.localization = .init("en", strings: ["global.test": "Updated"]) }
         XCTAssertEqual(button.configuration?.title, "Updated")
@@ -199,5 +201,121 @@ final class DesignContextTests: XCTestCase {
             button.removeFromSuperview()
         }
         XCTAssertNil(released)
+    }
+
+    @MainActor
+    func testRestoresPreferencesWithUpdatedThemeAndNoInlineStrings() throws {
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let first = try HYDesign.defaults()
+        let revised = try first.applying(overrides: Data(#"{"components":{"button":{"cornerRadius":23}}}"#.utf8))
+        let source = HYDesignContext(design: first)
+        source.usePreferences(.init(defaults: defaults, key: "app", themes: ["brand": first]))
+        source.update {
+            $0.theme = first
+            $0.appearance = .dark
+            $0.fontScale = 1.6
+            $0.localization = .init("en", strings: ["hy.action.save": "Private"], direction: .rightToLeft)
+        }
+        let record = try XCTUnwrap(defaults.dictionary(forKey: "app"))
+        XCTAssertEqual(Set(record.keys), ["theme", "appearance", "fontScale", "language", "direction"])
+        XCTAssertEqual(record["theme"] as? String, "brand")
+
+        let restored = HYDesignContext(design: first)
+        var events = 0
+        let observation = restored.observe { _, _ in events += 1 }
+        restored.usePreferences(.init(defaults: defaults, key: "app", themes: ["brand": revised]))
+        XCTAssertEqual(events, 2)
+        observation.cancel()
+        XCTAssertEqual(restored.snapshot.design.components.button.cornerRadius, 23)
+        XCTAssertEqual(restored.snapshot.design.theme.mode, .dark)
+        XCTAssertEqual(restored.snapshot.design.font.appScale, 1.6)
+        XCTAssertEqual(restored.snapshot.localization.language, "en")
+        XCTAssertEqual(restored.snapshot.localization.semantic, .forceRightToLeft)
+        XCTAssertTrue(restored.snapshot.localization.strings.isEmpty)
+        XCTAssertEqual(restored.snapshot.text("hy.action.save"), "Save")
+        restored.reset()
+        XCTAssertNil(defaults.object(forKey: "app"))
+        XCTAssertEqual(restored.snapshot.design, first)
+    }
+
+    @MainActor
+    func testPersistOnlyExplicitWindowOverridesAndRestoreInheritance() throws {
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let preferences = HYDesignPreferences(defaults: defaults, key: "window")
+        let app = HYDesignContext()
+        app.update { $0.fontScale = 1.25; $0.localization = .init("ar") }
+        let window = app.child()
+        window.usePreferences(preferences)
+        window.update { $0.fontScale = 1.25 }
+        let page = window.child()
+        page.update { $0.fontScale = 2; $0.appearance = .light }
+        app.update { $0.fontScale = 1.6; $0.appearance = .dark }
+        XCTAssertEqual(defaults.dictionary(forKey: "window")?.count, 1)
+        let restored = app.child()
+        restored.usePreferences(preferences)
+        XCTAssertEqual(restored.snapshot.design.font.appScale, 1.25)
+        XCTAssertEqual(restored.snapshot.localization.language, "ar")
+        XCTAssertEqual(restored.snapshot.design.theme.mode, .dark)
+        restored.update { $0.fontScale = nil }
+        XCTAssertEqual(restored.snapshot, app.snapshot)
+        XCTAssertNil(defaults.object(forKey: "window"))
+        restored.update { $0.localization = .init() }
+        let system = app.child()
+        system.usePreferences(preferences)
+        XCTAssertEqual(system.snapshot.localization.language, "")
+        XCTAssertFalse(system.snapshot.localization.resolvedLanguage.isEmpty)
+        system.reset()
+        XCTAssertEqual(system.snapshot, app.snapshot)
+    }
+
+    @MainActor
+    func testUnknownThemeAndDamagedFieldsDoNotDiscardValidSettings() throws {
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(["theme": "retired", "fontScale": 999, "appearance": "invalid",
+                      "language": "ar", "direction": "invalid"], forKey: "account")
+        let account = HYDesignPreferences(defaults: defaults, key: "account")
+        let context = HYDesignContext()
+        let initial = context.snapshot
+        context.usePreferences(account)
+        XCTAssertEqual(context.snapshot.design, initial.design)
+        XCTAssertEqual(context.snapshot.localization.semantic, .forceRightToLeft)
+        context.usePreferences(.init(defaults: defaults, key: "other"))
+        XCTAssertEqual(context.snapshot, initial)
+        context.usePreferences(nil)
+        context.update { $0.fontScale = 2 }
+        XCTAssertNil(defaults.object(forKey: "other"))
+        XCTAssertNotNil(defaults.object(forKey: "account"))
+        account.clear()
+        XCTAssertNil(defaults.object(forKey: "account"))
+    }
+
+    @MainActor
+    func testCatalogLookupFormatsAndLiveUpdates() {
+        let context = HYDesignContext(localization: .init("en-US"))
+        let button = HYButton("hy.action.save", context: context) {}
+        XCTAssertEqual(button.configuration?.title, "Save")
+        XCTAssertEqual(context.snapshot.text("清除"), "Clear")
+        XCTAssertEqual(context.snapshot.text("unknown.key", fallback: "原文"), "原文")
+        XCTAssertEqual(context.snapshot.text("unknown.key"), "unknown.key")
+        // 以下两项由测试宿主 HYGallery 的目录提供。
+        XCTAssertEqual(context.snapshot.text("全局配置测试中心"), "Global settings")
+        for count in [1, 2] {
+            let result = context.snapshot.formatted("gallery.updates", defaultValue: "\(count) 次通知")
+            XCTAssertEqual(result, count == 1 ? "1 update" : "2 updates")
+        }
+        context.update { $0.localization = .init("ar", strings: ["hy.action.save": "Override"]) }
+        XCTAssertEqual(button.configuration?.title, "Override")
+        XCTAssertEqual(button.semanticContentAttribute, .forceRightToLeft)
+        context.update { $0.localization = .init("ar") }
+        XCTAssertEqual(button.configuration?.title, "حفظ")
+        context.update { $0.localization = .init("zh-Hans-CN") }
+        XCTAssertEqual(button.configuration?.title, "保存")
+        XCTAssertEqual(context.snapshot.text("hy.action.cancel"), "取消")
     }
 }

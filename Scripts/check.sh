@@ -30,7 +30,16 @@ animation = json.loads((app / "toast_mute.json").read_text())
 assert animation["layers"] and animation["op"] > animation["ip"]
 assert filenames("HYGallery", "PBXSourcesBuildPhase") == sorted(p.name for p in app.glob("*.swift"))
 resources = filenames("HYGallery", "PBXResourcesBuildPhase")
-assert resources.count("Design") == resources.count("toast_mute.json") == 1
+assert resources.count("Design") == resources.count("toast_mute.json") == resources.count("Localizable.xcstrings") == 1
+for directory, language in [(app, "zh-Hans"), (Path("Sources/HYUIDesign/Resources"), "en")]:
+    catalog = json.loads((directory / "Localizable.xcstrings").read_text())
+    assert catalog["sourceLanguage"] == language
+    for key, entry in catalog["strings"].items():
+        translations = entry["localizations"]
+        assert {"en", "ar", "zh-Hans"} <= translations.keys(), key
+        for translation in translations.values():
+            forms = translation.get("variations", {}).get("plural", {"other": translation})
+            assert "other" in forms and all(form["stringUnit"]["value"] for form in forms.values()), key
 tests = sorted(p.name for p in Path("Tests").glob("*/*.swift"))
 assert tests and filenames("HYUIKitTests", "PBXSourcesBuildPhase") == tests
 scheme = ElementTree.parse(project / "xcshareddata/xcschemes/HYGallery.xcscheme")

@@ -2,7 +2,11 @@ import Foundation
 import HYUICore
 
 // 通过本模块的类型定位框架或宿主 Bundle，再查找 Design 独立资源包。
-final class ResourceToken {}
+final class ResourceToken {
+    static let bundle: Bundle? = [Bundle(for: ResourceToken.self), Bundle.main].compactMap {
+        $0.url(forResource: "HYUIDesignResources", withExtension: "bundle").flatMap(Bundle.init(url:))
+    }.first
+}
 
 public extension HYDesign {
     /// 不传 design 的组件使用主 Bundle 的可选增量配置。只读快照在首次使用时初始化。
@@ -83,10 +87,7 @@ private extension HYDesign {
     // 缓存默认字典和已校验的快照，后续增量合并和默认读取都无需重新访问文件。
     static let base: Result<(raw: Object, design: HYDesign), Error> = Result {
         // 静态链接时资源通常位于 App，框架接入时也可能在框架内部。只在命名资源包中读取库默认值。
-        let containers = [Bundle(for: ResourceToken.self), Bundle.main]
-        guard let bundle = containers.compactMap({
-            $0.url(forResource: "HYUIDesignResources", withExtension: "bundle").flatMap(Bundle.init(url:))
-        }).first else { throw Invalid("HYUIDesignResources.bundle") }
+        guard let bundle = ResourceToken.bundle else { throw Invalid("HYUIDesignResources.bundle") }
         guard let file = bundle.url(forResource: "HYUIConfig", withExtension: "json") else {
             throw Invalid("HYUIDesignResources/HYUIConfig.json")
         }

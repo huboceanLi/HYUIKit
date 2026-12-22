@@ -56,6 +56,7 @@ if 'TransitionKit' in names:
 assert installed == names | external, installed
 project = (pods/'Pods.xcodeproj/project.pbxproj').read_text()
 assert project.count('HYUIConfig.json in Resources */ =') == int('HYUIDesign' in names)
+assert project.count('Localizable.xcstrings in Resources */ =') == int('HYUIDesign' in names)
 assert 'Gallery.swift in Sources' not in project
 assert ('HYAsyncDisplayKitCatalyst.h' in project) == ('HYAsyncDisplayKit' in installed)
 if 'TransitionKit' in names:

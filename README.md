@@ -20,9 +20,11 @@ open Example/HYGallery.xcworkspace
 
 HYGallery 可独立运行。首页按设计系统、反馈组件、列表组件、基础组件、导航与转场、动画实验室、综合示例分组。在顶部切换「库默认」「琥珀」「森林」和明暗模式，当前窗口内的页面共享选择。
 
-先打开「设计系统 → [全局配置测试中心](Example/App/DesignContextGallery.swift)」。切换主题、明暗、字号、语言或方向，查看通知次数和差异。试着在输入、列表滚动、按钮加载和弹层展示期间切换。控制区保留中文，预览文案支持中文、英文和阿拉伯文。可选全局、当前窗口或仅本页。切回全局会清除当前窗口的覆盖。右上角重置选定范围。
+先打开「设计系统 → [全局配置测试中心](Example/App/DesignContextGallery.swift)」。切换主题、明暗、字号、语言或方向，查看通知次数和差异。试着在输入、列表滚动、按钮加载和弹层展示期间切换。目录、测试中心、拖动排序和动画实验室支持跟随系统、简体中文、英语和阿拉伯语。全局设置在重启后恢复，当前窗口按场景保存，仅本页和局部预览临时生效。切回全局会清除当前窗口的覆盖。右上角重置选定范围。
 
 在 CocoaPods 示例中，进入「列表组件 → HYListView」打开阅读清单，或选「分组列表」直接体验组头吸顶、折叠和筛选。点右上角「样式」可切换标准、紧凑、卡片和分组布局，并在分组模式下开关「组头吸顶」。「左右侧滑」示例提供已读、静音和删除操作，可在样式中分别切换全滑、同一行双指与多行同时侧滑。阅读清单和样式控制器都使用 [HYListView](Docs/ListView.md)。
+
+「[拖动排序](Docs/ListView.md#拖动排序)」演示播放队列中的锁定行、边缘滚动和读屏移动操作。切换配置时保留已完成的排序和当前模式。
 
 「[分段列表](Docs/ListView.md#分段列表)」支持点击标题、左右翻页、下划线或胶囊指示器。每页使用 HYListView，按需加载并复用最多 3 个列表实例。「[个人主页](Docs/ListView.md#连续滚动的资料头)」可体验顶部资料连续收起、分段栏吸顶和自定义伸缩指示器。普通列表也能独立设置页头。
 
@@ -146,22 +148,48 @@ HYNavigation(self).configure(title: "编辑")
 HYToast.success("已保存", in: view)
 ```
 
-在设置页统一更新。主题、字号、语言可单独修改，也能一次提交。
+### 保存偏好与恢复主题
+
+共享配置默认使用 `UserDefaults.standard` 的 `HYUIKit.design.v1`。外观、应用内字号、语言标识和布局方向会自动保存。自定义主题需要在每次启动时注册稳定标识，建议在创建窗口前完成。
 
 ```swift
 let context = HYDesignContext.shared
-let next = try context.snapshot.design.applying(
+let brand = try HYDesign.current.applying(
     overrides: Data(##"{"colors":{"Brand_1":{"light":"#126751","dark":"#92D8A5"}}}"##.utf8))
+context.usePreferences(.init(themes: ["brand": brand]))
+
+// 只在用户主动切换时调用，避免每次启动都覆盖已恢复的偏好
 context.update {
-    $0.theme = next
+    $0.theme = brand
     $0.appearance = .dark
     $0.fontScale = 1.25
-    $0.localization = HYLocalization("en", strings: [
-        "编辑": "Edit", "姓名": "Name", "填写姓名": "Enter a name",
-        "保存": "Save", "已保存": "Saved"
-    ])
+    $0.localization = HYLocalization("en")
 }
 ```
+
+- 仅保存本层显式选择。主题按注册的设计包完整匹配，只存标识。升级后按同一标识读取新资源。未注册的主题仅在内存生效，已下线的主题回退到上级或初始设计。
+- 独立创建的 Context 和子级默认使用内存。窗口要保存偏好，可调用 `scene.usePreferences(.init(key: "appearance." + session.persistentIdentifier, themes: ["brand": brand]))`。场景被永久丢弃时用相同键创建 `HYDesignPreferences` 并调用 `clear()`。参考 [Gallery 启动及场景管理](Example/App/App.swift)。
+- `usePreferences` 会立即用指定记录替换本层选择。不同账号应使用不同键。`usePreferences(nil)` 断开存储并恢复继承，保留原记录。`reset()` 同时清除当前选择和对应记录，其他作用域的记录不受影响。
+
+### 多语言资源
+
+[组件库字符串目录](Sources/HYUIDesign/Resources/Localizable.xcstrings) 随 HYUIDesignResources.bundle 安装，内含简体中文、英语和阿拉伯语。将业务文案放入 App target 的 [Localizable.xcstrings](Example/App/Localizable.xcstrings)，在 Xcode 中手动管理动态键。组件通过原始键订阅更新。
+
+```swift
+let save = HYButton("hy.action.save") { /* 提交 */ }
+HYToast.success("hy.status.saved", in: view)
+let context = HYDesignContext.shared
+context.update { $0.localization = .init("ar") }  // 阿拉伯语，自动 RTL
+context.update { $0.localization = .init() }      // 跟随系统
+context.update { $0.localization = nil }          // 恢复继承
+
+let snapshot = view.hyResolvedDesignContext.snapshot
+let title = snapshot.text("profile.title", fallback: "个人资料")
+let count = 2
+let summary = snapshot.formatted("gallery.updates", defaultValue: "\(count) 次通知")
+```
+
+普通文本按运行时词表、宿主同语言资源、组件库同语言资源、各自开发语言、`fallback`、原键的顺序查找。语言标识支持区域回退，例如 `en-US` 可匹配 `en`。宿主可提供同名键覆盖组件库。`HYLocalization("en", strings: ["hy.action.save": "Apply"])` 只在当前运行中覆盖词条，重启后重新读取资源。参数与复数使用 `formatted` 和字符串目录中的复数变体，由 Foundation 按语言处理。自定义 UI 需在订阅回调中重新取文案。
 
 ### 覆盖某个窗口、页面或容器
 
@@ -204,7 +232,7 @@ source.bind(self, key: "editor") { page, snapshot, changes in
 - `bind` 通过第一个参数传回对象。闭包里直接使用该参数，避免强引用页面。对象释放后自动取消，同一对象上的同名绑定会替换旧绑定。需要手动管理时，用 `observe` 并保存返回值，调用 `cancel()` 停止接收。
 - `context.child()` 可单独覆盖主题、明暗模式、字号或语言。子级的明暗模式和字号独立继承父级，显式设置的字段保持本地选择。设为 `nil` 恢复单项继承，`reset()` 清空当前作用域所有覆盖。
 - `font.scale` 默认 1，配置文件接受 0.75 到 2。运行时倍率限制在这个范围。应用倍率先于系统动态字体，`HYFont.system.fixed` 同时跳过两种缩放。
-- 宿主提供当前语言的词表、设置存储和账号切换。文本按原文或键查找，缺失时保留原值。语言默认决定布局方向，可用 `direction: .rightToLeft` 等显式覆盖。输入值、富文本、菜单内容和自定义视图由宿主管理。
+- 语言默认决定布局方向，可用 `direction: .rightToLeft` 等显式覆盖。输入值、富文本、菜单内容和自定义视图由宿主管理。
 - 自定义列表行通过宿主绑定配置，用 `invalidatePresentation()` 更新行高和内容，见[列表接入](Docs/ListView.md)。
 
 ## HYUIStorage 沙盒存储

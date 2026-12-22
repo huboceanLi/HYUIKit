@@ -141,7 +141,7 @@ public final class HYInputView: UIView {
 
     public func setPlaceholder(_ value: String) {
         placeholderKey = value
-        let translated = localization?.strings[value] ?? value
+        let translated = localization?.text(value) ?? value
         guard translated != placeholder else { return }
         placeholder = translated
         updatePlaceholder()
