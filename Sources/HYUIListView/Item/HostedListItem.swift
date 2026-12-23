@@ -10,7 +10,8 @@ struct ListSwipeBinding<Model> {
 
 /// 持有一行的创建和绑定逻辑。只有进入加载范围后才会创建 UIView。
 final class HostedListItem<Model: Identifiable & Equatable, Content: UIView>: HYListViewItem {
-    private let model: Model
+    let model: Model
+    var isHeader: Bool { header?.model.id == model.id }
     private let header: HostedListHeader<Model, Content>?
     private let height: (Model, CGFloat) -> CGFloat
     private let swipe: ListSwipeBinding<Model>?
@@ -117,7 +118,7 @@ final class HostedListItem<Model: Identifiable & Equatable, Content: UIView>: HY
     }
 }
 
-private final class HostedNode<Content: UIView>: HYListViewItemNode {
+final class HostedNode<Content: UIView>: HYListViewItemNode {
     var content: Content?
     var swipeRow: ListSwipeRow?
     var groupHeaders: [HYListViewItemHeader]?

@@ -374,6 +374,8 @@ open class HYListViewNode: ASDisplayNode, HYListViewProtocol {
     private final var extractedBackgroundsContainerNode: ASDisplayNode?
 
     private final var items: [HYListViewItem] = []
+    // 事务可能排队。视口回调需要与当前节点下标对应的快照，而非宿主最近提交的快照。
+    var viewportItems: [HYListViewItem] { items }
     private final var itemNodes: [HYListViewItemNode] = []
     private final var itemHeaderNodes: [VisibleHeaderNodeId: HYListViewItemHeaderNode] = [:]
 
@@ -395,6 +397,8 @@ open class HYListViewNode: ASDisplayNode, HYListViewProtocol {
     }
     // 只报告用户拖动和随后的惯性滚动，排除布局、事务定位和拖动排序的位移。
     var onUserScroll: ((CGFloat) -> Void)?
+    var onScrollEvent: ((HYListScrollEvent) -> Void)?
+    var onViewportUpdated: ((_ force: Bool) -> Void)?
     // 松手时允许宿主指定回弹终点，惯性和回弹仍由 UIScrollView 驱动。
     var dragEndTargetY: (() -> CGFloat?)?
 
@@ -944,6 +948,7 @@ open class HYListViewNode: ASDisplayNode, HYListViewProtocol {
         self.isDragging = true
 
         self.beganInteractiveDragging(self.touchesPosition)
+        onScrollEvent?(.willBeginDragging)
 
     }
 
@@ -960,6 +965,8 @@ open class HYListViewNode: ASDisplayNode, HYListViewProtocol {
         } else if let targetY = dragEndTargetY?() {
             targetContentOffset.pointee.y = targetY
         }
+        onScrollEvent?(
+            .willEndDragging(velocity: velocity, targetContentOffset: targetContentOffset.pointee))
     }
 
     @objc public func scrollViewDidEndDragging(
@@ -989,9 +996,20 @@ open class HYListViewNode: ASDisplayNode, HYListViewProtocol {
         self.ignoreScrollingEvents = true
         self.ignoreScrollingEvents = false
         self.endedInteractiveDragging(self.touchesPosition)
+        onScrollEvent?(.didEndDragging(willDecelerate: decelerate))
         if !decelerate {
             self.didEndScrolling?(false)
         }
+    }
+
+    /// 将原生减速开始事件转发给列表观察者。
+    @objc public func scrollViewWillBeginDecelerating(_ scrollView: UIScrollView) {
+        onScrollEvent?(.willBeginDecelerating)
+    }
+
+    /// 将原生滚动动画结束事件转发给列表观察者。
+    @objc public func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView) {
+        onScrollEvent?(.didEndScrollingAnimation)
     }
 
     @objc public func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
@@ -1004,6 +1022,7 @@ open class HYListViewNode: ASDisplayNode, HYListViewProtocol {
         if !scrollView.isTracking {
             self.didEndScrolling?(true)
         }
+        onScrollEvent?(.didEndDecelerating)
     }
 
     fileprivate var decelerationAnimator: HYConstantDisplayLinkAnimator?
@@ -1080,7 +1099,8 @@ open class HYListViewNode: ASDisplayNode, HYListViewProtocol {
             return
         }
 
-        let deltaY = scrollView.contentOffset.y - self.lastContentOffset.y
+        let nativeOffset = scrollView.contentOffset
+        let deltaY = nativeOffset.y - self.lastContentOffset.y
 
         self.generalAccumulatedDeltaY += deltaY
         if abs(self.generalAccumulatedDeltaY) > 14.0 {
@@ -1131,8 +1151,9 @@ open class HYListViewNode: ASDisplayNode, HYListViewProtocol {
 
         self.updateVisibleContentOffset(transition: .immediate)
         self.updateVisibleItemRange()
-        self.updateItemNodesVisibilities(onlyPositive: false)
+        self.updateItemNodesVisibilities(onlyPositive: false, scrolling: true)
         self.onContentsUpdated?(.immediate)
+        onScrollEvent?(.didScroll(contentOffset: nativeOffset, deltaY: deltaY))
         if userScroll { self.onUserScroll?(deltaY) }
     }
 
@@ -5564,7 +5585,7 @@ open class HYListViewNode: ASDisplayNode, HYListViewProtocol {
         }
     }
 
-    private func updateItemNodesVisibilities(onlyPositive: Bool) {
+    private func updateItemNodesVisibilities(onlyPositive: Bool, scrolling: Bool = false) {
         let insets: UIEdgeInsets = self.visualInsets ?? self.insets
         let visibilityRect = CGRect(
             origin: CGPoint(x: 0.0, y: insets.top),
@@ -5597,6 +5618,7 @@ open class HYListViewNode: ASDisplayNode, HYListViewProtocol {
                 }
             }
         }
+        onViewportUpdated?(!scrolling)
     }
 
     private func updateAccessoryNodes(

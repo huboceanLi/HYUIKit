@@ -51,11 +51,23 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
     private let makeEntries: ([Model], CGFloat) -> [Entry]
     private let makeItem: (Entry) -> HYListViewItem
     private var submitted: [Entry] = []
+    private var indices: [Model.ID: Int] = [:]
+    private var pendingReconfiguration = Set<Model.ID>()
+    private let activity = ListViewport<Model, Content>()
+    private var pageVisible = true
+    private var pendingPage: UUID?
+    private var activityNeedsUpdate = false
+    private var indexBar: ListSectionIndex?
+    private var indexEntries: [HYListIndexEntry<Model.ID>] = []
+    private var indexNeedsUpdate = false
+    private var configuredIndex: [HYListIndexEntry<Model.ID>] = []
+    private var indexFeedback = false
+    private var restorePageConfiguration: (() -> Void)?
     private var viewport = CGSize.zero
     private var hasPendingData = false
     private var needsPresentationUpdate = false
     private var pendingAnimation = false
-    private var pendingScroll: (id: Model.ID, animated: Bool, top: CGFloat?)?
+    private var pendingScroll: (id: Model.ID, animated: Bool, position: HYListViewScrollPosition?)?
 
     /// 最近一次被接受的数据快照。实际节点在下一次布局时更新。
     public private(set) var items: [Model] = []
@@ -77,6 +89,10 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
                 commit: { [weak self] source, destination, drop in
                     self?.commitReorder(from: source, to: destination, drop: drop)
                 })
+            reorderCoordinator?.onFinish = { [weak self] in
+                guard let self, !self.pendingReconfiguration.isEmpty else { return }
+                self.setNeedsLayout()
+            }
         }
     }
 
@@ -135,9 +151,16 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
         list.synchronizesFrameWithLayout = true
         list.verticalScrollIndicatorColor = .tertiaryLabel
         addSubview(list.view)
+        list.programmaticScrollChanged = { [weak self] event in
+            if case .finished(moved: true) = event {
+                self?.onScroll?(.didEndScrollingAnimation)
+            }
+        }
         list.onContentsUpdated = { [weak self] _ in
-            self?.layoutPlaceholder()
-            self?.refreshCoordinator?.updateLoadingLayout()
+            guard let self else { return }
+            self.layoutPlaceholder()
+            if self.indexBar != nil, self.headerTravel > 0 { self.layoutIndexBar() }
+            self.refreshCoordinator?.updateLoadingLayout()
         }
         if let swipeCoordinator {
             swipeCoordinator.attach(to: list.view, scrollPan: list.scroller.panGestureRecognizer)
@@ -194,16 +217,17 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
     /// - Returns: 标识重复时返回 false 并保留原快照，否则返回 true。
     @discardableResult
     public func apply(_ models: [Model], animated: Bool = false) -> Bool {
-        var identifiers = Set<Model.ID>()
-        identifiers.reserveCapacity(models.count)
-        for model in models {
-            guard identifiers.insert(model.id).inserted else { return false }
+        var positions = [Model.ID: Int](minimumCapacity: models.count)
+        for (index, model) in models.enumerated() {
+            guard positions.updateValue(index, forKey: model.id) == nil else { return false }
         }
         reorderCoordinator?.cancel()
         if let refreshCoordinator, !refreshCoordinator.isCommitting {
             refreshCoordinator.stopGesture()
             if refreshCoordinator.current != nil && items != models { cancelLoading() }
         }
+        indices = positions
+        indexNeedsUpdate = true
         items = models
         skeletonView = nil
         hasSnapshot = true
@@ -225,9 +249,15 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
         setNeedsLayout()
     }
 
+    /// 隐藏列表时暂停可见行和预取，重新显示时按当前视口恢复。
+    public override var isHidden: Bool {
+        didSet { if oldValue != isHidden { updateActivity(force: true) } }
+    }
+
     /// 列表离开窗口后取消排序和加载，停止边缘滚动。
     public override func didMoveToWindow() {
         super.didMoveToWindow()
+        updateActivity(force: true)
         if window == nil {
             reorderCoordinator?.cancel()
             cancelLoading()
@@ -258,6 +288,9 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
         super.layoutSubviews()
         guard bounds.width > 0, bounds.height > 0 else {
             displayedPlaceholder?.bounds.size = .zero
+            indexBar?.isHidden = true
+            activity.clear()
+            activityNeedsUpdate = true
             refreshCoordinator?.stopGesture()
             reorderCoordinator?.cancel()
             return
@@ -269,35 +302,44 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
             prepareHeader(travel: header.travel, offset: header.offset)
         }
         layoutRefresh()
+        layoutIndexBar()
+        updateActivityIfNeeded()
         // 先保留骨架，等真实行安装完成才淡出。空快照即使没有事务也要切换占位视图。
         let outgoing = items.isEmpty ? nil : displayedPlaceholder as? ListSkeletonView
         if outgoing == nil { updatePlaceholder() }
         let size = listHost?.bounds.size ?? bounds.size
         if size != viewport { refreshCoordinator?.stopGesture() }
-        guard
-            size != viewport || hasPendingData || pendingScroll != nil || pendingHeaderOffset != nil
-        else { return }
-        reorderCoordinator?.cancel()
+        if size != viewport || hasPendingData || pendingScroll != nil || pendingHeaderOffset != nil
+        {
+            reorderCoordinator?.cancel()
+        } else {
+            // 资源到达不能打断拖动。等落点提交后，再按 ID 查找行的新位置。
+            guard !pendingReconfiguration.isEmpty, reorderCoordinator?.isMoving != true else {
+                return
+            }
+        }
+        if !hasPendingData {
+            hasPendingData = pendingReconfiguration.contains(where: isPinnedHeaderID)
+        }
         let snapshot = hasPendingData ? makeEntries(items, headerTravel) : submitted
-        let changes =
-            hasPendingData
-            ? ListChanges(from: submitted, to: snapshot, reconfigureAll: needsPresentationUpdate)
-            : ListChanges()
+        let changes = changesForLayout(snapshot)
+        pendingReconfiguration.removeAll(keepingCapacity: true)
         let resize = viewport != size
         let motion = UIView.areAnimationsEnabled && !UIAccessibility.isReduceMotionEnabled
         var target = pendingScroll.flatMap { request -> HYListViewScrollToItem? in
-            guard let index = snapshot.firstIndex(where: { $0.id == .some(request.id) }) else {
+            guard let row = indices[request.id] else {
                 return nil
             }
+            let index = row + (snapshot.count - items.count)
             let firstVisible = list.displayedItemRange.visibleRange?.firstIndex ?? 0
-            var topOffset = request.top ?? 0
-            if request.top == nil, case .row(_, let header?) = snapshot[index],
+            var position = request.position ?? .top(0)
+            if request.position == nil, case .row(_, let header?) = snapshot[index],
                 header.model.id != request.id
             {
-                topOffset = header.measuredHeight(for: size.width)
+                position = .top(header.measuredHeight(for: size.width))
             }
             return HYListViewScrollToItem(
-                index: index, position: .top(topOffset), animated: motion && request.animated,
+                index: index, position: position, animated: motion && request.animated,
                 curve: .standard(duration: 0.3), directionHint: index > firstVisible ? .down : .up
             )
         }
@@ -320,7 +362,9 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
         hasPendingData = false
         needsPresentationUpdate = false
         pendingAnimation = false
+        let page = pendingPage
         guard resize || !changes.isEmpty || target != nil else {
+            finishPageBinding(page)
             dismissSkeleton(outgoing)
             return
         }
@@ -349,6 +393,7 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
             updateOpaqueState: nil,
             completion: { [weak self, weak outgoing] _ in
                 guard let self else { return }
+                self.finishPageBinding(page)
                 self.dismissSkeleton(outgoing)
                 // 清空长列表时丢弃虚拟滚动区的旧坐标，重复提交空快照则保留当前拉动进度。
                 if clearedRows, self.submitted.isEmpty, self.list.scroller.contentOffset != .zero {
@@ -358,6 +403,255 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
                 self.layoutPlaceholder()
             }
         )
+    }
+}
+
+// MARK: - 可见性和滚动
+
+extension HYListView {
+    /// 内容完成绑定并进入列表可见区时调用。节点预加载不触发，同一视图刷新同一 ID 不重复通知。
+    public var onWillDisplay: ((Content, Model) -> Void)? {
+        get { activity.willDisplay }
+        set {
+            activity.willDisplay = newValue
+            requestActivityUpdate()
+        }
+    }
+
+    /// 行移出可见区、被替换、所在分段离屏或列表离窗时调用，适合暂停播放或动画。
+    public var onDidEndDisplaying: ((Content, Model) -> Void)? {
+        get { activity.didEndDisplaying }
+        set {
+            activity.didEndDisplaying = newValue
+            requestActivityUpdate()
+        }
+    }
+
+    /// 数据预取，默认关闭。更换配置或设为 nil 时取消旧配置的预取。
+    public var prefetch: HYListPrefetch<Model>? {
+        get { activity.prefetch }
+        set {
+            activity.prefetch = newValue
+            requestActivityUpdate()
+        }
+    }
+
+    /// 观察原生滚动，不接管内部 UIScrollView 的代理或修改回弹目标。
+    public var onScroll: ((HYListScrollEvent) -> Void)? {
+        get { list.onScrollEvent }
+        set { list.onScrollEvent = newValue }
+    }
+
+    private func requestActivityUpdate() {
+        if activity.enabled {
+            list.onViewportUpdated = { [weak self] force in self?.updateActivity(force: force) }
+        } else {
+            list.onViewportUpdated = nil
+        }
+        activityNeedsUpdate = true
+        setNeedsLayout()
+    }
+
+    private func updateActivityIfNeeded() {
+        guard activityNeedsUpdate else { return }
+        activityNeedsUpdate = false
+        updateActivity(force: true)
+    }
+
+    private func updateActivity(force: Bool) {
+        guard activity.enabled, pageVisible, pendingPage == nil, window != nil, !isHidden,
+            !bounds.isEmpty
+        else {
+            if force { activity.clear() }
+            return
+        }
+        activity.update(list, force: force)
+    }
+
+    // 快速切页时，同一个实例可能还有上一分类的事务排队。等本次换绑提交完成再派发。
+    private func finishPageBinding(_ page: UUID?) {
+        guard let page, pendingPage == page else { return }
+        pendingPage = nil
+        updateActivity(force: true)
+    }
+
+    func setPageVisible(_ visible: Bool) {
+        guard pageVisible != visible else { return }
+        pageVisible = visible
+        updateActivity(force: true)
+    }
+
+    // 保留 makeList 的公共行为，避免分类专属回调和索引跟随实例被下一页复用。
+    func prepareViewportForPageBinding() {
+        if let restorePageConfiguration {
+            restorePageConfiguration()
+            return
+        }
+        restorePageConfiguration = {
+            [
+                weak self, onWillDisplay, onDidEndDisplaying, prefetch,
+                onScroll, sectionIndex, indexHapticsEnabled
+            ] in
+            self?.onWillDisplay = onWillDisplay
+            self?.onDidEndDisplaying = onDidEndDisplaying
+            self?.prefetch = prefetch
+            self?.onScroll = onScroll
+            self?.sectionIndex = sectionIndex
+            self?.indexHapticsEnabled = indexHapticsEnabled
+        }
+    }
+}
+
+// MARK: - 局部刷新和阅读位置
+
+extension HYListView {
+    /// 使用当前模型重新测量和绑定指定行，例如资源到达或外部展示状态改变。
+    /// 同一轮布局合并重复 ID，忽略无效 ID。模型本身变化时使用 apply 提交快照。
+    public func reconfigure(ids: [Model.ID]) {
+        for id in ids where indices[id] != nil { pendingReconfiguration.insert(id) }
+        if !pendingReconfiguration.isEmpty { setNeedsLayout() }
+    }
+
+    // 同组行携带同一份吸顶描述，刷新组头时需同时替换该组的描述。
+    private func isPinnedHeaderID(_ id: Model.ID) -> Bool {
+        guard let row = indices[id],
+            case .row(_, let header) = submitted[row + (submitted.count - items.count)]
+        else { return false }
+        return header?.model.id == id
+    }
+
+    private func changesForLayout(_ snapshot: [Entry]) -> ListChanges {
+        if hasPendingData {
+            return ListChanges(
+                from: submitted, to: snapshot, reconfigureAll: needsPresentationUpdate
+            ) {
+                guard case .row(let model, let header) = $0 else { return false }
+                if pendingReconfiguration.contains(model.id) { return true }
+                if let header { return pendingReconfiguration.contains(header.model.id) }
+                return false
+            }
+        }
+        // 高频状态更新按 ID 直接寻址，不遍历快照，也不为离屏行创建视图。
+        var changes = ListChanges()
+        let space = submitted.count - items.count
+        for row in pendingReconfiguration.compactMap({ indices[$0] }).sorted() {
+            changes.updated.append((row + space, row + space))
+        }
+        return changes
+    }
+
+    /// 记录靠近指定边缘的可见业务行。跳过页头占位、吸顶副本及被吸顶组头完全遮挡的行。
+    public func captureAnchor(at edge: HYListAnchorEdge = .top) -> HYListAnchor<Model.ID>? {
+        captureAnchor(at: edge, keeping: nil)
+    }
+
+    private func captureAnchor(at edge: HYListAnchorEdge, keeping positions: [Model.ID: Int]?)
+        -> HYListAnchor<Model.ID>?
+    {
+        let items = list.viewportItems
+        let height = list.visibleSize.height
+        var top: CGFloat = 0
+        list.forEachItemHeaderNode { node in
+            if node.frame.minY <= 0 { top = max(top, node.frame.maxY) }
+        }
+        var result: HYListAnchor<Model.ID>?
+        list.enumerateItemNodes { node in
+            guard let node = node as? HYListViewItemNode, let index = node.index,
+                items.indices.contains(index),
+                let row = items[index] as? HostedListItem<Model, Content>,
+                positions == nil || positions?[row.model.id] != nil
+            else { return true }
+            let frame = node.apparentFrame
+            guard frame.maxY > top, frame.minY < height else { return true }
+            result = .init(
+                id: row.model.id, edge: edge,
+                offset: edge == .top ? frame.minY : frame.maxY - height)
+            return edge == .bottom
+        }
+        return result
+    }
+
+    /// 将锚点恢复到下一次布局。ID 已失效时返回 false，靠近内容边缘时由列表限制滚动范围。
+    @discardableResult
+    public func restoreAnchor(_ anchor: HYListAnchor<Model.ID>, animated: Bool = false) -> Bool {
+        guard indices[anchor.id] != nil else { return false }
+        refreshCoordinator?.beginNewScroll()
+        let position: HYListViewScrollPosition =
+            anchor.edge == .top
+            ? .top(anchor.offset) : .bottom(anchor.offset)
+        pendingScroll = (anchor.id, animated, position)
+        pendingHeaderOffset = nil
+        setNeedsLayout()
+        return true
+    }
+
+    /// 更新数据时保留指定边缘的阅读位置。锚点行被删除则改用该侧最近的仍存续可见行。
+    @discardableResult
+    public func apply(_ models: [Model], preserving edge: HYListAnchorEdge, animated: Bool = false)
+        -> Bool
+    {
+        guard apply(models, animated: animated) else { return false }
+        if let anchor = captureAnchor(at: edge, keeping: indices) {
+            restoreAnchor(anchor)
+        }
+        return true
+    }
+}
+
+// MARK: - 侧边索引
+
+extension HYListView {
+    /// 自定义侧边索引，按传入顺序排列。默认空数组关闭，索引覆盖列表尾侧最多 32 点。
+    public var sectionIndex: [HYListIndexEntry<Model.ID>] {
+        get { configuredIndex }
+        set {
+            guard configuredIndex != newValue else { return }
+            configuredIndex = newValue
+            indexNeedsUpdate = true
+            setNeedsLayout()
+        }
+    }
+
+    /// 滑动到另一个索引时是否请求系统选择反馈，默认关闭。
+    public var indexHapticsEnabled: Bool {
+        get { indexFeedback }
+        set {
+            indexFeedback = newValue
+            indexBar?.hapticsEnabled = newValue
+        }
+    }
+
+    private func layoutIndexBar() {
+        if indexNeedsUpdate {
+            indexNeedsUpdate = false
+            if configuredIndex.isEmpty && indexBar == nil { return }
+            let previous = indexEntries
+            indexEntries = configuredIndex.filter { !$0.title.isEmpty && indices[$0.id] != nil }
+            if indexEntries.isEmpty {
+                indexBar?.removeFromSuperview()
+                indexBar = nil
+                return
+            }
+            let bar = indexBar ?? ListSectionIndex()
+            if indexBar == nil {
+                indexBar = bar
+                bar.hapticsEnabled = indexFeedback
+                bar.onSelect = { [weak self] index in
+                    guard let self, self.indexEntries.indices.contains(index) else { return }
+                    self.scrollToItem(id: self.indexEntries[index].id, animated: false)
+                }
+                addSubview(bar)
+            }
+            if previous != indexEntries { bar.configure(indexEntries.map(\.title)) }
+        }
+        guard let indexBar else { return }
+        let insets = safeAreaInsets
+        let top = max(insets.top, (listHost?.frame.minY ?? 0) + remainingHeaderHeight)
+        indexBar.layout(
+            in: CGRect(
+                x: insets.left, y: top,
+                width: max(0, bounds.width - insets.left - insets.right),
+                height: max(0, bounds.height - top - insets.bottom)))
     }
 }
 
@@ -640,6 +934,7 @@ extension HYListView {
         }
         let model = items.remove(at: start)
         items.insert(model, at: end)
+        for row in min(start, end)...max(start, end) { indices[items[row].id] = row }
         submitted.remove(at: source)
         // 新位置前一行携带目标组的吸顶描述，包括目标组只有组头的情况。
         var header: HostedListHeader<Model, Content>?
@@ -711,6 +1006,9 @@ extension HYListView {
         closeSwipeActions(animated: false)
         pendingScroll = nil
         pendingHeaderOffset = nil
+        pendingReconfiguration.removeAll()
+        pendingPage = UUID()
+        needsPresentationUpdate = true
         guard apply(models) else {
             apply([])
             return
@@ -723,8 +1021,8 @@ extension HYListView {
     }
 
     func restoreReadingPosition(_ position: ReadingPosition) {
-        if items.contains(where: { $0.id == position.id }) {
-            pendingScroll = (position.id, false, min(0, position.top))
+        if indices[position.id] != nil {
+            pendingScroll = (position.id, false, .top(min(0, position.top)))
         } else {
             pendingHeaderOffset = headerTravel
         }
@@ -770,7 +1068,7 @@ extension HYListView {
         list.minimumScrollDistance = travel
         hasPendingData = true
         if let anchor, pendingScroll == nil {
-            pendingScroll = (anchor.id, false, min(0, anchor.top))
+            pendingScroll = (anchor.id, false, .top(min(0, anchor.top)))
         } else if !wasDeep || offset < travel {
             pendingHeaderOffset = offset
         }

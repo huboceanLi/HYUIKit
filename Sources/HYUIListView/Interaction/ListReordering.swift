@@ -171,6 +171,8 @@ final class ListReorderCoordinator: NSObject, UIGestureRecognizerDelegate {
     private let selection: UISelectionFeedbackGenerator?
     private let press = UILongPressGestureRecognizer()
     private var gap: ListReorderGap?
+    var isMoving: Bool { gap != nil }
+    var onFinish: (() -> Void)?
     private var preview: UIView?
     private var grabOffset: CGFloat = 0
     private var scrollLink: HYSharedDisplayLinkDriver.Link?
@@ -413,6 +415,7 @@ final class ListReorderCoordinator: NSObject, UIGestureRecognizerDelegate {
         stopScrolling()
         guard let list, let gap, let preview else { return }
         self.gap = nil
+        defer { onFinish?() }
         self.preview = nil
         preview.removeFromSuperview()
         list.forEachItemNode { node in

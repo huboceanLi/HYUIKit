@@ -44,6 +44,80 @@ list.apply([Entry(id: 1, title: "第一篇"), Entry(id: 2, title: "第二篇")])
 - `apply(_:animated:)` 接收完整快照。同一轮布局前只提交最后一份有效数据。ID 必须稳定且唯一，重复时返回 false 并保留原快照。推荐值类型，等值比较应覆盖影响显示及高度的字段，包括样式。
 - `items` 是最近接受的快照。调用 `scrollToItem(id:animated:)` 时可直接提供刚插入的 ID。目标在布局前被筛掉时忽略请求。若已开启减弱动态效果，列表跳过增删和定位动画。
 
+## 行可见性与资源预取
+
+[索引通讯录](../Example/App/IndexedListGallery.swift) 展示了可见行计数、头像预取、取消和局部刷新。以下例子沿用上面的 `Entry` 和 `list`。所有回调都在主线程执行，列表会持有闭包，业务访问控制器时应弱引用。
+
+```swift
+list.onWillDisplay = { label, entry in
+    // 视图已经绑定。开始播放动画，或接管这个 ID 的可见资源请求。
+}
+list.onDidEndDisplaying = { label, entry in
+    // 停止播放，释放可见行持有的资源。
+}
+list.prefetch = .init(rows: 6, start: { entries in
+    // 按 ID 启动异步预取，避免在此同步解码或读文件。
+}, cancel: { entries in
+    // 只取消预取任务，保留可见行仍在使用的请求。
+})
+```
+
+- `configure` 可以在屏外执行。生命周期以挂入窗口的列表视口为准，行与视口有正面积交集才开始展示。吸顶组头按实际组头视图通知，内部页头占位不通知。同一 ID 和同一个视图重新绑定不会重复开始展示。
+- 预取默认关闭。配置后在上下两侧各取指定数量的行位置，跳过吸顶组头和页头占位。只预取已提交的模型。下一页数据使用 `loadMorePreloadDistance`。
+- 变为可见时先通知展示，再撤销对应预取。移出预取范围、同一 ID 的模型变化、替换配置或设为 `nil` 都会撤销旧任务。业务应按 ID 和资源版本核对异步结果，避免晚回调覆盖已复用的视图。
+- 列表隐藏、离窗及分段页滚出横向视口时结束展示并取消预取。返回可见区域时重新计算。需要按分类配置时使用 `onPageBind`，跨分类复用会恢复 `makeList` 的公共配置。
+
+## 按 ID 局部刷新
+
+```swift
+list.reconfigure(ids: [1, 3])
+```
+
+头像到达、收藏状态或外部行高变化后可按 ID 重测及绑定。普通行直接查找位置，不构建全量差异。尚未加载的行等进入加载范围时再绑定。同一轮布局内重复 ID 合并，已删除或未知 ID 被忽略。更新吸顶组头时同时替换该组共享的组头描述。拖动排序期间收到的局部更新会等拖动结束后再定位。模型本身发生变化时仍用 `apply` 更新快照。
+
+## 字母索引栏
+
+```swift
+list.sectionIndex = [.init("A", id: 1), .init("B", id: 20), .init("#", id: 80)]
+list.indexHapticsEnabled = true
+```
+
+每个标题指向稳定的业务行 ID，可以指向吸顶组头。顺序由调用方决定，空标题和已失效的目标会跳过。设为空数组关闭。索引覆盖安全区尾侧最多 32 点，业务应给尾侧按钮留出空间。支持点击、连续拖动和 VoiceOver 调整，RTL 时移到左侧。键盘聚焦后用上下方向键切换，回车或空格定位当前项。高度不足时会减少显示的标题，拖动仍可定位全部条目。触觉反馈默认关闭。
+
+## 阅读位置锚定
+
+```swift
+let bookmark = list.captureAnchor()
+list.apply(updatedEntries, preserving: .top)
+// 也可在另一轮更新或重新创建列表后恢复。
+if let bookmark {
+    list.restoreAnchor(bookmark, animated: true)
+}
+```
+
+- `preserving: .top` 适合顶部插入历史记录，`.bottom` 保留末个可见行的下边缘。锚点行被删除时，从同侧寻找下一条仍在新快照中的可见行。没有可保留的行时采用普通快照更新。
+- `HYListAnchor` 保存行 ID、边缘和相对该边缘的点数，向下为正。保留部分露出的行，跳过页头占位及被吸顶组头完全挡住的行。显式恢复时目标 ID 不存在返回 `false`，内容不足以对齐时由列表限制位置。
+
+## 原生滚动事件
+
+```swift
+list.onScroll = { event in
+    switch event {
+    case .didScroll(_, let deltaY):
+        // 用 deltaY 驱动工具栏等联动，避免在每帧进行重计算。
+        print(deltaY)
+    case .didEndDragging(let decelerate):
+        if !decelerate { print("已停止") }
+    case .didEndDecelerating, .didEndScrollingAnimation:
+        print("已停止")
+    default:
+        break
+    }
+}
+```
+
+`onScroll` 还提供 `willBeginDragging`、`willEndDragging` 和 `willBeginDecelerating`。松手事件包含速度与最终回弹目标，观察者无需替换内部滚动代理。原生滚动的 `contentOffset` 在长列表中可能重新定基，跨快照保存位置请用锚点。列表定位动画由节点执行，可收到结束事件，不保证逐帧产生原生滚动回调。
+
 ## 首屏骨架
 
 配置一次 `skeleton`，首屏请求开始时调用 `showSkeleton()`。列表接受 `apply` 后自动结束占位，真实行安装后骨架淡出，空结果直接切换到 `emptyView`。示例沿用上面的 `Entry` 类型，`fetchEntries` 由业务提供。

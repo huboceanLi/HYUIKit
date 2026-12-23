@@ -72,8 +72,8 @@ final class Catalog: GalleryPage {
         section(
             "列表组件",
             [
-                listPage, groupedPage, swipePage, refreshPage, reorderPage, groupedReorderPage,
-                segmentedPage, profilePage,
+                listPage, indexedContactsPage(), groupedPage, swipePage, refreshPage,
+                reorderPage, groupedReorderPage, segmentedPage, profilePage,
             ], gap: 2)
         #endif
         section("基础组件", [

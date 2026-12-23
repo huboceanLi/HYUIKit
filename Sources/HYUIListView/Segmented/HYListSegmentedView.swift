@@ -321,7 +321,11 @@ public final class HYListSegmentedView<
         for page in range {
             display(page, entering: previous?.contains(page) != true)
         }
-        for (id, list) in pages { list.accessibilityElementsHidden = !isVisible(id) }
+        for (id, list) in pages {
+            let showing = isVisible(id)
+            list.accessibilityElementsHidden = !showing
+            list.setPageVisible(showing)
+        }
     }
 
     private func display(_ page: Int, entering: Bool) {
@@ -367,12 +371,14 @@ public final class HYListSegmentedView<
                 self?.updateHeader(from: list, offset: offset)
             }
         }
+        list.setPageVisible(false)
         pages[id] = list
         list.frame = pageFrame(page)
         list.prepareHeader(travel: header?.travel ?? 0, offset: header?.offset ?? 0)
         let anchor = positions.removeValue(forKey: id)
         list.replacePage(with: items(segment), restoring: anchor)
         if let onPageBind {
+            list.prepareViewportForPageBinding()
             list.preparePlaceholdersForPageBinding()
             list.pullToRefresh = nil
             list.loadMore = nil
