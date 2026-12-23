@@ -1,6 +1,6 @@
 # HYUIKit 0.2.0 · 总库、独立组件及统一设计配置
 
-iPhone、iPad 和 Mac Catalyst 共用一份 UIKit 源码。部署基线为 iOS / Catalyst 15。组件库与 HYGallery 统一使用 CocoaPods，ListView、MediaPicker、Storage 和 TransitionKit 按需选装。本地开发时将 HYUIKit 与宿主项目放在同级目录。
+iPhone、iPad 和 Mac Catalyst 共用一份 UIKit 源码。部署基线为 iOS / Catalyst 15。组件库与 HYGallery 统一使用 CocoaPods，ListView、ImageEditor、MediaPicker、Storage 和 TransitionKit 按需选装。本地开发时将 HYUIKit 与宿主项目放在同级目录。
 
 HYUIKit 采用 [Proprietary 专有许可](LICENSE)，仅限公司内部使用。
 
@@ -109,6 +109,8 @@ hyui_pods 'HYUIKit'
 # hyui_pods 'TransitionKit'             # 独立转场
 # hyui_pods 'HYUIKit/TransitionKit'     # 从总库选装
 # hyui_pods 'HYUIKit/ListView', 'HYUIKit/TransitionKit'
+# hyui_pods 'HYUIImageEditor'          # 独立编辑 UIImage，无需相册权限
+# hyui_pods 'HYUIKit/ImageEditor'      # 由总库导出图片编辑器
 # hyui_pods 'HYUIMediaPicker'          # 独立安装图片选择器
 # hyui_pods 'HYUIKit', 'HYUIKit/MediaPicker'  # 默认组件和图片选择器
 # hyui_pods 'HYUIStorage'              # 独立安装沙盒存储
@@ -242,6 +244,10 @@ source.bind(self, key: "editor") { page, snapshot, changes in
 - 语言默认决定布局方向，可用 `direction: .rightToLeft` 等显式覆盖。输入值、富文本、菜单内容和自定义视图由宿主管理。
 - 自定义列表行通过宿主绑定配置，用 `invalidatePresentation()` 更新行高和内容，见[列表接入](Docs/ListView.md)。
 
+## HYImageEditor 图片编辑器
+
+单装 `HYUIImageEditor` 或选装 `HYUIKit/ImageEditor` 可直接对 UIImage 进行裁剪、透视校正、调色、涂鸦和文字标注。独立编辑器与选图预览共用黑色画布和工具栏，编辑模式下从大图直接进入对应工具。编辑完成后返回合成图和可继续修改的草稿。示例入口为 HYGallery → 媒体组件 → HYImageEditor，详见[图片编辑接入指南](Docs/ImageEditor.md)。
+
 ## HYMediaPicker 图片选择器
 
 单装 `HYUIMediaPicker` 时导入同名模块，选装 `HYUIKit/MediaPicker` 时导入 `HYUIKit`。宿主先在 Info.plist 填写 `NSPhotoLibraryUsageDescription`，再从当前页面调用。
@@ -255,6 +261,8 @@ HYMediaPicker.show(from: self, configuration: .init(maximumCount: 9)) { result i
     print(identifiers.count)
 }
 ```
+
+选择器自动安装 HYUIImageEditor。使用 [HYMediaPicker.showEditing](Docs/ImageEditor.md#选择器内编辑) 在预览中编辑，并优先读取返回项的 `editedImage`。原有 `show` 只返回相册资源。
 
 HYGallery → 媒体组件 → HYMediaPicker 可测试单选、多选、横滑连选、缩放和预览。预选回填、有限访问、原图获取及上游许可证见[接入指南](Docs/MediaPicker.md)。
 
@@ -637,7 +645,8 @@ Toast 直接依赖 Lottie，并通过 HYUIDesign 使用 HYSwiftSignalKit。由 [
 |---|---|
 | HYUIKit | 默认导出八个 UI 子库、Design 和 UIKitExtensions |
 | TransitionKit | 可选的视图、节点、分轴和交互式转场 |
-| HYUIMediaPicker | 可选的相册图片选择器，按点选顺序回传 PHAsset |
+| HYUIImageEditor | 可独立安装的静态图片编辑器，支持原图和草稿重新编辑 |
+| HYUIMediaPicker | 相册选择器，按点选顺序返回原始资源或带编辑图的结果 |
 | HYUIStorage | 可选的沙盒存储组件，提供媒体分类、自定义路径、文件读写、空间统计及清理 |
 | UIKitExtensions | 字符串处理、图标渲染与透明度归一化、视图和矩形几何属性、安全区、窗口信息与系统栏高度 |
 | HYUIToast | 图文提示、操作和容器队列，依赖 Design 和 Lottie |
@@ -698,6 +707,6 @@ HYToast.show("完成", in: view, design: page, duration: 5)
 
 - `./Scripts/check.sh` 检查工程格式、配置合并、字段错误、主题隔离、折叠布局和提交状态。
 - `./Scripts/check-pods.sh` 使用本地 CocoaPods 检查单装、组合、总库依赖和资源归属，并复核示例锁文件。
-- `./Scripts/typecheck.sh` 按示例锁文件安装依赖，检查默认组件、图片选择器和存储模块在 iOS 和 Mac Catalyst 上的模块及示例，以及相应的 iOS 测试源码。选装的列表组件及其测试通过 HYGallery 工作区验证。
+- `./Scripts/typecheck.sh` 按示例锁文件安装依赖，检查默认组件、图片编辑器、图片选择器和存储模块在 iOS 和 Mac Catalyst 上的模块及示例，以及相应的 iOS 测试源码。选装的列表组件及其测试通过 HYGallery 工作区验证。
 
 在 HYGallery 工作区选择 iOS 模拟器并按 `⌘U`，即可运行 `HYUIKitTests` 中的[设计测试](Tests/HYDesignTests/DesignTests.swift)、[Badge 测试](Tests/HYUIBadgeTests/BadgeTests.swift)、[Button 测试](Tests/HYUIButtonTests/ButtonTests.swift)、[Input 测试](Tests/HYUIInputTests/InputTests.swift)、[Navigation 测试](Tests/HYUINavigationTests/NavigationTests.swift)、[Keyboard 测试](Tests/HYUIKeyboardTests/KeyboardTests.swift)、[Alert 测试](Tests/HYUIAlertTests/AlertTests.swift)、[Sheet 测试](Tests/HYUISheetTests/SheetTests.swift)、[列表测试](Tests/HYUIListViewTests) 和 [Toast 测试](Tests/HYUIToastTests/ToastTests.swift)。最终仍需在运行环境确认资源查找、转场、辅助功能、横竖屏和多窗口效果。

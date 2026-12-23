@@ -1,5 +1,6 @@
 import XCTest
 import UIKit
+import HYUIDesign
 @testable import HYUIMediaPicker
 
 final class MediaPickerTests: XCTestCase {
@@ -55,6 +56,29 @@ final class MediaPickerTests: XCTestCase {
         }
         XCTAssertEqual(calls, 1)
         XCTAssertNil(host.presentedViewController)
+    }
+
+    @MainActor
+    func testEditingPresentationAndSelectionLimit() {
+        var calls = 0
+        HYMediaPicker.showEditing(from: UIViewController()) { result in
+            calls += 1
+            guard case .unavailable = result else { return XCTFail("Expected unavailable") }
+        }
+        XCTAssertEqual(calls, 1)
+        let source = HYDesignContext()
+        let edits = PickerEdits(previous: [], maximumPixelSize: 10000)
+        XCTAssertEqual(edits.limit, 4096)
+        let page = PickerController(configuration: .init(maximumCount: 2), source: source, edits: edits)
+        page.loadViewIfNeeded()
+        page.choose("one", selected: true)
+        page.choose("two", selected: true)
+        XCTAssertTrue(page.mayEdit("two"))
+        XCTAssertFalse(page.mayEdit("three"))
+        page.stop()
+        XCTAssertFalse(page.mayEdit("one"))
+        let plain = PickerController(configuration: .init(), source: source)
+        XCTAssertFalse(plain.canEdit)
     }
 
     @MainActor

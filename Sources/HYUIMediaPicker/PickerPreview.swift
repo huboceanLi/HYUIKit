@@ -1,6 +1,7 @@
 import UIKit
 import Photos
 import HYUIDesign
+@_spi(HYMedia) import HYUIImageEditor
 
 private final class PreviewLayout: UICollectionViewFlowLayout {
     override var flipsHorizontallyInOppositeLayoutDirection: Bool { true }
@@ -10,9 +11,16 @@ final class PickerPreview: UIViewController, UICollectionViewDataSource, UIColle
     private weak var owner: PickerController?
     private var photos: PickerPhotos
     private var index: Int
+    var currentID: String? { index < photos.count ? photos[index].localIdentifier : nil }
     private let layout = PreviewLayout()
     private lazy var pages = UICollectionView(frame: .zero, collectionViewLayout: layout)
-    private let select = UIButton(type: .system)
+    private let toolbar = MediaToolbar()
+    private let counter = UILabel()
+    private let numberBadge = UILabel()
+    private var limitMessage: String?
+    private let request = EditorImageRequest()
+    private let progress = UIActivityIndicatorView(style: .medium)
+    private let select = UIButton(type: .custom)
 
     init(owner: PickerController, photos: PickerPhotos, index: Int) {
         self.owner = owner
@@ -37,34 +45,69 @@ final class PickerPreview: UIViewController, UICollectionViewDataSource, UIColle
         pages.dataSource = self
         select.addTarget(self, action: #selector(toggle), for: .touchUpInside)
         select.accessibilityIdentifier = "hy.picker.preview.select"
-        let area = HYContentArea(in: view)
-        view.addSubview(pages)
-        view.addSubview(select)
-        select.translatesAutoresizingMaskIntoConstraints = false
-        pages.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([
-            pages.topAnchor.constraint(equalTo: area.topAnchor),
-            pages.leadingAnchor.constraint(equalTo: area.leadingAnchor),
-            pages.trailingAnchor.constraint(equalTo: area.trailingAnchor),
-            pages.bottomAnchor.constraint(equalTo: select.topAnchor),
-            select.leadingAnchor.constraint(equalTo: area.leadingAnchor),
-            select.trailingAnchor.constraint(equalTo: area.trailingAnchor),
-            select.heightAnchor.constraint(greaterThanOrEqualToConstant: 48),
-            select.bottomAnchor.constraint(equalTo: area.bottomAnchor)
-        ])
-        navigationItem.rightBarButtonItem = UIBarButtonItem(title: nil, style: .done, target: self, action: #selector(finish))
+        view.backgroundColor = .black
+        view.overrideUserInterfaceStyle = .dark
+        counter.textAlignment = .center
+        counter.textColor = .white
+        counter.adjustsFontSizeToFitWidth = true
+        counter.layer.shadowOpacity = 0.9
+        counter.layer.shadowRadius = 3
+        counter.layer.shadowOffset = .zero
+        select.addSubview(numberBadge)
+        numberBadge.textAlignment = .center
+        numberBadge.textColor = .white
+        numberBadge.layer.cornerRadius = 15
+        numberBadge.layer.borderWidth = 2
+        numberBadge.layer.borderColor = UIColor.white.cgColor
+        numberBadge.clipsToBounds = true
+        numberBadge.adjustsFontSizeToFitWidth = true
+        progress.color = .white
+        toolbar.onClose = { [weak self] in
+            guard let self else { return }
+            if self.request.active { self.stopRequest() }
+            else { self.navigationController?.popViewController(animated: true) }
+        }
+        toolbar.onDone = { [weak self] in self?.owner?.done() }
+        toolbar.onTool = { [weak self] in self?.startEdit($0) }
+        for item in [pages, counter, select, toolbar, progress] { view.addSubview(item) }
         owner?.source.bind(self, key: "preview") { page, snapshot, changes in
-            snapshot.apply(to: page.view)
-            page.view.backgroundColor = snapshot.design.color(.background)
-            page.select.titleLabel?.font = snapshot.design.font(HYFont.f17.semibold)
-            page.navigationItem.rightBarButtonItem?.title = snapshot.text("hy.action.done")
+            page.view.semanticContentAttribute = snapshot.localization.semantic
+            page.counter.font = snapshot.design.font(HYFont.f15.semibold)
+            page.numberBadge.font = snapshot.design.font(HYFont.f15.semibold)
+            page.toolbar.overview(snapshot, back: !page.request.active, editable: page.owner?.edits != nil && !page.request.active)
+            page.view.setNeedsLayout()
             page.updateActions()
             if changes.contains(.direction) { page.moveToCurrent() }
         }
     }
 
+    override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        navigationController?.setNavigationBarHidden(true, animated: animated)
+    }
+
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        let area = HYViewport.resolve(in: view).frame
+        let rtl = view.effectiveUserInterfaceLayoutDirection == .rightToLeft
+        toolbar.vertical = area.width > area.height * 1.25 && area.width > 540
+        var frame = area
+        if toolbar.vertical {
+            toolbar.frame = CGRect(x: rtl ? area.minX : area.maxX - 54, y: area.minY, width: 54, height: area.height)
+            frame.size.width -= 60
+            if rtl { frame.origin.x += 60 }
+        } else {
+            let width = min(540, area.width)
+            toolbar.frame = CGRect(x: area.midX - width / 2, y: area.maxY - 49, width: width, height: 49)
+            frame.size.height = max(0, area.height - 55)
+        }
+        pages.frame = frame
+        select.frame = CGRect(x: rtl ? frame.minX + 8 : frame.maxX - 52, y: frame.minY, width: 44, height: 44)
+        numberBadge.frame = select.bounds.insetBy(dx: 7, dy: 7)
+        counter.frame = CGRect(x: frame.minX + 54, y: frame.minY, width: max(0, frame.width - 108), height: 44)
+        progress.center = CGPoint(x: pages.frame.midX, y: pages.frame.midY)
         if !pages.bounds.isEmpty, layout.itemSize != pages.bounds.size {
             layout.itemSize = pages.bounds.size
             moveToCurrent()
@@ -78,6 +121,7 @@ final class PickerPreview: UIViewController, UICollectionViewDataSource, UIColle
     }
 
     func refreshLibrary(_ library: PickerLibrary) {
+        if request.active { stopRequest() }
         guard index < photos.count else { return }
         let current = photos[index]
         switch photos {
@@ -102,11 +146,82 @@ final class PickerPreview: UIViewController, UICollectionViewDataSource, UIColle
         guard let owner, index < photos.count else { return }
         let number = owner.selection.number(photos[index].localIdentifier)
         let snapshot = owner.source.snapshot
-        title = "\(index + 1) / \(photos.count)"
-        navigationItem.rightBarButtonItem?.isEnabled = owner.canFinish
-        let label = snapshot.text(number == nil ? "hy.picker.select" : "hy.picker.deselect")
-        select.setTitle(label + (number.map { "  ·  \($0)" } ?? ""), for: .normal)
+        counter.text = limitMessage ?? "\(index + 1) / \(photos.count)"
+        if toolbarLoading != request.active {
+            toolbarLoading = request.active
+            toolbar.overview(snapshot, back: !toolbarLoading, editable: owner.edits != nil && !toolbarLoading)
+        }
+        select.isEnabled = !request.active
+        pages.isUserInteractionEnabled = !request.active
+        toolbar.canFinish = owner.canFinish && !request.active
+        numberBadge.text = number.map { String($0) }
+        numberBadge.backgroundColor = number == nil ? UIColor.black.withAlphaComponent(0.3) : .systemBlue
+        select.accessibilityLabel = snapshot.text(number == nil ? "hy.picker.select" : "hy.picker.deselect")
+        select.accessibilityValue = numberBadge.text
         select.accessibilityTraits = number == nil ? [.button] : [.button, .selected]
+    }
+
+    private var toolbarLoading = false
+
+    func showLimit(_ message: String?) {
+        limitMessage = message
+        updateActions()
+    }
+
+    func reloadImages() {
+        pages.reloadData()
+        moveToCurrent()
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        if request.active { stopRequest() }
+    }
+
+    private func stopRequest() {
+        request.cancel()
+        progress.stopAnimating()
+        updateActions()
+    }
+
+    private func startEdit(_ entry: HYImageEditor.Entry) {
+        if request.active { stopRequest(); return }
+        guard let owner, let edits = owner.edits, !pages.isDragging, !pages.isDecelerating,
+              index < photos.count, presentedViewController == nil else { return }
+        let asset = photos[index]
+        let id = asset.localIdentifier
+        guard owner.mayEdit(id) else { return }
+        progress.startAnimating()
+        request.load(asset, limit: edits.limit) { [weak self, weak owner] image in
+            guard let self, let owner else { return }
+            self.stopRequest()
+            guard self.viewIfLoaded?.window != nil, self.index < self.photos.count,
+                  self.photos[self.index].localIdentifier == id, owner.canEdit else { return }
+            guard let image else { self.showLoadError(entry); return }
+            HYImageEditor.show(image, from: self, draft: edits.outputs[id]?.draft ?? .init(),
+                               maximumPixelSize: edits.limit, context: owner.source, entry: entry) { [weak self, weak owner] result in
+                guard let self, let owner, self.index < self.photos.count,
+                      self.photos[self.index].localIdentifier == id else { return }
+                switch result {
+                case .cancelled: break
+                case .unavailable: self.showLoadError(entry)
+                case let .finished(output):
+                    owner.accept(output, for: id)
+                    self.reloadImages()
+                }
+            }
+        }
+        updateActions()
+    }
+
+    private func showLoadError(_ entry: HYImageEditor.Entry) {
+        guard let snapshot = owner?.source.snapshot, presentedViewController == nil else { return }
+        let alert = UIAlertController(title: snapshot.text("hy.picker.loadError"), message: nil, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: snapshot.text("hy.action.cancel"), style: .cancel))
+        alert.addAction(UIAlertAction(title: snapshot.text("hy.action.retry"), style: .default) { [weak self] _ in
+            self?.startEdit(entry)
+        })
+        present(alert, animated: true)
     }
 
     @objc private func toggle() {
@@ -115,13 +230,14 @@ final class PickerPreview: UIViewController, UICollectionViewDataSource, UIColle
         owner.choose(id, selected: owner.selection.number(id) == nil)
     }
 
-    @objc private func finish() { owner?.done() }
-
     func collectionView(_ collectionView: UICollectionView, numberOfItemsInSection section: Int) -> Int { photos.count }
 
     func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
         let cell = pages.dequeueReusableCell(withReuseIdentifier: "preview", for: indexPath) as! PreviewCell
-        if let owner { cell.display(photos[indexPath.item], source: owner.source) }
+        if let owner {
+            let asset = photos[indexPath.item]
+            cell.display(asset, editedImage: owner.edits?.outputs[asset.localIdentifier]?.image, source: owner.source)
+        }
         return cell
     }
 
@@ -181,14 +297,20 @@ private final class PreviewCell: UICollectionViewCell, UIScrollViewDelegate {
         retry.frame = CGRect(x: bounds.width / 4, y: bounds.midY - 24, width: bounds.width / 2, height: 48)
     }
 
-    func display(_ asset: PHAsset, source: HYDesignContext) {
+    func display(_ asset: PHAsset, editedImage: UIImage?, source: HYDesignContext) {
         self.asset = asset
         source.bind(self, key: "photo") { cell, snapshot, _ in
             cell.retry.setTitle(snapshot.text("hy.action.retry"), for: .normal)
             cell.retry.titleLabel?.font = snapshot.design.font(HYFont.f15.semibold)
             cell.photo.accessibilityLabel = snapshot.text("hy.picker.photo")
         }
-        load()
+        if let editedImage {
+            photo.clear()
+            progress.isHidden = true
+            retry.isHidden = true
+            spinner.stopAnimating()
+            photo.image = editedImage
+        } else { load() }
     }
 
     @objc private func load() {

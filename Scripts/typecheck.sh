@@ -35,7 +35,7 @@ for platform in ios catalyst; do
   echo "$platform Lottie"
   checkSwift -suppress-warnings -whole-module-optimization -emit-module -module-name Lottie -emit-module-path "$out/Lottie.swiftmodule" "${lottie[@]}"
   # 按照依赖顺序生成模块接口，最后通过总库检查示例能否访问所有公开组件。
-  for module in HYUICore HYUIDesign HYUIPresentation HYUIOverlay HYUIBadge HYUIButton HYUIInput HYUIKeyboard HYUIToast HYUINavigation HYUIAlert HYUISheet UIKitExtensions HYUIStorage HYUIMediaPicker; do
+  for module in HYUICore HYUIDesign HYUIPresentation HYUIOverlay HYUIBadge HYUIButton HYUIInput HYUIKeyboard HYUIToast HYUINavigation HYUIAlert HYUISheet UIKitExtensions HYUIStorage HYUIImageEditor HYUIMediaPicker; do
     echo "$platform $module"
     checkSwift -enable-testing -emit-module -module-name "$module" -emit-module-path "$out/$module.swiftmodule" "Sources/$module/"*.swift
   done

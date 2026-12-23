@@ -1,10 +1,14 @@
 import UIKit
 import Photos
 import PhotosUI
+import HYUIImageEditor
 import HYUIDesign
 
 final class PickerController: UIViewController, PHPhotoLibraryChangeObserver {
     let source: HYDesignContext
+    let edits: PickerEdits?
+    var canEdit: Bool { edits != nil && !stopped && !loading }
+
     private(set) var selection: PickerSelection
     private var initialIDs: [String]?
     private var library: PickerLibrary?
@@ -14,19 +18,22 @@ final class PickerController: UIViewController, PHPhotoLibraryChangeObserver {
     private var stopped = false
     private var generation = 0
     private var loading = false
+    private var pendingEdit: (String, HYImageEditor.Output)?
     private var reportedLimit = false
     private let queue = DispatchQueue(label: "HYUIMediaPicker.library", qos: .userInitiated)
     private let albums = UIButton(type: .system)
     private let manage = UIButton(type: .system)
     private let review = UIButton(type: .system)
     private let status = UILabel()
+    private let empty = UIView()
     private let spinner = UIActivityIndicatorView(style: .medium)
     private let settings = UIButton(type: .system)
     private lazy var grid = PickerGrid(source: source, multiple: selection.limit > 1)
     private var snapshot: HYDesignSnapshot { source.snapshot }
     private var preview: PickerPreview? { navigationController?.topViewController as? PickerPreview }
 
-    init(configuration: HYMediaPicker.Configuration, source: HYDesignContext) {
+    init(configuration: HYMediaPicker.Configuration, source: HYDesignContext, edits: PickerEdits? = nil) {
+        self.edits = edits
         self.source = source
         selection = PickerSelection(limit: configuration.maximumCount)
         initialIDs = configuration.selectedIdentifiers
@@ -41,12 +48,18 @@ final class PickerController: UIViewController, PHPhotoLibraryChangeObserver {
 
     func stop() {
         stopped = true
+        pendingEdit = nil
         generation += 1
         NotificationCenter.default.removeObserver(self, name: UIApplication.didBecomeActiveNotification, object: nil)
         if observing {
             PHPhotoLibrary.shared().unregisterChangeObserver(self)
             observing = false
         }
+    }
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        navigationController?.setNavigationBarHidden(false, animated: animated)
     }
 
     override func viewDidLoad() {
@@ -63,32 +76,10 @@ final class PickerController: UIViewController, PHPhotoLibraryChangeObserver {
         settings.addTarget(self, action: #selector(openSettings), for: .touchUpInside)
         status.textAlignment = .center
         status.numberOfLines = 0
-        let empty = UIStackView(arrangedSubviews: [spinner, status, settings])
-        empty.axis = .vertical
-        empty.spacing = 8
-        empty.alignment = .center
-        let column = UIStackView(arrangedSubviews: [manage, grid, review])
-        column.axis = .vertical
-        let area = HYContentArea(in: view)
-        for container in [column, empty] {
-            view.addSubview(container)
-            container.translatesAutoresizingMaskIntoConstraints = false
-        }
-        for button in [review, manage, settings] {
-            let minimum = button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44)
-            minimum.priority = .defaultHigh
-            minimum.isActive = true
-            button.titleLabel?.adjustsFontSizeToFitWidth = true
-        }
-        NSLayoutConstraint.activate([
-            column.leadingAnchor.constraint(equalTo: area.leadingAnchor),
-            column.trailingAnchor.constraint(equalTo: area.trailingAnchor),
-            column.topAnchor.constraint(equalTo: area.topAnchor),
-            column.bottomAnchor.constraint(equalTo: area.bottomAnchor),
-            empty.centerXAnchor.constraint(equalTo: grid.centerXAnchor),
-            empty.centerYAnchor.constraint(equalTo: grid.centerYAnchor),
-            empty.widthAnchor.constraint(equalTo: grid.widthAnchor, constant: -32)
-        ])
+        for item in [manage, grid, review, empty] { view.addSubview(item) }
+        for item in [spinner, status, settings] { empty.addSubview(item) }
+        for button in [review, manage, settings] { button.titleLabel?.adjustsFontSizeToFitWidth = true }
+        grid.editedImage = { [weak self] id in self?.edits?.outputs[id]?.image }
         grid.number = { [weak self] id in self?.selection.number(id) }
         grid.choose = { [weak self] id, value in self?.choose(id, selected: value) }
         grid.endDrag = { [weak self] in self?.reportedLimit = false }
@@ -114,6 +105,26 @@ final class PickerController: UIViewController, PHPhotoLibraryChangeObserver {
         }
         NotificationCenter.default.addObserver(self, selector: #selector(active),
             name: UIApplication.didBecomeActiveNotification, object: nil)
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        let area = HYViewport.resolve(in: view).frame
+        let top = manage.isHidden ? 0 : max(44, manage.intrinsicContentSize.height)
+        let bottom = review.isHidden ? 0 : max(44, review.intrinsicContentSize.height)
+        manage.frame = CGRect(x: area.minX, y: area.minY, width: area.width, height: top)
+        review.frame = CGRect(x: area.minX, y: area.maxY - bottom, width: area.width, height: bottom)
+        grid.frame = CGRect(x: area.minX, y: area.minY + top, width: area.width, height: max(0, area.height - top - bottom))
+        let width = max(0, area.width - 32)
+        let indicator: CGFloat = spinner.isAnimating ? 32 : 0
+        let action = settings.isHidden ? 0 : max(44, settings.intrinsicContentSize.height)
+        let label = min(max(0, grid.frame.height - indicator - action),
+                        ceil(status.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height))
+        let height = label + indicator + action
+        empty.frame = CGRect(x: area.midX - width / 2, y: grid.frame.midY - height / 2, width: width, height: height)
+        spinner.center = CGPoint(x: width / 2, y: indicator / 2)
+        status.frame = CGRect(x: 0, y: indicator, width: width, height: label)
+        settings.frame = CGRect(x: 0, y: indicator + label, width: width, height: action)
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -145,6 +156,8 @@ final class PickerController: UIViewController, PHPhotoLibraryChangeObserver {
             loading = false
             library = nil
             selection.restore([], accessible: [])
+            pendingEdit = nil
+            edits?.keep([])
             grid.display(.selected([]), reset: true)
             navigationController?.popToRootViewController(animated: false)
             updateAlbums()
@@ -190,10 +203,18 @@ final class PickerController: UIViewController, PHPhotoLibraryChangeObserver {
                 self.library = result
                 self.albumID = result.current?.localIdentifier
                 self.selection.restore(ids, accessible: result.accessible)
+                self.edits?.keep(self.selection.ids)
                 self.grid.display(result.photos, reset: reset)
                 self.updateAlbums()
                 self.updateState()
                 self.preview?.refreshLibrary(result)
+                if let (id, output) = self.pendingEdit {
+                    self.pendingEdit = nil
+                    if self.preview?.currentID == id {
+                        self.accept(output, for: id)
+                        self.preview?.reloadImages()
+                    }
+                }
             }
         }
     }
@@ -217,7 +238,8 @@ final class PickerController: UIViewController, PHPhotoLibraryChangeObserver {
     private func updateState() {
         let empty = (library?.photos.count ?? 0) == 0
         if loading && empty { spinner.startAnimating() } else { spinner.stopAnimating() }
-        status.isHidden = !empty
+        self.empty.isHidden = !empty
+        view.setNeedsLayout()
         if loading || authorization == .notDetermined { status.text = snapshot.text("hy.status.loading") }
         else if authorization == .denied { status.text = snapshot.text("hy.picker.denied") }
         else if authorization == .restricted { status.text = snapshot.text("hy.picker.restricted") }
@@ -249,20 +271,61 @@ final class PickerController: UIViewController, PHPhotoLibraryChangeObserver {
         if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
     }
 
+    func accept(_ output: HYImageEditor.Output, for id: String) {
+        guard !stopped, let edits else { return }
+        if loading {
+            pendingEdit = (id, output)
+            return
+        }
+        if output.draft.isEdited {
+            guard selection.set(id, selected: true) else {
+                showLimit()
+                return
+            }
+            edits.outputs[id] = output
+            edits.keep(selection.ids)
+        } else {
+            edits.outputs[id] = nil
+        }
+        grid.reloadData()
+        updateState()
+    }
+
+    func mayEdit(_ id: String) -> Bool {
+        guard canEdit else { return false }
+        if selection.limit > 1 && selection.ids.count >= selection.limit && selection.number(id) == nil {
+            showLimit()
+            return false
+        }
+        return true
+    }
+
     func choose(_ id: String, selected: Bool) {
         guard !loading else { return }
         if selection.set(id, selected: selected) {
+            if let edits, !edits.outputs.isEmpty {
+                let count = edits.outputs.count
+                edits.keep(selection.ids)
+                if edits.outputs.count != count {
+                    grid.reloadData()
+                    preview?.reloadImages()
+                }
+            }
             updateState()
-        } else if !reportedLimit {
+        } else { showLimit() }
+    }
+
+    private func showLimit() {
+        if !reportedLimit {
             reportedLimit = true
             let text = snapshot.text("hy.picker.limit") + " \(selection.limit)"
             UIAccessibility.post(notification: .announcement, argument: text)
             UINotificationFeedbackGenerator().notificationOccurred(.warning)
-            (preview?.navigationItem ?? navigationItem).prompt = text
+            if let preview { preview.showLimit(text) } else { navigationItem.prompt = text }
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
                 self?.reportedLimit = false
                 self?.navigationItem.prompt = nil
-                self?.preview?.navigationItem.prompt = nil
+                self?.preview?.showLimit(nil)
             }
         }
     }

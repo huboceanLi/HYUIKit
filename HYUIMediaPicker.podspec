@@ -14,4 +14,5 @@ Pod::Spec.new do |s|
   s.preserve_paths = 'Sources/HYUIMediaPicker/Licenses/*'
   s.frameworks = 'UIKit', 'Photos', 'PhotosUI'
   s.dependency 'HYUIDesign', s.version.to_s
+  s.dependency 'HYUIImageEditor', s.version.to_s
 end

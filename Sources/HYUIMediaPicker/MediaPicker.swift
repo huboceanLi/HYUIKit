@@ -31,6 +31,13 @@ public enum HYMediaPicker {
     public static func show(from host: UIViewController, configuration: Configuration = .init(),
                             context: HYDesignContext? = nil, design: HYDesign? = nil,
                             completion: @escaping (Result) -> Void) {
+        present(from: host, configuration: configuration, context: context, design: design, edits: nil, completion: completion)
+    }
+
+    @MainActor
+    static func present(from host: UIViewController, configuration: Configuration,
+                        context: HYDesignContext?, design: HYDesign?, edits: PickerEdits?,
+                        completion: @escaping (Result) -> Void) {
         let usage = Bundle.main.object(forInfoDictionaryKey: "NSPhotoLibraryUsageDescription") as? String
         guard usage?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false,
               host.viewIfLoaded?.window != nil, host.presentedViewController == nil,
@@ -39,10 +46,10 @@ public enum HYMediaPicker {
             return
         }
         let source = context ?? design.map { HYDesignContext(design: $0) } ?? host.view.hyDesignSource()
-        let picker = PickerController(configuration: configuration, source: source)
+        let picker = PickerController(configuration: configuration, source: source, edits: edits)
         let navigation = PickerNavigation(rootViewController: picker)
         navigation.completion = completion
-        navigation.modalPresentationStyle = .pageSheet
+        navigation.modalPresentationStyle = edits == nil ? .pageSheet : .fullScreen
         navigation.view.hyInheritPresentationContext(from: source)
         navigation.sheetPresentationController?.prefersGrabberVisible = true
         navigation.presentationController?.delegate = navigation
@@ -52,6 +59,7 @@ public enum HYMediaPicker {
 
 /// 在模态容器上统一处理网格、预览和系统下拉退出，消除重复回调。
 final class PickerNavigation: UINavigationController, UIAdaptivePresentationControllerDelegate {
+    override var childForStatusBarStyle: UIViewController? { topViewController }
     var completion: ((HYMediaPicker.Result) -> Void)?
 
     func finish(_ result: HYMediaPicker.Result) {

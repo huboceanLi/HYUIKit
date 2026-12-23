@@ -5298,6 +5298,121 @@
           }
         }
       }
+    },
+    "独立图片编辑 · 裁剪、调色、涂鸦和文字": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "محرر مستقل · اقتصاص وضبط ورسم وإضافة نص"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standalone editor · Crop, adjust, draw and add text"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "独立图片编辑 · 裁剪、调色、涂鸦和文字"
+          }
+        }
+      }
+    },
+    "拖动裁剪框，调整颜色，画箭头或添加文字。再次编辑可继续修改。": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اسحب إطار الاقتصاص واضبط الألوان وارسم أسهمًا أو أضف نصًا. افتح المحرر مجددًا للمتابعة."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drag the crop frame, adjust colors, draw arrows or add text. Reopen to continue editing."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拖动裁剪框，调整颜色，画箭头或添加文字。再次编辑可继续修改。"
+          }
+        }
+      }
+    },
+    "编辑示例图片": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعديل الصورة التجريبية"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit sample image"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "编辑示例图片"
+          }
+        }
+      }
+    },
+    "选择并编辑图片": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختيار الصور وتعديلها"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select and edit photos"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择并编辑图片"
+          }
+        }
+      }
+    },
+    "点大图下方的工具，编辑完成后自动选中": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختر أداة في المعاينة. تُحدّد الصور المعدّلة تلقائيًا."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap a tool in the preview. Edited photos are selected automatically."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "点大图下方的工具，编辑完成后自动选中"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
