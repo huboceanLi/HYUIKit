@@ -105,7 +105,10 @@ final class BadgeTests: XCTestCase {
         XCTAssertEqual(view.intrinsicContentSize, .zero)
         XCTAssertFalse(view.isAccessibilityElement)
         view.badge = .count(7)
-        XCTAssertEqual(view.bounds.size, view.intrinsicContentSize)
+        XCTAssertEqual(view.bounds.size, .zero)
+        view.frame = CGRect(x: 10, y: 10, width: 40, height: 40)
+        view.badge = .count(999)
+        XCTAssertEqual(view.frame, CGRect(x: 10, y: 10, width: 40, height: 40))
         XCTAssertTrue(view.isAccessibilityElement)
     }
 

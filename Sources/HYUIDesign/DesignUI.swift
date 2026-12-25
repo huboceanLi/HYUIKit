@@ -207,6 +207,7 @@ public extension HYDesign {
 public extension HYViewport {
     /// 让两个内容区随外屏、内屏和窗口缩放切换排列。保留原视图，避免打断输入和进行中的操作。
     /// 在宿主布局回调中调用。辅助功能大字号始终按单列阅读。
+    @available(*, deprecated, message: "请使用 HYLayout 按容器可用空间设置 Frame")
     func arrange(_ sections: UIStackView) {
         let split = supportsColumns && !sections.traitCollection.preferredContentSizeCategory.isAccessibilityCategory
         let axis: NSLayoutConstraint.Axis = split ? .horizontal : .vertical
@@ -237,55 +238,95 @@ public extension HYViewport {
     }
 }
 
-/// 自定义浮层的布局参考区域。将内容约束到此视图的边缘，背景遮罩仍可覆盖整个窗口。
-/// 参考视图不参与交互；安装到长期存在的宿主时，浮层消失后应一并移除。
+// 布局参考视图已经缩进到安全区，宿主安全区变小时它自身的 insets 可能始终为零。
+// 由占满宿主的透明视图接收变化，保留 HYContentArea 对外的可用区域语义。
+private final class SafeAreaObserver: UIView {
+    weak var area: HYContentArea?
+
+    override func safeAreaInsetsDidChange() {
+        super.safeAreaInsetsDidChange()
+        area?.setNeedsLayout()
+    }
+}
+
+/// 跟随宿主的安全区、键盘和可用窗口更新。移除时同时停止监听。
 @MainActor
 public final class HYContentArea: UIView {
     private let preferBottom: Bool
-    private var edges: [NSLayoutConstraint] = []
+    private let observer = SafeAreaObserver()
 
-    /// 锚定到宿主安全区和键盘上缘。安装后由 UIKit 驱动后续布局更新。
+    /// Frame 容器可在这里更新同一宿主中的兄弟视图。矩形使用宿主坐标系。
+    public var onLayout: ((CGRect) -> Void)? {
+        didSet { setNeedsLayout() }
+    }
+
+    /// 安装一个透明、不响应交互的布局参考视图。
     public init(in host: UIView, preferBottom: Bool = false) {
         self.preferBottom = preferBottom
-        super.init(frame: .zero)
+        super.init(frame: HYViewport.resolve(in: host, preferBottom: preferBottom).frame)
         isUserInteractionEnabled = false
-        translatesAutoresizingMaskIntoConstraints = false
+        autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        observer.area = self
+        observer.isUserInteractionEnabled = false
+        observer.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         host.insertSubview(self, at: 0)
-        let safe = host.safeAreaLayoutGuide
-        edges = [
-            leftAnchor.constraint(equalTo: safe.leftAnchor),
-            rightAnchor.constraint(equalTo: safe.rightAnchor),
-            topAnchor.constraint(equalTo: safe.topAnchor),
-            bottomAnchor.constraint(equalTo: host.keyboardLayoutGuide.topAnchor)
-        ]
-        NSLayoutConstraint.activate(edges)
-        updateRegion()
+    }
+
+    public override func didMoveToSuperview() {
+        super.didMoveToSuperview()
+        observer.removeFromSuperview()
+        for event in [
+            UIResponder.keyboardWillChangeFrameNotification,
+            UIResponder.keyboardDidChangeFrameNotification,
+        ] {
+            NotificationCenter.default.removeObserver(self, name: event, object: nil)
+            guard superview != nil else { continue }
+            NotificationCenter.default.addObserver(
+                self, selector: #selector(keyboardChanged), name: event, object: nil)
+        }
+        guard let host = superview else { return }
+        observer.frame = host.bounds
+        host.insertSubview(observer, belowSubview: self)
+        setNeedsLayout()
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
-    /// 读取预留区域的变化。折叠角度变化时，窗口尺寸可能保持不变。
-    public override func updateConstraints() {
-        updateRegion()
-        super.updateConstraints()
+    @objc private func keyboardChanged() {
+        setNeedsLayout()
+        superview?.setNeedsLayout()
     }
 
-    /// 旋转、键盘或窗口变化时根据最新安全区修正约束。
+    public override func safeAreaInsetsDidChange() {
+        super.safeAreaInsetsDidChange()
+        setNeedsLayout()
+    }
+
     public override func layoutSubviews() {
         super.layoutSubviews()
-        updateRegion()
+        guard let host = superview else { return }
+        let area = HYViewport.resolve(in: host, preferBottom: preferBottom).frame
+        if frame != area { frame = area }
+        onLayout?(area)
     }
+}
 
-    private func updateRegion() {
-        guard let host = superview, !edges.isEmpty else { return }
-        let frame = HYViewport.resolve(in: host, preferBottom: preferBottom).frame
-        let safe = host.safeAreaLayoutGuide.layoutFrame
-        let keyboard = host.keyboardLayoutGuide.layoutFrame
-        guard !frame.isEmpty else { return }
-        let bottom = keyboard.isEmpty ? safe.maxY : keyboard.minY
-        let constants = [frame.minX - safe.minX, frame.maxX - safe.maxX, frame.minY - safe.minY, frame.maxY - bottom]
-        for (edge, value) in zip(edges, constants) where edge.constant != value {
-            edge.constant = value
+@MainActor
+extension UIView {
+    /// 在指定宽度下测量宿主提供的内容。仅查询已有的外部布局，不向内容添加约束。
+    public func hyContentHeight(for width: CGFloat) -> CGFloat {
+        guard width > 0 else { return 0 }
+        if !constraints.isEmpty {
+            let fitting = systemLayoutSizeFitting(
+                CGSize(width: width, height: 0),
+                withHorizontalFittingPriority: .required,
+                verticalFittingPriority: .fittingSizeLevel)
+            if fitting.height.isFinite && fitting.height > 0 { return ceil(fitting.height) }
         }
+        let size = sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
+        if size.height.isFinite && size.height < .greatestFiniteMagnitude && size.height > 0 {
+            return ceil(size.height)
+        }
+        return max(0, ceil(intrinsicContentSize.height))
     }
 }

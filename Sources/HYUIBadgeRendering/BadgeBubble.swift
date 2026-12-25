@@ -1,5 +1,5 @@
-import UIKit
 import HYUIDesign
+import UIKit
 
 /// 气泡负责裁剪和缩放，两个数字独立滚动。模型层始终保留最终状态。
 final class BadgeBubble: UIView {
@@ -50,11 +50,13 @@ final class BadgeBubble: UIView {
         previous.text = current.text
         current.text = text
         let height: CGFloat = text == nil ? 11 : 20
-        let width = text == nil ? height : max(height, ceil(current.intrinsicContentSize.width) + 10)
+        let width =
+            text == nil ? height : max(height, ceil(current.intrinsicContentSize.width) + 10)
         bounds.size = CGSize(width: width, height: height)
         layer.cornerRadius = height / 2
         current.frame = bounds
-        previous.bounds.size = CGSize(width: max(width, ceil(previous.intrinsicContentSize.width)), height: height)
+        previous.bounds.size = CGSize(
+            width: max(width, ceil(previous.intrinsicContentSize.width)), height: height)
         previous.center = CGPoint(x: bounds.midX, y: bounds.midY)
 
         guard animated, text != nil else { return }
@@ -110,8 +112,10 @@ final class BadgeBubble: UIView {
         layer.add(animation, forKey: "transform.scale")
     }
 
-    private func animate(_ target: CALayer, _ path: String, from: CGFloat, to: CGFloat,
-                         duration: CFTimeInterval = BadgeBubble.duration) {
+    private func animate(
+        _ target: CALayer, _ path: String, from: CGFloat, to: CGFloat,
+        duration: CFTimeInterval = BadgeBubble.duration
+    ) {
         let animation = CABasicAnimation(keyPath: path)
         animation.fromValue = from
         animation.toValue = to

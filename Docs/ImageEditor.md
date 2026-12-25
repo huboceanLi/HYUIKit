@@ -26,10 +26,10 @@ end
 |---|---|---|
 | 单独编辑 UIImage | `hyui_pods 'HYUIImageEditor'` | `import HYUIImageEditor` |
 | 总库默认组件加编辑器 | `hyui_pods 'HYUIKit', 'HYUIKit/ImageEditor'` | `import HYUIKit` |
-| 仅在选图时编辑 | `hyui_pods 'HYUIMediaPicker'` | `import HYUIMediaPicker` |
-| 从总库导出两个入口 | `hyui_pods 'HYUIKit/MediaPicker', 'HYUIKit/ImageEditor'` | `import HYUIKit` |
+| 仅在选图时编辑 | `hyui_pods 'HYUIMediaPicker/Editing'` | `import HYUIMediaPicker` |
+| 从总库导出两个入口 | `hyui_pods 'HYUIKit/MediaPicker', 'HYUIKit/ImageEditor', 'HYUIMediaPicker/Editing'` | `import HYUIKit` |
 
-独立编辑器直接依赖 HYUIDesign，使用 UIKit 和 Core Image，无需相册权限。选择器依赖编辑器，接入相册时仍需填写 [NSPhotoLibraryUsageDescription](MediaPicker.md#相册权限)。默认安装总库时不包含两者。
+独立编辑器直接依赖 HYUIDesign，使用 UIKit 和 Core Image，无需相册权限。选择器仅在选装 Editing 时引入编辑器，接入相册时仍需填写 [NSPhotoLibraryUsageDescription](MediaPicker.md#相册权限)。默认安装总库时不包含两者。
 
 ## 单图编辑
 

@@ -14,7 +14,7 @@ public enum HYSheet {
                             source: HYPresentationSource? = nil, anchorWhenWide: Bool = true) -> Bool {
         guard host.hyCanPresent, content.superview == nil, !(content is UIWindow),
               content !== host.viewIfLoaded else { return false }
-        let page = UIViewController()
+        let page = SheetContentPage(content: content)
         let context = context ?? (design == nil ? host.view.hyDesignSource() : nil)
         let design = context?.snapshot.design ?? design ?? .current
         func style(_ page: UIViewController, _ design: HYDesign) {
@@ -25,38 +25,16 @@ public enum HYSheet {
                 page.view.backgroundColor = design.color(.background)
             }
         }
-        let scroll = UIScrollView()
-        scroll.translatesAutoresizingMaskIntoConstraints = false
-        content.translatesAutoresizingMaskIntoConstraints = false
-        page.view.addSubview(scroll)
-        scroll.addSubview(content)
-        let safe = page.view.safeAreaLayoutGuide
-        let top = content.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor)
-        let bottom = content.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor)
-        let leading = content.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor)
-        let trailing = content.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor)
-        let width = content.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor)
-        func update(_ page: UIViewController, _ design: HYDesign) {
+        func update(_ page: SheetContentPage, _ design: HYDesign) {
             style(page, design)
-            let margin = design.metrics.margin
-            top.constant = max(margin, 20)
-            bottom.constant = -margin
-            leading.constant = margin
-            trailing.constant = -margin
-            width.constant = -2 * margin
+            page.margin = design.metrics.margin
+            page.view.setNeedsLayout()
         }
         if let context {
             context.bind(page, key: "HYSheet.background") { page, snapshot, _ in update(page, snapshot.design) }
         } else {
             update(page, design)
         }
-        NSLayoutConstraint.activate([
-            scroll.topAnchor.constraint(equalTo: safe.topAnchor),
-            scroll.bottomAnchor.constraint(equalTo: page.view.keyboardLayoutGuide.topAnchor),
-            scroll.leadingAnchor.constraint(equalTo: safe.leadingAnchor),
-            scroll.trailingAnchor.constraint(equalTo: safe.trailingAnchor),
-            top, bottom, leading, trailing, width
-        ])
         return show(from: host, design: design, context: context, controller: page, source: source, anchorWhenWide: anchorWhenWide)
     }
 
@@ -83,7 +61,8 @@ public enum HYSheet {
     }
 
     /// 整张贴底卡片由调用方排版，不添加标题、按钮或水平内边距。
-    /// 内容需有固有高度或完整的纵向约束。超高时整卡滚动，底部安全区由组件留出。
+    /// 可通过 sizeThatFits、固有尺寸或完整的纵向约束提供高度，超高时整卡滚动。
+    /// 自定义内容高度变化后，调用返回对象的 invalidateContentLayout() 重新测量。
     /// 默认可点遮罩或按 Escape 关闭。关闭此行为时，请在内容中提供调用 handle.close() 的入口。
     @discardableResult
     public static func custom(from host: UIViewController, design: HYDesign? = nil, context: HYDesignContext? = nil, content: UIView,
@@ -162,5 +141,47 @@ public enum HYSheet {
         source?.prepare(controller, from: host)
         host.present(controller, animated: true)
         return true
+    }
+}
+
+/// 系统 Sheet 中的简单视图。自定义控制器仍由业务自行布局。
+private final class SheetContentPage: UIViewController {
+    private let scroll = UIScrollView()
+    private let content: UIView
+    var margin: CGFloat = 0
+
+    init(content: UIView) {
+        self.content = content
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        scroll.contentInsetAdjustmentBehavior = .never
+        view.addSubview(scroll)
+        scroll.addSubview(content)
+        for event in [
+            UIResponder.keyboardWillChangeFrameNotification,
+            UIResponder.keyboardDidChangeFrameNotification,
+        ] {
+            NotificationCenter.default.addObserver(
+                self, selector: #selector(keyboardChanged), name: event, object: nil)
+        }
+    }
+
+    @objc private func keyboardChanged() {
+        viewIfLoaded?.setNeedsLayout()
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        scroll.frame = HYViewport.resolve(in: view).frame
+        let inset = min(margin, scroll.bounds.width / 2)
+        let width = scroll.bounds.width - inset * 2
+        content.frame = CGRect(
+            x: inset, y: max(margin, 20), width: width, height: content.hyContentHeight(for: width))
+        scroll.contentSize = CGSize(width: scroll.bounds.width, height: content.frame.maxY + margin)
     }
 }

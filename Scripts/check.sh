@@ -78,6 +78,7 @@ if ! awk '
     if (FILENAME ~ /^Sources\/HYUIImageEditor\// && module == "CoreImage") next
     if (FILENAME ~ /^Sources\/HYUIMediaPicker\// && module ~ /^(Photos|PhotosUI|UIKit\.UIGestureRecognizerSubclass)$/) next
     if (module == "Lottie" && FILENAME ~ /^Sources\/HYUIToast\//) next
+    if (module == "ImageIO" && FILENAME ~ /^Sources\/HYUIImage\//) next
     if (module == "CryptoKit" && FILENAME ~ /^Sources\/UIKitExtensions\//) next
     if (module !~ /^(Foundation|CoreGraphics|UIKit|UIKitExtensions|HYUI[A-Za-z0-9_]+)$/) {
       print FILENAME ":" FNR, $0

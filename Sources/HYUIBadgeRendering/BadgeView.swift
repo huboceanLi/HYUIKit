@@ -1,7 +1,8 @@
-import UIKit
 @_exported import HYUIDesign
+import UIKit
 
 /// 可直接放入列表行、栈视图或覆盖在图标上的未读角标。使用固有尺寸，不拦截触摸。
+/// 手动布局时，宿主应在布局回调中读取 intrinsicContentSize 并设置角标的外框。
 @MainActor
 public final class HYBadgeView: UIView {
     public enum Badge: Equatable {
@@ -41,17 +42,18 @@ public final class HYBadgeView: UIView {
         super.init(frame: .zero)
         isUserInteractionEnabled = false
         // 列表优先压缩标题，同时允许宿主给角标预留更大的固定区域。
-        for axis in [NSLayoutConstraint.Axis.horizontal, .vertical] {
-            setContentHuggingPriority(.defaultHigh, for: axis)
-            setContentCompressionResistancePriority(UILayoutPriority(999), for: axis)
-        }
+        setContentHuggingPriority(.defaultHigh, for: .horizontal)
+        setContentHuggingPriority(.defaultHigh, for: .vertical)
+        setContentCompressionResistancePriority(UILayoutPriority(999), for: .horizontal)
+        setContentCompressionResistancePriority(UILayoutPriority(999), for: .vertical)
         if let context {
             bind(to: context)
         } else if design == nil {
             bind(to: hyDesignSource(tracksHierarchy: false))
         }
         setBadge(badge, animated: false)
-        NotificationCenter.default.addObserver(self, selector: #selector(motionChanged),
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(motionChanged),
             name: UIAccessibility.reduceMotionStatusDidChangeNotification, object: nil)
     }
 
@@ -71,8 +73,9 @@ public final class HYBadgeView: UIView {
 
     /// 列表复用可传 false，立即结束上一轮动画并展示目标状态。
     public func setBadge(_ badge: Badge, animated: Bool) {
-        let animate = animated && window != nil && !isHidden && design.animation.enabled &&
-            !UIAccessibility.isReduceMotionEnabled && UIView.areAnimationsEnabled
+        let animate =
+            animated && window != nil && !isHidden && design.animation.enabled
+            && !UIAccessibility.isReduceMotionEnabled && UIView.areAnimationsEnabled
         if !animate { stopMotion() }
         guard value != badge else { return }
         let wasVisible = value.isVisible
@@ -117,7 +120,7 @@ public final class HYBadgeView: UIView {
 
     private func resize() {
         invalidateIntrinsicContentSize()
-        if translatesAutoresizingMaskIntoConstraints { bounds.size = intrinsicContentSize }
+        superview?.setNeedsLayout()
         setNeedsLayout()
     }
 

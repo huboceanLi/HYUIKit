@@ -153,9 +153,11 @@ final class SheetTests: XCTestCase {
         }
         #endif
         height.constant = 180
+        card.invalidateContentLayout()
         card.view.layoutIfNeeded()
         XCTAssertEqual(surface.bounds.height, 180 + card.view.safeAreaInsets.bottom, accuracy: 1)
         height.constant = 3000
+        card.invalidateContentLayout()
         card.view.layoutIfNeeded()
         let scroll = try XCTUnwrap(content.superview?.superview as? UIScrollView)
         XCTAssertGreaterThan(scroll.contentSize.height, scroll.bounds.height)
@@ -261,7 +263,7 @@ final class SheetTests: XCTestCase {
             submitted.fulfill()
             return "模拟失败"
         }))
-        let bar = try find("HYSheet.toolbar", in: card.view, as: UIStackView.self)
+        let bar = try find("HYSheet.toolbar", in: card.view, as: UIView.self)
         let done = try find("HYOverlay.action.0", in: bar, as: UIButton.self)
         let close = try find("HYOverlay.action.1", in: bar, as: UIButton.self)
         let panel = try find("HYSheet.surface", in: card.view, as: UIVisualEffectView.self)
@@ -400,7 +402,10 @@ final class SheetTests: XCTestCase {
         let surface = try find("HYSheet.surface", in: sheet.view, as: UIVisualEffectView.self)
         XCTAssertNil(surface.effect)
         let action = try find("HYOverlay.action.0", in: sheet.view, as: UIButton.self)
-        XCTAssertTrue(action.constraints.contains { $0.firstAttribute == .height && $0.constant == 62 })
+        sheet.view.frame = page.view.bounds
+        sheet.view.setNeedsLayout()
+        sheet.view.layoutIfNeeded()
+        XCTAssertGreaterThanOrEqual(action.bounds.height, 62)
         let normal = try XCTUnwrap(HYSheet.actions(from: page, actions: [HYAction("确认")]))
         let panel = try find("HYSheet.surface", in: normal.view, as: UIVisualEffectView.self)
         if UIAccessibility.isReduceTransparencyEnabled {

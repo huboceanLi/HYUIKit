@@ -11,6 +11,13 @@ final class Catalog: GalleryPage {
             link(DesignContextGallery.self, "全局配置测试中心", "全局、窗口和页面 · 主题、字号与语言", "slider.horizontal.3"),
             link(DesignGallery.self, "HYUIDesign", "主题、语义颜色与字体", "paintpalette")
         ])
+        section(
+            "组合示例",
+            [
+                link("组件组合与样式", "搜索、富文本、图片、菜单、进度与分页", "rectangle.3.group") {
+                    ComponentShowcase(settings: $0)
+                },
+            ])
         section("反馈组件", [
             link(ToastGallery.self, "HYToast", "消息提示 · 样式、布局、队列、交互与避让", "text.bubble"),
             link(AlertGallery.self, "HYAlert", "确认、图文、输入校验与提交重试", "exclamationmark.bubble"),
@@ -72,8 +79,8 @@ final class Catalog: GalleryPage {
         section(
             "列表组件",
             [
-                listPage, indexedContactsPage(), groupedPage, swipePage, refreshPage,
-                reorderPage, groupedReorderPage, segmentedPage, profilePage,
+                listPage, indexedContactsPage(), mixedListPage(), groupedPage, swipePage,
+                refreshPage, reorderPage, groupedReorderPage, segmentedPage, profilePage,
             ], gap: 2)
         #endif
         section("基础组件", [
@@ -145,11 +152,6 @@ final class Catalog: GalleryPage {
         button.accessibilityIdentifier = "gallery." + name
         let arrow = UIImageView(image: UIImage(systemName: "chevron.forward"))
         arrow.tintColor = .tertiaryLabel
-        arrow.setContentHuggingPriority(.required, for: .horizontal)
-        arrow.setContentCompressionResistancePriority(.required, for: .horizontal)
-        let line = UIStackView(arrangedSubviews: [button, arrow])
-        line.alignment = .center
-        line.spacing = 6
-        return line
+        return GalleryPair(button, trailing: arrow, spacing: 6)
     }
 }

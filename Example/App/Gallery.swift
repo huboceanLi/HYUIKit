@@ -6,7 +6,7 @@ final class Gallery: GalleryPage {
     private let retry = UISwitch()
     private let local = UISwitch()
     private var includeStatus = true
-    private let sections = UIStackView()
+    private let sections = GalleryColumn(spacing: 12)
     private var name = "林也"
     private var status = "在线"
     override var design: HYDesign {
@@ -16,14 +16,12 @@ final class Gallery: GalleryPage {
     override func viewDidLoad() {
         local.accessibilityLabel = "本页使用 24 点按钮圆角"
         local.addAction(UIAction { [weak self] _ in self?.refresh() }, for: .valueChanged)
-        sections.axis = .vertical
-        sections.spacing = 12
         super.viewDidLoad()
     }
 
     override func viewDidLayoutSubviews() {
+        sections.splitWidth = HYViewport.resolve(in: view).supportsColumns ? 620 : nil
         super.viewDidLayoutSubviews()
-        HYViewport.resolve(in: view).arrange(sections)
     }
 
     override func render() {
@@ -37,7 +35,7 @@ final class Gallery: GalleryPage {
         let keys = [token?.light, token?.dark].compactMap { $0 }.joined(separator: " / ")
         let caption = d.label(source + "  ·  " + keys, HYFont.f13.medium, color: .textSecondary)
         caption.textAlignment = .center
-        column.addArrangedSubview(caption)
+        column.addSubview(caption)
         let portrait = UIButton(type: .custom)
         portrait.setTitle("LY", for: .normal)
         portrait.titleLabel?.font = d.font(HYFont.size(21).bold)
@@ -45,27 +43,23 @@ final class Gallery: GalleryPage {
         portrait.setTitleColor(d.color(.onPrimary), for: .normal)
         portrait.accessibilityLabel = "查看资料"
         portrait.layer.cornerRadius = 31
-        portrait.widthAnchor.constraint(equalToConstant: 62).isActive = true
-        portrait.heightAnchor.constraint(equalToConstant: 62).isActive = true
         portrait.addAction(UIAction { [weak self, weak portrait] _ in
             guard let self, let portrait else { return }
             let detail = ProfilePage(design: self.design, name: self.name, status: self.status)
             self.nav.push(detail, source: .anchor(portrait))
         }, for: .touchUpInside)
-        let identity = UIStackView(arrangedSubviews: [
+        let identity = GalleryColumn([
             d.label(name, HYFont.size(22).bold),
-            d.label(status + "  ·  产品设计", HYFont.f15.regular, color: .textSecondary)
+            d.label(status + "  ·  产品设计", HYFont.f15.regular, color: .textSecondary),
         ])
-        identity.axis = .vertical
         identity.spacing = 4
-        let header = UIStackView(arrangedSubviews: [portrait, identity])
-        header.spacing = 16
-        header.alignment = .center
+        let header = GalleryPair(
+            leading: GallerySlot(portrait, height: 62, width: 62), identity, spacing: 16)
         let share = HYButton("分享名片", design: d) { [weak self] in self?.share() }
         share.usesCapsuleShape = false
-        sections.arrangedSubviews.forEach { $0.removeFromSuperview() }
-        sections.addArrangedSubview(group([header, share], gap: 20))
-        column.addArrangedSubview(sections)
+        for child in sections.subviews { child.removeFromSuperview() }
+        sections.addSubview(group([header, share], gap: 20))
+        column.addSubview(sections)
         let configs = d.components
         let layout: String
         switch configs.alert.buttonLayout {
@@ -73,33 +67,30 @@ final class Gallery: GalleryPage {
         case .vertical: layout = "纵排"
         case .horizontal: layout = "优先横排"
         }
-        let metrics = UIStackView(arrangedSubviews: [
+        let metrics = GalleryColumn([
             sample("按钮圆角", "\(Int(configs.button.cornerRadius)) pt", same: configs.button.cornerRadius == settings.designs[0].components.button.cornerRadius),
             sample("弹窗按钮", layout, same: configs.alert.buttonLayout == settings.designs[0].components.alert.buttonLayout),
-            sample("提示时长", "\(configs.toast.duration) s", same: configs.toast.duration == settings.designs[0].components.toast.duration)
+            sample("提示时长", "\(configs.toast.duration) s", same: configs.toast.duration == settings.designs[0].components.toast.duration),
         ])
-        metrics.distribution = .fillEqually
         metrics.spacing = 8
-        metrics.axis = traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? .vertical : .horizontal
+        metrics.splitWidth = 246
         local.onTintColor = d.color(.primary)
-        let toggle = UIStackView(arrangedSubviews: [d.label("本页按钮圆角 24 pt", HYFont.f15.medium), local])
-        toggle.alignment = .center
-        toggle.spacing = 10
-        sections.addArrangedSubview(group([metrics, toggle], gap: 14))
-        column.addArrangedSubview(d.label("交互示例", HYFont.f13.semibold, color: .textSecondary))
+        let toggle = GalleryPair(
+            d.label("本页按钮圆角 24 pt", HYFont.f15.medium), trailing: local, spacing: 10)
+        sections.addSubview(group([metrics, toggle], gap: 14))
+        column.addSubview(d.label("交互示例", HYFont.f13.semibold, color: .textSecondary))
         let editRow = row("编辑名片", icon: "square.and.pencil") { [weak self] in self?.edit(.anchor($0)) }
         let statusRow = row("切换状态", icon: "list.bullet") { [weak self] _ in self?.chooseStatus() }
-        let switchRow = UIStackView(arrangedSubviews: [d.label("模拟首次提交失败", HYFont.f15.medium), retry])
-        switchRow.alignment = .center
-        switchRow.spacing = 10
-        switchRow.heightAnchor.constraint(greaterThanOrEqualToConstant: 48).isActive = true
+        let switchRow = GalleryPair(
+            d.label("模拟首次提交失败", HYFont.f15.medium), trailing: retry, spacing: 10)
+        switchRow.minimumHeight = 48
         retry.onTintColor = d.color(.primary)
-        column.addArrangedSubview(group([editRow, statusRow, switchRow], gap: 2))
-        column.addArrangedSubview(d.label("Toast 提示", HYFont.f13.semibold, color: .textSecondary))
-        column.addArrangedSubview(toastExamples())
+        column.addSubview(group([editRow, statusRow, switchRow], gap: 2))
+        column.addSubview(d.label("Toast 提示", HYFont.f13.semibold, color: .textSecondary))
+        column.addSubview(toastExamples())
         let note = d.label("彩色数值与库默认值不同。关闭圆角开关即可恢复当前主题配置。", HYFont.f13.regular, color: .textSecondary)
         note.textAlignment = .center
-        column.addArrangedSubview(note)
+        column.addSubview(note)
     }
 
     // 使用当前窗口的快照，常驻提示可通过按钮、替换或清空结束。
@@ -142,9 +133,7 @@ final class Gallery: GalleryPage {
         let key = design.label(title, HYFont.f13.regular, color: .textSecondary)
         number.textAlignment = .center
         key.textAlignment = .center
-        let stack = UIStackView(arrangedSubviews: [number, key])
-        stack.axis = .vertical
-        stack.spacing = 4
+        let stack = GalleryColumn([number, key], spacing: 4)
         stack.isAccessibilityElement = true
         stack.accessibilityLabel = title + "，" + value + (same ? "，库默认" : "，已覆盖")
         return stack
@@ -159,9 +148,8 @@ final class Gallery: GalleryPage {
         option.isOn = includeStatus
         option.onTintColor = d.color(.primary)
         option.accessibilityLabel = "附带在线状态"
-        let content = UIStackView(arrangedSubviews: [d.label("附带在线状态", HYFont.f15.medium), option])
-        content.alignment = .center
-        content.spacing = 8
+        let content = GalleryPair(
+            d.label("附带在线状态", HYFont.f15.medium), trailing: option, spacing: 8)
         var fail = retry.isOn
         HYAlert.show(from: self, design: d, title: "分享名片", message: "将「" + name + "」的名片分享给团队？",
                      content: content, actions: [
@@ -203,6 +191,7 @@ final class Gallery: GalleryPage {
 
 /// 二级页面示例。沿用来源页的设计快照，验证点击头像进入和交互式返回。
 private final class ProfilePage: UIViewController {
+    private let profile = GalleryColumn(spacing: 12)
     private let design: HYDesign
     private let name: String
     private let status: String
@@ -221,22 +210,24 @@ private final class ProfilePage: UIViewController {
         let sub = design.label(status + "  ·  产品设计", HYFont.f17.medium, color: .primary)
         heading.textAlignment = .center
         sub.textAlignment = .center
-        let stack = UIStackView(arrangedSubviews: [heading, sub])
-        let area = HYContentArea(in: view)
-        stack.axis = .vertical
-        stack.spacing = 12
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(stack)
-        NSLayoutConstraint.activate([
-            stack.centerYAnchor.constraint(equalTo: area.centerYAnchor),
-            stack.leadingAnchor.constraint(equalTo: area.leadingAnchor, constant: 24),
-            stack.trailingAnchor.constraint(equalTo: area.trailingAnchor, constant: -24)
-        ])
+        profile.addSubview(heading)
+        profile.addSubview(sub)
+        view.addSubview(profile)
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        let area = GalleryLayout.content(in: view, horizontal: 24)
+        let height = GalleryLayout.height(of: profile, width: area.width)
+        profile.frame = CGRect(
+            x: area.minX, y: area.midY - height / 2, width: area.width, height: height)
     }
 }
 
 /// 可在面板和弹出框中复用的输入页面。用键盘布局指南给输入和操作按钮留出空间。
 private final class Editor: UIViewController, UITextFieldDelegate {
+    private let form = GalleryColumn(spacing: 16)
+    private let scroll = UIScrollView()
     private let design: HYDesign
     private let save: (String) -> Void
     private let field: UITextField
@@ -256,30 +247,23 @@ private final class Editor: UIViewController, UITextFieldDelegate {
         field.returnKeyType = .done
         let cancel = HYButton("取消", role: .cancel) { [weak self] in self?.dismiss(animated: true) }
         let done = HYButton("保存") { [weak self] in self?.submit() }
-        let actions = UIStackView(arrangedSubviews: [cancel, done])
-        actions.distribution = .fillEqually
-        actions.spacing = 12
-        let stack = UIStackView(arrangedSubviews: [design.label("编辑名片", HYFont.size(22).bold),
-                                                  design.label("姓名", HYFont.f13.medium, color: .textSecondary),
-                                                  field, actions])
-        stack.axis = .vertical
-        stack.spacing = 16
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        let scroll = UIScrollView()
-        scroll.translatesAutoresizingMaskIntoConstraints = false
+        scroll.contentInsetAdjustmentBehavior = .never
         view.addSubview(scroll)
-        scroll.addSubview(stack)
-        NSLayoutConstraint.activate([
-            scroll.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
-            scroll.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
-            scroll.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
-            scroll.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
-            stack.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor, constant: 32),
-            stack.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -24),
-            stack.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor, constant: -48),
-            stack.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor, constant: 24),
-            stack.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor, constant: -24)
-        ])
+        scroll.addSubview(form)
+        form.addSubview(design.label("编辑名片", HYFont.size(22).bold))
+        form.addSubview(design.label("姓名", HYFont.f13.medium, color: .textSecondary))
+        form.addSubview(field)
+        form.addSubview(GalleryActionRow([cancel, done]))
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        let area = HYViewport.resolve(in: view).frame
+        scroll.frame = area
+        let width = min(540, max(0, area.width - 48))
+        let height = GalleryLayout.height(of: form, width: width)
+        form.frame = CGRect(x: (area.width - width) / 2, y: 32, width: width, height: height)
+        scroll.contentSize = CGSize(width: area.width, height: height + 56)
     }
     func textFieldShouldReturn(_ textField: UITextField) -> Bool { submit(); return false }
     private func submit() {

@@ -1,7 +1,18 @@
 import UIKit
 import Photos
 import HYUIDesign
-import HYUIImageEditor
+#if HY_PICKER_EDITING && canImport(HYUIImageEditor)
+    import HYUIImageEditor
+#endif
+
+/// 选择器只读取编辑后的图与重置状态，草稿由选装的适配层维护。
+struct PickerEditOutput {
+    let image: UIImage
+    let isEdited: Bool
+    #if HY_PICKER_EDITING && canImport(HYUIImageEditor)
+        let draft: HYImageEditor.Draft
+    #endif
+}
 
 public extension HYMediaPicker {
     struct Item {
@@ -9,7 +20,7 @@ public extension HYMediaPicker {
         public let asset: PHAsset
         /// 未编辑或已重置时为 nil。需上传编辑结果时优先读取此图。
         public var editedImage: UIImage? { output?.image }
-        let output: HYImageEditor.Output?
+        let output: PickerEditOutput?
     }
 
     enum EditingResult {
@@ -19,6 +30,7 @@ public extension HYMediaPicker {
     }
 
     /// 预览页显示编辑入口。成功编辑后自动选中，取消编辑保留上次结果。
+    /// 需安装 HYUIMediaPicker/Editing。未安装时直接回调 unavailable，不申请相册权限。
     /// previous 提供上次的图片及草稿。如果指定了 selectedIdentifiers，以其顺序为准。
     /// 编辑图最长边默认 2048 像素，允许 1...4096。原有 show 仍只返回 PHAsset。
     @MainActor
@@ -26,24 +38,36 @@ public extension HYMediaPicker {
                             previous: [Item] = [], maximumPixelSize: Int = 2048,
                             context: HYDesignContext? = nil, design: HYDesign? = nil,
                             completion: @escaping (EditingResult) -> Void) {
-        let edits = PickerEdits(previous: previous, maximumPixelSize: maximumPixelSize)
-        let ids = configuration.selectedIdentifiers.isEmpty ? previous.map(\.asset.localIdentifier) : configuration.selectedIdentifiers
-        let options = Configuration(maximumCount: configuration.maximumCount, selectedIdentifiers: ids)
-        present(from: host, configuration: options, context: context, design: design, edits: edits) { result in
-            switch result {
-            case let .selected(assets):
-                completion(.selected(assets.map { Item(asset: $0, output: edits.outputs[$0.localIdentifier]) }))
-            case .cancelled: completion(.cancelled)
-            case .unavailable: completion(.unavailable)
+        #if HY_PICKER_EDITING && canImport(HYUIImageEditor)
+            let edits = PickerEdits(previous: previous, maximumPixelSize: maximumPixelSize)
+            let ids =
+                configuration.selectedIdentifiers.isEmpty
+                ? previous.map(\.asset.localIdentifier) : configuration.selectedIdentifiers
+            let options = Configuration(
+                maximumCount: configuration.maximumCount, selectedIdentifiers: ids)
+            present(
+                from: host, configuration: options, context: context, design: design, edits: edits
+            ) { result in
+                switch result {
+                case .selected(let assets):
+                    let items = assets.map { asset in
+                        Item(asset: asset, output: edits.outputs[asset.localIdentifier])
+                    }
+                    completion(.selected(items))
+                case .cancelled: completion(.cancelled)
+                case .unavailable: completion(.unavailable)
+                }
             }
-        }
+        #else
+            completion(.unavailable)
+        #endif
     }
 }
 
 @MainActor
 final class PickerEdits {
     let limit: Int
-    var outputs: [String: HYImageEditor.Output] = [:]
+    var outputs: [String: PickerEditOutput] = [:]
 
     init(previous: [HYMediaPicker.Item], maximumPixelSize: Int) {
         limit = min(4096, max(1, maximumPixelSize))

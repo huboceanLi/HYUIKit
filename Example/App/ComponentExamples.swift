@@ -29,16 +29,13 @@ final class DesignGallery: GalleryPage {
             swatch.layer.cornerRadius = 8
             swatch.layer.borderColor = UIColor.separator.cgColor
             swatch.layer.borderWidth = 0.5
-            swatch.widthAnchor.constraint(equalToConstant: 36).isActive = true
-            swatch.heightAnchor.constraint(equalToConstant: 36).isActive = true
             let pair = design.palette[key.rawValue]
             let values = [pair?.light, pair?.dark].compactMap { $0 }.joined(separator: "  /  ")
-            let text = UIStackView(arrangedSubviews: [design.label(key.rawValue, HYFont.f15.medium), hint(values)])
-            text.axis = .vertical
-            let line = UIStackView(arrangedSubviews: [swatch, text])
-            line.spacing = 12
-            line.alignment = .center
-            return line
+            let text = GalleryColumn([
+                design.label(key.rawValue, HYFont.f15.medium), hint(values),
+            ])
+            return GalleryPair(
+                leading: GallerySlot(swatch, height: 36, width: 36), text, spacing: 12)
         }, gap: 12)
         section("字体", [
             design.label("标题 17 pt · 粗体", HYFont.f17.bold),

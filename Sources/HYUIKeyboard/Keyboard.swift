@@ -4,7 +4,7 @@ import HYUIDesign
 /// 在当前页面内协调滚动表单、底部操作区和系统键盘。
 @MainActor
 public enum HYKeyboard {
-    /// 在 viewDidLoad 调用一次。组件负责安装两个视图并约束到当前窗口的可用区域。
+    /// 在 viewDidLoad 调用一次。组件负责安装两个视图并排版到当前窗口的可用区域。
     /// - Parameters:
     ///   - controller: 持有表单的页面。键盘收起后底部回到安全区。
     ///   - scrollView: 尚未设置外部约束的纵向滚动视图。宿主负责其内容布局。
@@ -21,12 +21,13 @@ public enum HYKeyboard {
         let area = HYContentArea(in: host, preferBottom: true)
         let bar = KeyboardBar()
         for scroll in [scrollView, bar] {
-            scroll.translatesAutoresizingMaskIntoConstraints = false
             scroll.contentInsetAdjustmentBehavior = .never
             scroll.keyboardDismissMode = interactive ? .interactive : .none
             if interactive {
                 scroll.bounces = true
                 scroll.alwaysBounceVertical = true
+                scroll.panGestureRecognizer.addTarget(
+                    bar, action: #selector(KeyboardBar.trackKeyboard))
             }
             host.addSubview(scroll)
         }
@@ -36,33 +37,23 @@ public enum HYKeyboard {
         bar.showsVerticalScrollIndicator = false
         bar.delaysContentTouches = false
         bar.addSubview(bottomView)
-        bottomView.translatesAutoresizingMaskIntoConstraints = false
-        let frame = bar.frameLayoutGuide
-        let gap = bottomView.bottomAnchor.constraint(equalTo: frame.bottomAnchor, constant: -max(0, spacing))
-        gap.priority = UILayoutPriority(998)
-        let inside = bottomView.bottomAnchor.constraint(lessThanOrEqualTo: frame.bottomAnchor)
-        // 极小窗口连按钮本身都放不下时，保留按钮的最小高度并由操作区裁剪。
-        inside.priority = UILayoutPriority(999)
-        let width = bottomView.widthAnchor.constraint(equalTo: frame.widthAnchor, constant: -2 * max(0, horizontalInset))
-        width.priority = UILayoutPriority(998)
-        if let maximumWidth {
-            bottomView.widthAnchor.constraint(lessThanOrEqualToConstant: max(0, maximumWidth)).isActive = true
+        area.onLayout = { [weak scrollView, weak bar, weak bottomView] frame in
+            guard let scrollView, let bar, let bottomView else { return }
+            let width = min(
+                max(0, maximumWidth ?? frame.width),
+                max(0, frame.width - 2 * max(0, horizontalInset)))
+            let height = bottomView.hyContentHeight(for: width)
+            let barHeight = min(frame.height, height + max(0, spacing))
+            let barY = frame.maxY - barHeight
+            bar.frame = CGRect(x: frame.minX, y: barY, width: frame.width, height: barHeight)
+            bar.contentSize = bar.bounds.size
+            bar.buttonSize = CGSize(width: width, height: min(height, barHeight))
+            bar.setNeedsLayout()
+            scrollView.frame = CGRect(
+                x: frame.minX, y: frame.minY, width: frame.width, height: frame.height - barHeight)
         }
-        NSLayoutConstraint.activate([
-            scrollView.topAnchor.constraint(equalTo: area.topAnchor),
-            scrollView.leadingAnchor.constraint(equalTo: area.leadingAnchor),
-            scrollView.trailingAnchor.constraint(equalTo: area.trailingAnchor),
-            scrollView.bottomAnchor.constraint(equalTo: bar.topAnchor),
-            scrollView.heightAnchor.constraint(greaterThanOrEqualToConstant: 0),
-            bar.leadingAnchor.constraint(equalTo: area.leadingAnchor),
-            bar.trailingAnchor.constraint(equalTo: area.trailingAnchor),
-            bar.bottomAnchor.constraint(equalTo: area.bottomAnchor),
-            bar.contentLayoutGuide.widthAnchor.constraint(equalTo: frame.widthAnchor),
-            bar.contentLayoutGuide.heightAnchor.constraint(equalTo: frame.heightAnchor),
-            bottomView.centerXAnchor.constraint(equalTo: frame.centerXAnchor),
-            bottomView.topAnchor.constraint(equalTo: frame.topAnchor),
-            width, inside, gap
-        ])
+        bar.button = bottomView
+        bar.area = area
         if dismissOnTap {
             for scroll in [scrollView, bar] {
                 let tap = UITapGestureRecognizer(target: bar, action: #selector(KeyboardBar.dismiss))
@@ -75,6 +66,23 @@ public enum HYKeyboard {
 }
 
 private final class KeyboardBar: UIScrollView, UIGestureRecognizerDelegate {
+    weak var button: UIView?
+    weak var area: HYContentArea?
+    var buttonSize = CGSize.zero
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        // 操作区本身可跟随手势弹性滚动，按钮始终位于可视范围的顶部。
+        button?.frame = CGRect(
+            x: bounds.midX - buttonSize.width / 2, y: bounds.minY,
+            width: buttonSize.width, height: buttonSize.height)
+    }
+
+    override func willMove(toSuperview newSuperview: UIView?) {
+        if newSuperview == nil { area?.removeFromSuperview() }
+        super.willMove(toSuperview: newSuperview)
+    }
+
     // UIButton 默认会保留已开始的触摸。允许拖动接管长按，避免松手时误提交。
     override func touchesShouldCancel(in view: UIView) -> Bool {
         view is UIButton || super.touchesShouldCancel(in: view)
@@ -82,6 +90,15 @@ private final class KeyboardBar: UIScrollView, UIGestureRecognizerDelegate {
 
     @objc func dismiss() {
         superview?.endEditing(true)
+    }
+
+    // 交互式收键盘期间，按布局周期合并来自手势的更新。
+    @objc func trackKeyboard() {
+        guard let area, let host = area.superview else { return }
+        let keyboard = host.keyboardLayoutGuide.layoutFrame
+        if keyboard.intersects(host.safeAreaLayoutGuide.layoutFrame) {
+            area.setNeedsLayout()
+        }
     }
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {

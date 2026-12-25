@@ -10,7 +10,7 @@ final class DesignContextGallery: GalleryPage {
     private var context: HYDesignContext { view.hyDesignSource() }
     private lazy var pageContext = settings.context.child()
     private let scope = UISegmentedControl(items: ["全局", "当前窗口", "仅本页"])
-    private let preview = UIStackView()
+    private let preview = GalleryColumn()
     private var target: HYDesignContext {
         switch scope.selectedSegmentIndex {
         case 1: return settings.context
@@ -60,7 +60,7 @@ final class DesignContextGallery: GalleryPage {
         }
         persistence.accessibilityIdentifier = "design.persistence"
         section("配置范围 · 右上角重置当前范围", [scope] + controls + [persistence, status], gap: 10)
-        column.addArrangedSubview(hint("选择全局会清除当前窗口的覆盖。仅本页的修改不会影响其他页面。"))
+        column.addSubview(hint("选择全局会清除当前窗口的覆盖。仅本页的修改不会影响其他页面。"))
 
         let input = HYInput.singleLine(title: "姓名", placeholder: "请输入姓名", maximumLength: 24,
                                        helperText: "输入后切换配置，检查光标和内容")
@@ -68,6 +68,7 @@ final class DesignContextGallery: GalleryPage {
         let submit = HYButton("hy.action.save") { [weak self] in self?.simulateSubmission() }
         submit.accessibilityIdentifier = "design.submit"
         submitButton = submit
+        notes.onStateChange = { [weak self] _ in self?.view.setNeedsLayout() }
         let sampleTitle = context.label("全局配置", HYFont.f17.bold, color: .primary)
         section("输入与提交 · 保存时切换配置", [sampleTitle, input, notes, submit], gap: 16)
         #if canImport(HYUIListView)
@@ -89,10 +90,9 @@ final class DesignContextGallery: GalleryPage {
         }
         section("弹层 · 展示中切换", [toast, alert, sheet, system])
         let sample = HYButton("局部预览") { [weak self] in self?.toggleOverride() }
-        preview.axis = .vertical
         preview.spacing = 12
-        preview.addArrangedSubview(sample)
-        preview.addArrangedSubview(HYInput.make(placeholder: "请输入姓名"))
+        preview.addSubview(sample)
+        preview.addSubview(HYInput.make(placeholder: "请输入姓名"))
         section("点击局部预览 · 整组切换森林主题和 125% 字号", [preview])
         context.bind(self) { page, snapshot, changes in page.reflect(snapshot, changes: changes) }
     }
@@ -116,6 +116,7 @@ final class DesignContextGallery: GalleryPage {
     }
 
     private func toggleOverride() {
+        defer { view.setNeedsLayout() }
         if preview.hyDesignContext == nil {
             local.update { $0.theme = settings.designs[2]; $0.fontScale = 1.25 }
             preview.hyDesignContext = local
@@ -193,9 +194,8 @@ final class DesignContextGallery: GalleryPage {
     private func makePanel() -> UIView {
         let input = HYInput.multiline(title: "备注", placeholder: "多行内容")
         let change = HYButton("切换配置") { [weak self] in self?.cycle() }
-        let stack = UIStackView(arrangedSubviews: [input, change])
-        stack.axis = .vertical
-        stack.spacing = 16
+        let stack = GalleryColumn([input, change], spacing: 16)
+        input.onStateChange = { [weak stack] _ in stack?.invalidateContent() }
         return stack
     }
 
@@ -214,9 +214,7 @@ final class DesignContextGallery: GalleryPage {
         } else {
             let checkbox = HYAlertCheckbox("同意并继续")
             let change = HYButton("切换配置", role: .secondary) { [weak self] in self?.cycle() }
-            let stack = UIStackView(arrangedSubviews: [checkbox, change])
-            stack.axis = .vertical
-            stack.spacing = 12
+            let stack = GalleryColumn([checkbox, change], spacing: 12)
             let handle = HYAlert.show(from: self, title: "确认弹窗", message: "保存时自动切换配置",
                                       content: stack, actions: actions)
             checkbox.bind(to: handle, actionAt: 1)
@@ -236,13 +234,12 @@ final class DesignContextGallery: GalleryPage {
             label.font = value.design.font(HYFont.f17.medium)
             label.textAlignment = .natural
         })
-        list.heightAnchor.constraint(equalToConstant: 178).isActive = true
         list.apply((1...60).map(Row.init))
         context.bind(list) { list, snapshot, _ in
             snapshot.apply(to: list)
             list.invalidatePresentation()
         }
-        return list
+            return GallerySlot(list, height: 178)
     }
     #endif
 }

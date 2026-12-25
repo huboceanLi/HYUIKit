@@ -40,9 +40,55 @@ list.apply([Entry(id: 1, title: "第一篇"), Entry(id: 2, title: "第二篇")])
 ```
 
 - 默认行高为 52 点。需要按内容测量时传入 `height: { entry, width in ... }`。宽度来自列表当前容器，非正值及非有限行高回退到默认值。
-- `makeView` 只在行进入加载范围时创建视图，适合安装子视图、约束和事件。`configure` 可能多次执行，需覆盖所有可变状态。列表会持有闭包，回调宿主时按需使用弱引用。
+- `makeView` 只在行进入加载范围时创建视图，适合安装子视图和事件。`configure` 可能多次执行，需覆盖所有可变状态。列表会持有闭包，回调宿主时按需使用弱引用。
 - `apply(_:animated:)` 接收完整快照。同一轮布局前只提交最后一份有效数据。ID 必须稳定且唯一，重复时返回 false 并保留原快照。推荐值类型，等值比较应覆盖影响显示及高度的字段，包括样式。
 - `items` 是最近接受的快照。调用 `scrollToItem(id:animated:)` 时可直接提供刚插入的 ID。目标在布局前被筛掉时忽略请求。若已开启减弱动态效果，列表跳过增删和定位动画。
+
+## 异构行与复用
+
+一种内容视图仍使用上面的构造方法。多种视图可以分别注册，配置闭包直接使用具体的视图类型。
+
+```swift
+let text = HYListRow<Entry>(
+    makeView: { UILabel() },
+    configure: { label, entry in label.text = entry.title }
+)
+let icon = HYListRow<Entry>(
+    height: { _, _ in 72 },
+    makeView: { UIImageView() },
+    prepareForReuse: { imageView in imageView.image = nil },
+    configure: { imageView, entry in
+        imageView.image = UIImage(systemName: "photo")
+        imageView.accessibilityLabel = entry.title
+    }
+)
+let mixed = HYListView<Entry, UIView>(row: { $0.id.isMultiple(of: 2) ? icon : text })
+mixed.apply([Entry(id: 1, title: "文章"), Entry(id: 2, title: "插图")])
+```
+
+- 每种样式创建一次注册，`row` 只选择已有注册。列表按注册对象隔离，不同注册即使使用相同视图类型也不会混用。复用池只属于当前列表，`reuseLimit` 默认 16，总量限制在 0...64，设为 0 禁用空闲视图缓存。
+- 影响行类型的字段需要参与模型等值比较。相同 ID 切换类型会更换内容视图，位置及选择仍按 ID 跟踪。外部状态改变类型时调用 `reconfigure(ids:)`。
+- `configure` 每次覆盖可变状态，异步结果仍需核对 ID 和资源版本。`prepareForReuse` 在普通行退出节点后、视图重新可用之前调用。吸顶组头由组头节点单独持有。需要在离屏时立即暂停播放或取消请求的内容应使用展示回调。
+
+## 单选、多选与编辑
+
+```swift
+list.selection = .single
+list.onSelectionChange = { ids in print(ids) }
+
+var multiple = HYListSelection<Entry>.multiple(maximumCount: 5)
+multiple.canSelect = { $0.id != 2 }
+multiple.accessibilityLabel = { $0.title }
+multiple.onlyWhileEditing = true
+list.selection = multiple
+list.setSelectedIDs([2])  // 允许业务预选并锁定不可取消的行
+list.isEditing = true
+```
+
+- 默认 `nil` 不增加控件。选择 `.multiple` 不限数量。开启选择后，非吸顶行在阅读方向起始侧预留最多 44 点，传给行高闭包的是实际内容宽度。可通过 `indicator` 返回自定义图标。
+- 普通模式保留内容控件的点击操作，选择按钮和未被控件占用的正文可触发切换。编辑模式整行响应选择。设置 `onlyWhileEditing` 后退出编辑会隐藏选择控件，保留选中项。
+- `toggleSelection(id:)` 适用于自定义按钮或键盘命令，遵循用户禁选和数量规则。再次选择同一行取消选择。调用 `setSelectedIDs` 可批量回填、清空或设置禁用项，按传入顺序去重，跳过组头和超限项。仅在有序 ID 数组变化时回调。勾选只更新选择控件，业务内容需要联动时可调用 `reconfigure(ids:)`。
+- 默认移除快照中不存在的选择。筛选时设置 `keepsMissingIDs = true` 可保留隐藏项，仍计入数量上限。分段列表跨分类复用时重置选择，业务可在 `onPageBind` 中按分类回填。
 
 ## 行可见性与资源预取
 
@@ -279,6 +325,28 @@ list.hyDesignSource().bind(list, key: "reading") { list, snapshot, _ in
 
 组件默认不吸顶。在初始化时传入 `isPinnedHeader: { $0.isPinnedHeader }` 标记每组的起始行。标记行和后续行共享一个组头，直到下一个标记行。组头沿用原行的高度和绑定闭包，背景应不透明。切换开关后重新提交快照即可，调用 `scrollToItem` 定位到组内时会为吸顶组头留出空间。
 
+## 独立异构分页 HYPager
+
+需要多种不同的视图或控制器时，单独安装 `HYUIKit/Pager` 或 `HYUIPager`。它与列表无相互依赖。共享同一套列表配置、需要连续滚动页头时，使用下文的 `HYListSegmentedView`。
+
+```swift
+let pager = HYPager<String>()
+addChild(pager)
+view.addSubview(pager.view)
+pager.didMove(toParent: self)
+pager.apply([
+    .init(id: "text", title: "文章", makeView: { UILabel() }),
+    .init(id: "media", title: "媒体", makeController: { UIViewController() })
+])
+// 宿主在 viewDidLayoutSubviews 中设置 pager.view.frame，也可以由宿主约束其外框。
+pager.select(id: "media", animated: false)
+```
+
+- 工厂在页面第一次进入视口时调用，返回未被其他容器持有的独立实例。相同 ID 更新标题、调换位置可保留页面。要替换页面实现请更换 ID。重复 ID 或指定无效选中项会拒绝整个快照。
+- `cacheLimit` 默认保留 3 页，最少 1 页。滑动过程中同时可见的两页会暂时保留。缓存淘汰后会重新调用工厂，长期状态由页面外部持有。
+- `configureTitle` 可按选中状态修改按钮，`indicatorView` 接受自定义视图，设回 nil 恢复默认下划线。`onProgress` 按逻辑页坐标报告进度，RTL 下第一页仍为 0。
+- `onWillDisplay` 和 `onDidEndDisplaying` 跟随实际可见页，短暂预览也会通知。用户翻页停稳后才提交选择。点击标题与代码选择直接提交。跨多页跳转和减弱动态效果走无动画路径。
+
 ## 分段列表
 
 在 Gallery 首页选择「列表组件 → 分段列表」。横向拖动内容时，选中标记和文字颜色跟随手指。标题能放下时等宽排列，窄窗下按标题宽度滚动，特别长的单个标题会截断。[分段列表示例](../Example/App/SegmentedListGallery.swift) 演示了 12 个频道、收藏、重排和样式切换。
@@ -503,3 +571,4 @@ list.moveItem(from: IndexPath(row: 0, section: 1), to: IndexPath(row: 0, section
 15. 在「分组拖动排序」中，把第 2 天的「植物园」拖到第 1 天末尾，再拖入空的第 3 天。确认顶部提示显示正确的起止位置，组头保持先后顺序，空组可以再次接收行。
 16. 进入「上下拉加载」，先试回拉再松手，再连续下拉和上拉。松手后首行应停在转圈下方，分页时末行应停在加载文案上方。请求结束前主动滚走，确认回调不会将列表拉回原边缘。打开「提前加载」，快速甩到底，每次手势最多新增一页。到末页后确认「加载更多」禁用，刷新成功后恢复。
 17. 选择「模拟旧分页晚到」，等两秒后确认只有 16 条新版本数据。再试「下一次失败」、取消加载、空列表和短列表。切换分屏宽度时指示器仍应居中，手势和按钮触发次数相同。
+18. 进入「混合列表与多选」，连续选择并达到上限后应可取消，标为不可选的内容无法选中。选中首个可见行并切换其类型，内容高度应变化且选择仍保留。切换单选、多选和编辑开关，验证首个选择保留、关闭编辑恢复整行宽度。

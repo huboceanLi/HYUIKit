@@ -12,5 +12,5 @@ Pod::Spec.new do |s|
   s.pod_target_xcconfig = { 'SUPPORTS_MACCATALYST' => 'YES', 'DEFINES_MODULE' => 'YES' }
   s.source_files = 'Sources/HYUIBadge/**/*.swift'
   s.frameworks = 'UIKit'
-  s.dependency 'HYUIDesign', s.version.to_s
+  s.dependency 'HYUIBadgeRendering', s.version.to_s
 end

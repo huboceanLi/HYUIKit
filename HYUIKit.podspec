@@ -20,7 +20,7 @@ Pod::Spec.new do |s|
     part.source_files = 'Sources/HYUIKit/Subspecs/ExportExtensions.swift'
     part.dependency 'UIKitExtensions', s.version.to_s
   end
-  %w[Core Design Badge Button Input Keyboard Toast Navigation Alert Sheet ListView Storage MediaPicker ImageEditor].each do |component|
+  %w[Core Design Badge Button Input Keyboard Toast Navigation Alert Sheet ListView Storage MediaPicker ImageEditor Layout Image Row StateView Progress HUD SearchBar RichText ContextMenu Pager].each do |component|
     s.subspec component do |part|
       part.source_files = "Sources/HYUIKit/Subspecs/Export#{component}.swift"
       part.dependency "HYUI#{component}", s.version.to_s

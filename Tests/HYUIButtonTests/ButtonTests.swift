@@ -171,7 +171,7 @@ final class ButtonTests: XCTestCase {
         let icon = HYButton(image: image, accessibilityLabel: "收藏") {}
         XCTAssertEqual(icon.accessibilityLabel, "收藏")
         XCTAssertEqual(icon.configuration?.imagePadding, 0)
-        XCTAssertTrue(icon.constraints.contains { $0.firstAttribute == .width && $0.constant >= 44 })
+        XCTAssertGreaterThanOrEqual(icon.intrinsicContentSize.width, 44)
     }
 
     @MainActor
@@ -232,7 +232,7 @@ final class ButtonTests: XCTestCase {
         let button = HYButton("确认", design: try HYDesign.load(overrides: patch)) {}
         XCTAssertEqual(button.configuration?.cornerStyle, .fixed)
         XCTAssertEqual(button.configuration?.background.cornerRadius, 9)
-        XCTAssertTrue(button.constraints.contains { $0.firstAttribute == .height && $0.constant == 56 })
+        XCTAssertGreaterThanOrEqual(button.intrinsicContentSize.height, 56)
         button.usesCapsuleShape = true
         XCTAssertEqual(button.configuration?.cornerStyle, .capsule)
         var states = [Bool]()

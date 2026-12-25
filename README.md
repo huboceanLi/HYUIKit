@@ -1,6 +1,6 @@
 # HYUIKit 0.2.0 · 总库、独立组件及统一设计配置
 
-iPhone、iPad 和 Mac Catalyst 共用一份 UIKit 源码。部署基线为 iOS / Catalyst 15。组件库与 HYGallery 统一使用 CocoaPods，ListView、ImageEditor、MediaPicker、Storage 和 TransitionKit 按需选装。本地开发时将 HYUIKit 与宿主项目放在同级目录。
+iPhone、iPad 和 Mac Catalyst 共用一份 UIKit 源码。部署基线为 iOS / Catalyst 15。组件库与 HYGallery 统一使用 CocoaPods，ListView、ImageEditor、MediaPicker、Storage 和 TransitionKit 按需选装。[布局、图片、通用行、状态页、进度、HUD、搜索、富文本、菜单和分页](Docs/Components.md)也支持独立安装或从总库选装。本地开发时将 HYUIKit 与宿主项目放在同级目录。
 
 HYUIKit 采用 [Proprietary 专有许可](LICENSE)，仅限公司内部使用。
 
@@ -35,6 +35,8 @@ HYGallery 可独立运行。首页按设计系统、反馈组件、列表组件�
 进入「导航与转场 → HYNavigation」打开[导航栏示例](Example/App/NavigationGallery.swift)。切换长标题、双图标、图文混排和仅文字，在 Duo 上观察系统侧栏，再进入编辑页测试加载、重试与返回。
 
 进入「基础组件 → HYKeyboard」打开[手机号登录示例](Example/App/KeyboardGallery.swift)。从灰色 Continue 向下拖过键盘上沿，再向上拉回。输入数字后可用同样的手势检查是否误触提交。
+
+进入「组合示例 → 组件组合与样式」体验[分页、搜索、长按菜单和多任务进度](Example/App/ComponentShowcase.swift)。进入「列表组件 → 混合列表与多选」体验[异构行复用和编辑选择](Example/App/MixedListGallery.swift)。
 
 进入「基础组件 → HYBadgeView」打开[独立角标示例](Example/App/BadgeGallery.swift)。切换红点和数字，对比普通图标上的角标与列表行末尾的气泡。选择 0 清除，再切回数字。
 
@@ -84,12 +86,11 @@ HYGallery 可独立运行。首页按设计系统、反馈组件、列表组件�
 [HYViewport](Sources/HYUIDesign/Design.swift) 只计算几何信息。[HYContentArea](Sources/HYUIDesign/DesignUI.swift) 提供动态更新的布局参考区域。自定义 Alert、贴底操作列表和 Toast 已在组件内部接入。系统导航与面板由 UIKit 管理。宿主页面如需双列，主动调用布局接口，库不会遍历或重排宿主已有视图。
 
 ```swift
-// viewDidLoad 中只安装一次。将滚动视图的四边约束到 area，交互内容仍放在滚动视图内。
+// 在 viewDidLoad 中安装一次。回调给出宿主坐标系中的可用区域。
 let area = HYContentArea(in: view)
-
-// 在 viewDidLayoutSubviews 中更新包含两块内容的 UIStackView，不重建输入框。
-let viewport = HYViewport.resolve(in: view)
-viewport.arrange(sections)
+area.onLayout = { [weak self] rect in
+    self?.scroll.frame = rect
+}
 ```
 
 在 [示例页](Example/App/Gallery.swift) 中切换配置、开启本页圆角覆盖，再依次展开、旋转、半折叠和收起。检查输入文案与开关状态是否保留。分别在弹窗提交、提示并排、编辑面板弹出键盘时重复变化，确认没有遮挡或重复回调。几何测试使用自定义尺寸，实际屏幕效果仍需设备或模拟器验收。
@@ -106,6 +107,10 @@ require_relative '../HYUIKit/Scripts/local_pods'
 # 以下调用放在现有 target 内，按需选择一行
 hyui_pods 'HYUIKit'
 # hyui_pods 'HYUIKit/ListView'         # 仅列表
+# hyui_pods 'HYUIKit/Row', 'HYUIKit/Image' # 按需组合
+# hyui_pods 'HYUILayout'                # 单装 Frame 布局工具
+# hyui_pods 'HYUIMediaPicker/Editing'   # 选择器带编辑
+# hyui_pods 'HYUIToast/Lottie'          # 提示带动画
 # hyui_pods 'TransitionKit'             # 独立转场
 # hyui_pods 'HYUIKit/TransitionKit'     # 从总库选装
 # hyui_pods 'HYUIKit/ListView', 'HYUIKit/TransitionKit'
@@ -262,7 +267,7 @@ HYMediaPicker.show(from: self, configuration: .init(maximumCount: 9)) { result i
 }
 ```
 
-选择器自动安装 HYUIImageEditor。使用 [HYMediaPicker.showEditing](Docs/ImageEditor.md#选择器内编辑) 在预览中编辑，并优先读取返回项的 `editedImage`。原有 `show` 只返回相册资源。
+需要选图内编辑时显式安装 `HYUIMediaPicker/Editing`。基础版调用 `showEditing` 会回调 `.unavailable`。使用 [HYMediaPicker.showEditing](Docs/ImageEditor.md#选择器内编辑) 在预览中编辑，并优先读取返回项的 `editedImage`。原有 `show` 只返回相册资源。
 
 HYGallery → 媒体组件 → HYMediaPicker 可测试单选、多选、横滑连选、缩放和预览。预选回填、有限访问、原图获取及上游许可证见[接入指南](Docs/MediaPicker.md)。
 
@@ -369,9 +374,14 @@ if let window = view.window {
 
 ```swift
 let badge = HYBadgeView(.dot)
-let row = UIStackView(arrangedSubviews: [UILabel(), badge])
-row.alignment = .center
-row.spacing = 8
+row.addSubview(badge)
+
+// 在宿主的 layoutSubviews 中按当前内容测量，角标变化后重新布局。
+badge.bounds.size = badge.intrinsicContentSize
+let rtl = row.effectiveUserInterfaceLayoutDirection == .rightToLeft
+let offset = 8 + badge.bounds.width / 2
+badge.center = CGPoint(x: rtl ? row.bounds.minX + offset : row.bounds.maxX - offset,
+                       y: row.bounds.midY)
 
 badge.badge = .count(12)                    // 数字变化自动滚动
 badge.setBadge(.count(128), animated: false) // 复用时直接显示 99+
@@ -485,7 +495,7 @@ nav.setLoading(false, for: "save")
 
 ## Keyboard 键盘联动
 
-使用 `import HYUIKit` 或单装 `HYUIKeyboard`。在页面的 `viewDidLoad` 中安装一次，组件负责将表单和操作区加入页面并设置外部约束。
+使用 `import HYUIKit` 或单装 `HYUIKeyboard`。在页面的 `viewDidLoad` 中安装一次，组件负责将表单和操作区加入页面并按可用区域设置 Frame。
 
 ```swift
 let scroll = UIScrollView()
@@ -493,10 +503,10 @@ let proceed = HYButton("继续") { /* 由页面处理 */ }
 HYKeyboard.attach(to: self, scrollView: scroll, bottomView: proceed,
                   spacing: 24, horizontalInset: 24, maximumWidth: 382,
                   interactive: true, dismissOnTap: true)
-// 将表单放入 scroll，使用 contentLayoutGuide 和 frameLayoutGuide 布局。
+// 在布局回调中设置表单内容的 frame 和 scroll.contentSize。
 ```
 
-- `bottomView` 可传入有固有高度或内部高度约束的按钮、工具栏。单装时可直接用 UIButton。默认底部间距 24 pt，横向铺满可用宽度。
+- `bottomView` 可传入实现 sizeThatFits、提供固有高度或内部约束可测量的按钮、工具栏。单装时可直接用 UIButton。默认底部间距 24 pt，横向铺满可用宽度。
 - `interactive` 默认开启。手指从表单或操作区向下滑过键盘上沿时，系统控制跟手、收起和回弹。设为 `false` 仍会避让键盘。
 - `dismissOnTap` 默认关闭。开启后可点空白处结束编辑，输入框和按钮仍可正常点击。
 
@@ -534,20 +544,13 @@ choice.bind(to: handle, actionAt: 0)
 | 选择时间、输入并确认 | `HYSheet.picker` | 贴底，顶栏有关闭和确认按钮，内容由调用方提供 |
 | 展示视图或完整页面 | `HYSheet.show` | 系统半屏和全屏两档。宽窗口中有有效来源时使用锚定弹出框 |
 
-自定义内容可以是已有的视图或纵向栈。视图需要能通过固有尺寸或约束算出高度，展开内容后面板会重新布局。超高时整卡滚动。传入的视图应尚未挂载，关闭后可以复用。
+自定义内容通过 sizeThatFits、固有尺寸或已有内部约束提供高度。内容变化后调用 `sheet?.invalidateContentLayout()` 重新测量。超高时整卡滚动。传入的视图应尚未挂载，关闭后可以复用。
 
 ```swift
-let title = UILabel()
-title.text = "设备详情"
-let close = UIButton(type: .system)
-close.setTitle("关闭", for: .normal)
-let content = UIStackView(arrangedSubviews: [title, close])
-content.axis = .vertical
-content.spacing = 16
-content.isLayoutMarginsRelativeArrangement = true
-content.directionalLayoutMargins = .init(top: 24, leading: 24, bottom: 16, trailing: 24)
+let content = UIButton(type: .system)
+content.setTitle("关闭设备详情", for: .normal)
 let sheet = HYSheet.custom(from: self, content: content, style: .standard)
-close.addAction(UIAction { [weak sheet] _ in sheet?.close() }, for: .touchUpInside)
+content.addAction(UIAction { [weak sheet] _ in sheet?.close() }, for: .touchUpInside)
 ```
 
 默认可点击遮罩关闭，也可按 Escape 或使用读屏退出手势。自定义面板设置 `dismissOnBackdrop: false` 后会禁用这三种关闭方式，需要在内容里提供关闭入口。
@@ -626,7 +629,7 @@ HYToast.hide(in: view)
 | `icon` | 内置 `.success`、`.error`、`.warning`，可传 `.image(image)`、`.lottie("文件名", bundle: .main)` 或 `.custom { MyIconView() }`。内置动画缺失时使用系统符号 |
 | `action` | 点击一次即关闭，超时和主动隐藏不触发回调。长按钮或辅助功能大字号时按钮移至下方 |
 
-成功提示使用勾选动画，错误和警告默认使用相同的提示动画。常驻提示会占用队列名额，建议提供操作按钮或在任务结束时主动清空。
+选装 Lottie 后，成功提示使用勾选动画，错误和警告使用相同的提示动画。常驻提示会占用队列名额，建议提供操作按钮或在任务结束时主动清空。
 
 | 默认样式 | 规格 |
 |---|---|
@@ -637,7 +640,7 @@ HYToast.hide(in: view)
 
 通过 `components.toast` 调整时长、同时显示数量和圆角，通过 `semantic.toastTint`、`semantic.toastText` 选择叠加色和文字色。降低透明度时采用实色背景，减弱动态效果时显示动画终帧。
 
-Toast 直接依赖 Lottie，并通过 HYUIDesign 使用 HYSwiftSignalKit。由 [HYUIToast.podspec](HYUIToast.podspec) 声明 `lottie-ios ~> 4.6.1`。从旧版升级时请在接入总库或 Toast 的宿主重新执行 `pod install`，确保包含新增源码及 `HYUIToastResources.bundle`。
+默认使用系统符号。保留内置动画或使用 `.lottie` 时，安装 `HYUIToast/Lottie`，例如 `hyui_pods 'HYUIKit', 'HYUIToast/Lottie'`。该选项引入 Lottie 与动画资源包。也可以通过 `.custom` 提供自己的视图。
 
 ## 模块边界
 
@@ -649,9 +652,9 @@ Toast 直接依赖 Lottie，并通过 HYUIDesign 使用 HYSwiftSignalKit。由 [
 | HYUIMediaPicker | 相册选择器，按点选顺序返回原始资源或带编辑图的结果 |
 | HYUIStorage | 可选的沙盒存储组件，提供媒体分类、自定义路径、文件读写、空间统计及清理 |
 | UIKitExtensions | 字符串处理、图标渲染与透明度归一化、视图和矩形几何属性、安全区、窗口信息与系统栏高度 |
-| HYUIToast | 图文提示、操作和容器队列，依赖 Design 和 Lottie |
-| HYUIBadge、HYUIInput、HYUIKeyboard | 未读角标、输入框、键盘联动，各自只依赖 Design |
-| HYUIButton | 按钮及加载状态，依赖 Design 和 Badge |
+| HYUIToast | 图文提示、操作和容器队列，Lottie 按需选装 |
+| HYUIInput、HYUIKeyboard | 输入框、键盘联动，各自只依赖 Design |
+| HYUIBadge、HYUIButton | 共享 HYUIBadgeRendering，按钮单独引入 Design 的加载样式 |
 | HYUIAlert、HYUISheet | 公用 HYUIOverlay 的卡片、原生操作按钮和提交状态。单装弹窗不引入按钮子库 |
 | HYUINavigation、HYUISheet | 公用 HYUIPresentation 的视图与导航按钮来源，互不依赖 |
 | HYUIDesign | 强类型配置、默认资源、字体、颜色、原生按钮样式和动画参数 |

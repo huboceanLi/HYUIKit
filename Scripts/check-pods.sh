@@ -33,11 +33,11 @@ names = {s['name'] for s in specs}
 required = {n if n in ('UIKitExtensions', 'TransitionKit') else 'HYUI'+n.split('/')[0] for n in (selection+' '+expected).split()}
 assert required == names, (required, names)
 assert len({s['version'] for s in specs}) == 1
-has_toast = 'HYUIToast' in names
+has_toast = 'Toast/Lottie' in selection.split()
 owners = {s['name'] for s in specs if s.get('resource_bundles')}
-assert owners == names & {'HYUIDesign', 'HYUIToast', 'HYUIAlert', 'HYUIInput', 'HYUINavigation', 'HYUIImageEditor'}
+assert owners == names & {'HYUIDesign', 'HYUIAlert', 'HYUIInput', 'HYUINavigation', 'HYUIImageEditor'}
 has_alert = 'HYUIAlert' in names
-# 公共模块仍只交付一份 Design 默认文件，动画和 Lottie 仅随 Toast 安装。
+# 公共模块仍只交付一份 Design 默认文件，动画和 Lottie 仅随 Toast/Lottie 安装。
 lock = (folder/'Podfile.lock').read_text().split('DEPENDENCIES:')[0]
 installed = set(re.findall(r'^  - ([\w-]+)(?:/[\w/-]+)? \(', lock, re.M))
 external = {'lottie-ios'} if has_toast else set()
@@ -58,6 +58,9 @@ project = (pods/'Pods.xcodeproj/project.pbxproj').read_text()
 assert project.count('HYUIConfig.json in Resources */ =') == int('HYUIDesign' in names)
 assert project.count('Localizable.xcstrings in Resources */ =') == int('HYUIDesign' in names)
 assert 'Gallery.swift in Sources' not in project
+configs = '\n'.join(path.read_text() for path in (pods/'Target Support Files').glob('HYUI*/*.debug.xcconfig'))
+assert ('HY_TOAST_LOTTIE' in configs) == has_toast
+assert ('HY_PICKER_EDITING' in configs) == ('MediaPicker/Editing' in selection.split())
 assert ('HYAsyncDisplayKitCatalyst.h' in project) == ('HYAsyncDisplayKit' in installed)
 if 'TransitionKit' in names:
     assert 'IPHONEOS_DEPLOYMENT_TARGET = 14.0;' not in project
@@ -95,20 +98,29 @@ for s in specs:
         assert not s.get('dependencies')
     if s['name'] == 'HYUIKit':
         selected = set(re.findall(r'^  - HYUIKit/(\w+) \(', lock, re.M))
-        assert 'Exports.swift in Sources' not in project
+        assert '/* Exports.swift in Sources */' not in project
         for part in s['subspecs']:
             source = Path(part['source_files'])
-            assert (source.name+' in Sources' in project) == (part['name'] in selected)
+            assert ('/* '+source.name+' in Sources */' in project) == (part['name'] in selected)
             assert set(re.findall(r'import (\w+)',source.read_text())) == set(part['dependencies'])
         continue
     for source in Path('Sources',s['name']).rglob('*.swift'):
-        assert source.name+' in Sources' in project, source
+        assert '/* '+source.name+' in Sources */' in project, source
         for dep in re.findall(r'import (HY\w+|UIKitExtensions|TransitionKit)',source.read_text()):
-            assert dep in s.get('dependencies', {}), (source,dep)
+            allowed = set(s.get('dependencies', {}))
+            if s['name'] == 'HYUIMediaPicker' and 'HY_PICKER_EDITING' in source.read_text():
+                allowed.add('HYUIImageEditor')
+            assert dep in allowed, (source,dep)
 print(selection, '→', ', '.join(sorted(names)))
 PY
 }
 # 确认单装列表、总库按需导入和默认安装之间的依赖边界。
+verify Layout ''
+verify Kit/Layout Layout
+for component in Image Row StateView Progress HUD SearchBar RichText ContextMenu Pager; do
+  verify "$component" 'Core Design'
+  verify "Kit/$component" "$component Core Design"
+done
 verify TransitionKit ''
 verify Kit/TransitionKit TransitionKit
 verify 'TransitionKit ListView' ''
@@ -117,32 +129,34 @@ verify ListView ''
 verify Kit/ListView ListView
 verify ImageEditor 'Core Design'
 verify Kit/ImageEditor 'ImageEditor Core Design'
-verify MediaPicker 'ImageEditor Core Design'
-verify Kit/MediaPicker 'MediaPicker ImageEditor Core Design'
+verify MediaPicker 'Core Design'
+verify MediaPicker/Editing 'ImageEditor Core Design'
+verify Kit/MediaPicker 'MediaPicker Core Design'
 verify 'Kit/MediaPicker Kit/ImageEditor' 'MediaPicker ImageEditor Core Design'
 verify Storage ''
 verify Kit/Storage Storage
 verify Kit/Core Core
-verify Badge 'Core Design'
-verify Kit/Badge 'Badge Core Design'
-verify Kit/Button 'Button Badge Core Design'
+verify Badge 'BadgeRendering Core Design'
+verify Kit/Badge 'Badge BadgeRendering Core Design'
+verify Kit/Button 'Button BadgeRendering Core Design'
 verify Kit/Input 'Input Core Design'
 verify Kit/Keyboard 'Keyboard Core Design'
 verify Toast 'Core Design'
-verify Button 'Badge Core Design'
+verify Toast/Lottie 'Core Design'
+verify Button 'BadgeRendering Core Design'
 verify Input 'Core Design'
 verify Keyboard 'Core Design'
-verify 'Keyboard Input Button' 'Badge Core Design'
+verify 'Keyboard Input Button' 'BadgeRendering Core Design'
 verify Navigation 'Core Design Presentation'
 verify Kit/Navigation 'Navigation Core Design Presentation'
 verify UIKitExtensions ''
 verify Kit/Extensions UIKitExtensions
 verify Alert 'Core Design Overlay'
 verify Sheet 'Core Design Overlay Presentation'
-verify 'Toast Button' 'Badge Core Design'
-defaults='Core Design Toast Badge Button Input Keyboard Navigation Alert Sheet Overlay Presentation UIKitExtensions'
+verify 'Toast Button' 'BadgeRendering Core Design'
+defaults='Core Design Toast Badge BadgeRendering Button Input Keyboard Navigation Alert Sheet Overlay Presentation UIKitExtensions'
 verify Kit "$defaults"
-verify 'Kit Kit/MediaPicker' "$defaults MediaPicker ImageEditor"
+verify 'Kit Kit/MediaPicker' "$defaults MediaPicker"
 verify 'Kit Kit/ListView' "$defaults ListView"
 verify 'Kit Kit/ListView Kit/Storage' "$defaults ListView Storage"
 (cd Example && pod install --deployment --silent)

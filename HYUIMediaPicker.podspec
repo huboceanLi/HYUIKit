@@ -10,9 +10,16 @@ Pod::Spec.new do |s|
   s.swift_version = '5.0'
   s.static_framework = true
   s.pod_target_xcconfig = { 'SUPPORTS_MACCATALYST' => 'YES', 'DEFINES_MODULE' => 'YES' }
-  s.source_files = 'Sources/HYUIMediaPicker/**/*.swift'
   s.preserve_paths = 'Sources/HYUIMediaPicker/Licenses/*'
   s.frameworks = 'UIKit', 'Photos', 'PhotosUI'
   s.dependency 'HYUIDesign', s.version.to_s
-  s.dependency 'HYUIImageEditor', s.version.to_s
+  s.default_subspecs = 'Base'
+  s.subspec 'Base' do |base|
+    base.source_files = 'Sources/HYUIMediaPicker/**/*.swift'
+  end
+  s.subspec 'Editing' do |adapter|
+    adapter.dependency 'HYUIMediaPicker/Base', s.version.to_s
+    adapter.dependency 'HYUIImageEditor', s.version.to_s
+    adapter.pod_target_xcconfig = { 'SWIFT_ACTIVE_COMPILATION_CONDITIONS' => '$(inherited) HY_PICKER_EDITING' }
+  end
 end

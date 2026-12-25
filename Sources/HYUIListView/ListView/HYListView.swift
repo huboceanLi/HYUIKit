@@ -54,6 +54,8 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
     private var indices: [Model.ID: Int] = [:]
     private var pendingReconfiguration = Set<Model.ID>()
     private let activity = ListViewport<Model, Content>()
+    private let choices: ListSelectionState<Model>
+    private let isPinnedHeader: ((Model) -> Bool)?
     private var pageVisible = true
     private var pendingPage: UUID?
     private var activityNeedsUpdate = false
@@ -111,13 +113,41 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
     ///     吸顶组头不参与侧滑。请用稳定 ID 处理回调，并在模型等值比较中包含影响操作的字段。
     ///   - makeView: 按需创建行视图，适合安装一次性的布局和事件。
     ///   - configure: 在首次显示、内容变化和重新布局时绑定数据。应覆盖上一条数据留下的状态。
-    public init(
+    public convenience init(
         height: @escaping (Model, CGFloat) -> CGFloat = { _, _ in 52 },
         isPinnedHeader: ((Model) -> Bool)? = nil,
         swipeActions: ((Model) -> HYListSwipeActions?)? = nil,
         makeView: @escaping () -> Content,
         configure: @escaping (Content, Model) -> Void
     ) {
+        let registration = ListRowContent(height: height, makeView: makeView, configure: configure)
+        self.init(
+            isPinnedHeader: isPinnedHeader, swipeActions: swipeActions, pool: nil,
+            registration: { _ in registration })
+    }
+
+    /// 异构列表按模型选择预先创建的行注册。保持注册对象稳定，同一 ID 切换注册时会更换内容视图。
+    /// reuseLimit 是每个列表可保留的空闲视图总数，默认 16，限制在 0...64。吸顶组头由组头节点管理。
+    public convenience init(
+        isPinnedHeader: ((Model) -> Bool)? = nil,
+        swipeActions: ((Model) -> HYListSwipeActions?)? = nil,
+        reuseLimit: Int = 16,
+        row: @escaping (Model) -> HYListRow<Model>
+    ) where Content == UIView {
+        self.init(
+            isPinnedHeader: isPinnedHeader, swipeActions: swipeActions,
+            pool: ListRowPool(limit: reuseLimit), registration: { row($0).content })
+    }
+
+    private init(
+        isPinnedHeader: ((Model) -> Bool)?,
+        swipeActions: ((Model) -> HYListSwipeActions?)?,
+        pool: ListRowPool<Model, Content>?,
+        registration: @escaping (Model) -> ListRowContent<Model, Content>
+    ) {
+        self.isPinnedHeader = isPinnedHeader
+        let choices = ListSelectionState<Model>()
+        self.choices = choices
         let swipe = swipeActions.map {
             ListSwipeBinding(coordinator: ListSwipeCoordinator(), actions: $0)
         }
@@ -129,8 +159,7 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
             if travel > 0 { entries.append(.space(ListHeaderSpace(height: travel))) }
             for model in models {
                 if isPinnedHeader?(model) == true {
-                    header = HostedListHeader(
-                        model: model, height: height, makeView: makeView, configure: configure)
+                    header = HostedListHeader(model: model, row: registration(model))
                 }
                 entries.append(.row(model, header))
             }
@@ -141,11 +170,15 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
             case .space(let space): return space.makeItem()
             case .row(let model, let header):
                 return HostedListItem(
-                    model: model, header: header, height: height, swipe: swipe,
-                    makeView: makeView, configure: configure)
+                    model: model, header: header, row: registration(model), pool: pool,
+                    selection: choices, swipe: swipe)
             }
         }
         super.init(frame: .zero)
+        choices.toggle = { [weak self] id in
+            guard let self, self.pageVisible, self.pendingPage == nil else { return }
+            self.toggleSelection(id: id)
+        }
         list.isAccessibilityContainer = false
         list.useMainQueueTransactions = true
         list.synchronizesFrameWithLayout = true
@@ -234,6 +267,7 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
         hasPendingData = true
         pendingAnimation = animated
         setNeedsLayout()
+        if !choices.ids.isEmpty { setSelectedIDs(choices.ids) }
         return true
     }
 
@@ -406,6 +440,88 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
     }
 }
 
+// MARK: - 单选、多选和编辑
+
+extension HYListView {
+    /// 默认 nil，保持行视图原有布局和交互。开启后为普通行在阅读方向起始侧预留最多 44 点。
+    /// 从多选切换为单选只保留最早的选择，关闭选择时清空。
+    public var selection: HYListSelection<Model>? {
+        get { choices.configuration }
+        set {
+            choices.configuration = newValue
+            invalidatePresentation()
+            setSelectedIDs(choices.ids)
+        }
+    }
+
+    /// 编辑时整行触发选择，覆盖行内点击操作。退出编辑保留已选 ID。
+    public var isEditing: Bool {
+        get { choices.editing }
+        set {
+            guard choices.editing != newValue else { return }
+            choices.editing = newValue
+            guard selection != nil else { return }
+            closeSwipeActions(animated: false)
+            invalidatePresentation()
+        }
+    }
+
+    /// 按选中顺序排列的业务 ID。只读，回填使用 setSelectedIDs。
+    public var selectedIDs: [Model.ID] { choices.ids }
+
+    /// 用户操作、代码回填、快照移除选中行或配置改变导致选择变化时，回调一次最终结果。
+    public var onSelectionChange: (([Model.ID]) -> Void)? {
+        get { choices.onChange }
+        set { choices.onChange = newValue }
+    }
+
+    /// 业务回填，允许预选禁用行。跳过重复、组头和超限 ID。默认也跳过快照中不存在的行。
+    public func setSelectedIDs(_ ids: [Model.ID]) {
+        let values = ids.filter { id in
+            guard let index = indices[id] else { return true }
+            return isPinnedHeader?(items[index]) != true
+        }
+        guard let changed = choices.replace(values, indices: indices) else { return }
+        // 勾选无需重测或重新配置业务内容，避免头像请求等随选择反复启动。
+        if let active = choices.active, !changed.isEmpty {
+            let snapshot = list.viewportItems
+            list.forEachItemNode { node in
+                guard let node = node as? HostedNode<Content>, let wrapper = node.choice,
+                    let index = node.index, snapshot.indices.contains(index),
+                    let row = snapshot[index] as? HostedListItem<Model, Content>,
+                    changed.contains(row.model.id)
+                else { return }
+                wrapper.updateIndicator(
+                    model: row.model, selection: active,
+                    selected: choices.selected.contains(row.model.id))
+            }
+        }
+        onSelectionChange?(choices.ids)
+    }
+
+    /// 与点击采用相同的禁选和数量规则。选中行再次触发会取消；未改变返回 false。
+    @discardableResult
+    public func toggleSelection(id: Model.ID) -> Bool {
+        guard let selection = choices.active, let index = indices[id],
+            isPinnedHeader?(items[index]) != true, selection.canSelect(items[index])
+        else { return false }
+        if choices.selected.contains(id) {
+            setSelectedIDs(choices.ids.filter { $0 != id })
+        } else if selection.replacesPrevious {
+            if let previous = choices.ids.first, let old = indices[previous],
+                !selection.canSelect(items[old])
+            {
+                return false
+            }
+            setSelectedIDs([id])
+        } else {
+            guard choices.ids.count < selection.limit else { return false }
+            setSelectedIDs(choices.ids + [id])
+        }
+        return true
+    }
+}
+
 // MARK: - 可见性和滚动
 
 extension HYListView {
@@ -490,12 +606,15 @@ extension HYListView {
         restorePageConfiguration = {
             [
                 weak self, onWillDisplay, onDidEndDisplaying, prefetch,
-                onScroll, sectionIndex, indexHapticsEnabled
+                onScroll, sectionIndex, indexHapticsEnabled, selection, isEditing, onSelectionChange
             ] in
             self?.onWillDisplay = onWillDisplay
             self?.onDidEndDisplaying = onDidEndDisplaying
             self?.prefetch = prefetch
             self?.onScroll = onScroll
+            self?.selection = selection
+            self?.isEditing = isEditing
+            self?.onSelectionChange = onSelectionChange
             self?.sectionIndex = sectionIndex
             self?.indexHapticsEnabled = indexHapticsEnabled
         }
@@ -1008,6 +1127,8 @@ extension HYListView {
         pendingHeaderOffset = nil
         pendingReconfiguration.removeAll()
         pendingPage = UUID()
+        // 复用列表之前丢弃旧页选择，避免同 ID 在新分类中被误选或通知旧页面。
+        _ = choices.replace([], indices: indices)
         needsPresentationUpdate = true
         guard apply(models) else {
             apply([])

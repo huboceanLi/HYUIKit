@@ -89,6 +89,7 @@ final class NavigationGallery: GalleryPage {
                 guard let self else { return }
                 taps += 1
                 counter?.text = "已响应 \(taps) 次"
+                view.setNeedsLayout()
                 notify("第 \(taps) 次")
             }
         ], scroll: .fixed)
@@ -132,8 +133,8 @@ final class NavigationGallery: GalleryPage {
             toggle.addAction(UIAction { [weak self, weak toggle] _ in
                 self?.nav.item("save")?.isEnabled = toggle?.isOn == true
             }, for: .valueChanged)
-            let line = UIStackView(arrangedSubviews: [design.label("允许保存", HYFont.f17.regular), toggle])
-            line.alignment = .center
+            let line = GalleryPair(
+                design.label("允许保存", HYFont.f17.regular), trailing: toggle, spacing: 8)
             let name = HYInput.make(placeholder: "昵称")
             name.text = "林一"
             section("本地演示", [

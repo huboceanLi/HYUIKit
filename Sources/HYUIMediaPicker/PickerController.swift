@@ -1,7 +1,6 @@
 import UIKit
 import Photos
 import PhotosUI
-import HYUIImageEditor
 import HYUIDesign
 
 final class PickerController: UIViewController, PHPhotoLibraryChangeObserver {
@@ -18,7 +17,7 @@ final class PickerController: UIViewController, PHPhotoLibraryChangeObserver {
     private var stopped = false
     private var generation = 0
     private var loading = false
-    private var pendingEdit: (String, HYImageEditor.Output)?
+    private var pendingEdit: (String, PickerEditOutput)?
     private var reportedLimit = false
     private let queue = DispatchQueue(label: "HYUIMediaPicker.library", qos: .userInitiated)
     private let albums = UIButton(type: .system)
@@ -271,13 +270,13 @@ final class PickerController: UIViewController, PHPhotoLibraryChangeObserver {
         if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
     }
 
-    func accept(_ output: HYImageEditor.Output, for id: String) {
+    func accept(_ output: PickerEditOutput, for id: String) {
         guard !stopped, let edits else { return }
         if loading {
             pendingEdit = (id, output)
             return
         }
-        if output.draft.isEdited {
+        if output.isEdited {
             guard selection.set(id, selected: true) else {
                 showLimit()
                 return

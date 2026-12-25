@@ -28,7 +28,7 @@ end
 | 仅由总库导出选择器 | `hyui_pods 'HYUIKit/MediaPicker'` | `import HYUIKit` |
 | 默认组件加选择器 | `hyui_pods 'HYUIKit', 'HYUIKit/MediaPicker'` | `import HYUIKit` |
 
-独立 Pod 直接依赖 HYUIDesign 和 HYUIImageEditor，并通过设计模块使用 HYUICore 和 HYSwiftSignalKit。默认安装 HYUIKit 时不引入选择器。当前使用仓库本地规格，尚未发布远端版本。
+独立 Pod 默认仅直接依赖 HYUIDesign，并通过设计模块使用 HYUICore 和 HYSwiftSignalKit。默认安装 HYUIKit 时不引入选择器。当前使用仓库本地规格，尚未发布远端版本。
 
 ## 相册权限
 
@@ -73,6 +73,8 @@ final class ProfileController: UIViewController {
 - `.selected` 仅返回按顺序排列的 PHAsset，设备外不要将 localIdentifier 当作通用文件地址。图库权限和资源可用性会变化，使用前需处理读取失败。GIF 和实况照片在网格与预览中按静态图显示。当前范围不含相机、视频选择和发送流程。
 
 ## 在预览中编辑
+
+单装时使用 `hyui_pods 'HYUIMediaPicker/Editing'`，从总库导出时使用 `hyui_pods 'HYUIKit/MediaPicker', 'HYUIMediaPicker/Editing'`。仅安装基础选择器时，调用 `showEditing` 直接回调 `.unavailable`，不会请求相册权限。
 
 `HYMediaPicker.showEditing(from:previous:completion:)` 全屏展示选择器。点大图工具栏中的裁剪、画笔或调色图标直接编辑。确认后回到预览，已修改的照片自动选中。顶部圆圈显示选择顺序。点返回回到网格，点蓝色对勾完成选图。返回的 `Item.asset` 是原始相册资源，编辑图由 `Item.editedImage` 提供。下次把已选数组传入 `previous` 即可恢复草稿。普通 `show` 保留原有行为。详见[完整调用及回填规则](ImageEditor.md#选择器内编辑)。
 

@@ -44,6 +44,32 @@
             }
         }
 
+        func testGalleryColumnReflowsWithoutRecreatingControls() {
+            let toggle = UISwitch()
+            let label = UILabel()
+            label.text = "Toggle"
+            let trailing = GalleryPair(label, trailing: toggle)
+            let other = GallerySlot(UIView(), height: 45)
+            let column = GalleryColumn([trailing, other], spacing: 12, splitWidth: 500)
+            for width: CGFloat in [720, 250, 720] {
+                column.semanticContentAttribute = .forceRightToLeft
+                let fit = column.sizeThatFits(CGSize(width: width, height: 900))
+                column.frame = CGRect(origin: .zero, size: fit)
+                column.layoutIfNeeded()
+                XCTAssertTrue(toggle.superview === trailing)
+                XCTAssertFalse(trailing.frame.intersects(other.frame))
+                XCTAssertTrue(column.bounds.contains(trailing.frame))
+                XCTAssertTrue(column.bounds.contains(other.frame))
+                if width == 250
+                    || column.traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+                {
+                    XCTAssertLessThan(trailing.frame.maxY, other.frame.minY)
+                } else {
+                    XCTAssertGreaterThan(trailing.frame.minX, other.frame.maxX)
+                }
+            }
+        }
+
         func testActionRowWrapsAndRestoresReadingDirection() {
             let left = UIButton(type: .system)
             let right = UIButton(type: .system)

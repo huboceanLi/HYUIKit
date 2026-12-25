@@ -1,7 +1,57 @@
 import UIKit
 import Photos
 import HYUIDesign
-@_spi(HYMedia) import HYUIImageEditor
+#if HY_PICKER_EDITING && canImport(HYUIImageEditor)
+    @_spi(HYMedia) import HYUIImageEditor
+#else
+    /// 未安装编辑器时只显示返回与完成，不加载编辑工具和资源。
+    private final class MediaToolbar: UIView {
+        private let close = UIButton(type: .system)
+        private let done = UIButton(type: .system)
+        var onClose: (() -> Void)?
+        var onDone: (() -> Void)?
+        var vertical = false { didSet { if oldValue != vertical { setNeedsLayout() } } }
+        var canFinish: Bool {
+            get { done.isEnabled }
+            set { done.isEnabled = newValue }
+        }
+
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            for button in [close, done] {
+                addSubview(button)
+                button.tintColor = .white
+            }
+            close.addAction(
+                UIAction { [weak self] _ in self?.onClose?() }, for: .primaryActionTriggered)
+            done.addAction(
+                UIAction { [weak self] _ in self?.onDone?() }, for: .primaryActionTriggered)
+            close.setImage(UIImage(systemName: "chevron.backward"), for: .normal)
+            done.setImage(UIImage(systemName: "checkmark"), for: .normal)
+        }
+
+        @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+        func overview(_ snapshot: HYDesignSnapshot, back: Bool, editable: Bool) {
+            close.accessibilityLabel = snapshot.text("hy.action.back")
+            done.accessibilityLabel = snapshot.text("hy.action.done")
+        }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            let side = min(48, vertical ? bounds.height / 2 : bounds.width / 2)
+            let rtl = effectiveUserInterfaceLayoutDirection == .rightToLeft
+            close.frame =
+                vertical
+                ? CGRect(x: 0, y: 0, width: bounds.width, height: side)
+                : CGRect(x: rtl ? bounds.width - side : 0, y: 0, width: side, height: bounds.height)
+            done.frame =
+                vertical
+                ? close.frame.offsetBy(dx: 0, dy: bounds.height - side)
+                : CGRect(x: rtl ? 0 : bounds.width - side, y: 0, width: side, height: bounds.height)
+        }
+    }
+#endif
 
 private final class PreviewLayout: UICollectionViewFlowLayout {
     override var flipsHorizontallyInOppositeLayoutDirection: Bool { true }
@@ -68,7 +118,9 @@ final class PickerPreview: UIViewController, UICollectionViewDataSource, UIColle
             else { self.navigationController?.popViewController(animated: true) }
         }
         toolbar.onDone = { [weak self] in self?.owner?.done() }
-        toolbar.onTool = { [weak self] in self?.startEdit($0) }
+        #if HY_PICKER_EDITING && canImport(HYUIImageEditor)
+            toolbar.onTool = { [weak self] in self?.startEdit($0) }
+        #endif
         for item in [pages, counter, select, toolbar, progress] { view.addSubview(item) }
         owner?.source.bind(self, key: "preview") { page, snapshot, changes in
             page.view.semanticContentAttribute = snapshot.localization.semantic
@@ -184,45 +236,67 @@ final class PickerPreview: UIViewController, UICollectionViewDataSource, UIColle
         updateActions()
     }
 
-    private func startEdit(_ entry: HYImageEditor.Entry) {
-        if request.active { stopRequest(); return }
-        guard let owner, let edits = owner.edits, !pages.isDragging, !pages.isDecelerating,
-              index < photos.count, presentedViewController == nil else { return }
-        let asset = photos[index]
-        let id = asset.localIdentifier
-        guard owner.mayEdit(id) else { return }
-        progress.startAnimating()
-        request.load(asset, limit: edits.limit) { [weak self, weak owner] image in
-            guard let self, let owner else { return }
-            self.stopRequest()
-            guard self.viewIfLoaded?.window != nil, self.index < self.photos.count,
-                  self.photos[self.index].localIdentifier == id, owner.canEdit else { return }
-            guard let image else { self.showLoadError(entry); return }
-            HYImageEditor.show(image, from: self, draft: edits.outputs[id]?.draft ?? .init(),
-                               maximumPixelSize: edits.limit, context: owner.source, entry: entry) { [weak self, weak owner] result in
-                guard let self, let owner, self.index < self.photos.count,
-                      self.photos[self.index].localIdentifier == id else { return }
-                switch result {
-                case .cancelled: break
-                case .unavailable: self.showLoadError(entry)
-                case let .finished(output):
-                    owner.accept(output, for: id)
-                    self.reloadImages()
+    #if HY_PICKER_EDITING && canImport(HYUIImageEditor)
+        private func startEdit(_ entry: HYImageEditor.Entry) {
+            if request.active {
+                stopRequest()
+                return
+            }
+            guard let owner, let edits = owner.edits, !pages.isDragging, !pages.isDecelerating,
+                index < photos.count, presentedViewController == nil
+            else { return }
+            let asset = photos[index]
+            let id = asset.localIdentifier
+            guard owner.mayEdit(id) else { return }
+            progress.startAnimating()
+            request.load(asset, limit: edits.limit) { [weak self, weak owner] image in
+                guard let self, let owner else { return }
+                self.stopRequest()
+                guard self.viewIfLoaded?.window != nil, self.index < self.photos.count,
+                    self.photos[self.index].localIdentifier == id, owner.canEdit
+                else { return }
+                guard let image else {
+                    self.showLoadError(entry)
+                    return
+                }
+                HYImageEditor.show(
+                    image, from: self, draft: edits.outputs[id]?.draft ?? .init(),
+                    maximumPixelSize: edits.limit, context: owner.source, entry: entry
+                ) { [weak self, weak owner] result in
+                    guard let self, let owner, self.index < self.photos.count,
+                        self.photos[self.index].localIdentifier == id
+                    else { return }
+                    switch result {
+                    case .cancelled: break
+                    case .unavailable: self.showLoadError(entry)
+                    case .finished(let output):
+                        let edit = PickerEditOutput(
+                            image: output.image, isEdited: output.draft.isEdited,
+                            draft: output.draft)
+                        owner.accept(edit, for: id)
+                        self.reloadImages()
+                    }
                 }
             }
+            updateActions()
         }
-        updateActions()
-    }
 
-    private func showLoadError(_ entry: HYImageEditor.Entry) {
-        guard let snapshot = owner?.source.snapshot, presentedViewController == nil else { return }
-        let alert = UIAlertController(title: snapshot.text("hy.picker.loadError"), message: nil, preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: snapshot.text("hy.action.cancel"), style: .cancel))
-        alert.addAction(UIAlertAction(title: snapshot.text("hy.action.retry"), style: .default) { [weak self] _ in
-            self?.startEdit(entry)
-        })
-        present(alert, animated: true)
-    }
+        private func showLoadError(_ entry: HYImageEditor.Entry) {
+            guard let snapshot = owner?.source.snapshot, presentedViewController == nil else {
+                return
+            }
+            let alert = UIAlertController(
+                title: snapshot.text("hy.picker.loadError"), message: nil, preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: snapshot.text("hy.action.cancel"), style: .cancel))
+            alert.addAction(
+                UIAlertAction(title: snapshot.text("hy.action.retry"), style: .default) {
+                    [weak self] _ in
+                    self?.startEdit(entry)
+                })
+            present(alert, animated: true)
+        }
+
+    #endif
 
     @objc private func toggle() {
         guard let owner, !pages.isDragging, !pages.isDecelerating, index < photos.count else { return }

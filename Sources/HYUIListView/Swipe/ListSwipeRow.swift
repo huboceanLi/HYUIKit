@@ -67,14 +67,22 @@ final class ListSwipeRow: UIView, UIGestureRecognizerDelegate {
                 return true
             }
         }
-        content.accessibilityCustomActions =
-            (content.accessibilityCustomActions ?? []) + accessibilityActions
+        let target = accessibilityTarget
+        target.accessibilityCustomActions =
+            (target.accessibilityCustomActions ?? []) + accessibilityActions
+    }
+
+    // 有选择容器时，菜单操作仍要挂在 VoiceOver 能直接访问的控件上。
+    private var accessibilityTarget: UIView {
+        if let row = content as? ListSelectionView { return row.selectionButton }
+        return content
     }
 
     // 在业务方重新配置内容前，仅移除本次绑定添加的辅助操作。
     func unbind() {
         close(animated: false)
-        content.accessibilityCustomActions = content.accessibilityCustomActions?.filter { action in
+        let target = accessibilityTarget
+        target.accessibilityCustomActions = target.accessibilityCustomActions?.filter { action in
             !accessibilityActions.contains { $0 === action }
         }
         accessibilityActions.removeAll()

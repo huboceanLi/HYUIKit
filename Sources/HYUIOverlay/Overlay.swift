@@ -113,6 +113,22 @@ private final class OverlayActionButton: UIButton {
     }
 }
 
+/// 输入框等子视图请求父容器重新布局时，只在所需高度变化后更新整张卡片。
+private final class OverlayColumn: UIView {
+    weak var content: UIView?
+    weak var owner: HYOverlayHandle?
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard let content, content.superview === self, !content.isHidden, bounds.width > 0 else {
+            return
+        }
+        if abs(content.hyContentHeight(for: bounds.width) - content.bounds.height) > 0.5 {
+            owner?.invalidateContentLayout()
+        }
+    }
+}
+
 /// 由当前页面呈现，状态和异步任务只属于这一次展示。
 @MainActor
 public final class HYOverlayHandle: UIViewController {
@@ -145,8 +161,6 @@ public final class HYOverlayHandle: UIViewController {
         if case .custom(let style, _) = bottomLayout { return style }
         return .selection
     }
-    private var sheetConstraints: (width: NSLayoutConstraint, center: NSLayoutConstraint,
-                                   bottom: NSLayoutConstraint, fit: NSLayoutConstraint, padding: NSLayoutConstraint)?
     private var pinnedControls: UIView?
 
     /// 关闭原因。`action` 的关联值为操作数组的下标，从 0 开始。
@@ -162,9 +176,6 @@ public final class HYOverlayHandle: UIViewController {
     var announceError: (String) -> Void = { message in
         UIAccessibility.post(notification: .announcement, argument: message)
     }
-    private var alertWidth: NSLayoutConstraint?
-    private var heightLimit: NSLayoutConstraint?
-    private var actionHeights: [NSLayoutConstraint] = []
     private let bottom: Bool
     private let options: HYAlertOptions
     private var disabledActions = Set<Int>()
@@ -185,13 +196,11 @@ public final class HYOverlayHandle: UIViewController {
     private var animates: Bool {
         design.animation.enabled && design.animation.duration > 0 && !UIAccessibility.isReduceMotionEnabled
     }
-    private let list = UIStackView()
-    private let actionsBox = UIStackView()
+    private let list = OverlayColumn()
+    private let actionsBox = UIView()
     private lazy var scroll: UIScrollView = bottom ? OverlayScrollView() : UIScrollView()
     private lazy var bodyScroll: UIScrollView = bottom ? OverlayScrollView() : UIScrollView()
-    private let bodyStack = UIStackView()
-    private var bodyFit: NSLayoutConstraint?
-    private weak var area: HYContentArea?
+    private let bodyStack = OverlayColumn()
     private var inset: CGFloat { isCustom ? 0 : (bottom ? 16 : 14) }
     private var buttons = [OverlayActionButton]()
     private lazy var errorLabel = design.label("", HYFont.f15.medium, color: .destructive)
@@ -252,7 +261,6 @@ public final class HYOverlayHandle: UIViewController {
         view.accessibilityViewIsModal = true
         view.backgroundColor = .clear
         surface.accessibilityIdentifier = bottom ? "HYSheet.surface" : "HYAlert.surface"
-        dim.translatesAutoresizingMaskIntoConstraints = false
         dim.accessibilityIdentifier = "HYOverlay.backdrop"
         var canDismiss = options.dismissOnBackdrop
         if bottom {
@@ -270,37 +278,29 @@ public final class HYOverlayHandle: UIViewController {
             }, for: .touchUpInside)
         }
         view.addSubview(dim)
-        card.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(card)
         if bottom {
             surface.isUserInteractionEnabled = false
-            surface.translatesAutoresizingMaskIntoConstraints = false
             card.addSubview(surface)
-            NSLayoutConstraint.activate([
-                surface.topAnchor.constraint(equalTo: card.topAnchor),
-                surface.bottomAnchor.constraint(equalTo: card.bottomAnchor),
-                surface.leadingAnchor.constraint(equalTo: card.leadingAnchor),
-                surface.trailingAnchor.constraint(equalTo: card.trailingAnchor)
-            ])
             card.clipsToBounds = true
             surface.clipsToBounds = true
         }
         applyMaterial()
         NotificationCenter.default.addObserver(self, selector: #selector(applyMaterial),
             name: UIAccessibility.reduceTransparencyStatusDidChangeNotification, object: nil)
+        for event in [
+            UIResponder.keyboardWillChangeFrameNotification,
+            UIResponder.keyboardDidChangeFrameNotification,
+        ] {
+            NotificationCenter.default.addObserver(
+                self, selector: #selector(keyboardChanged), name: event, object: nil)
+        }
 
-        list.axis = .vertical
-        list.spacing = 12
-        list.translatesAutoresizingMaskIntoConstraints = false
-        scroll.translatesAutoresizingMaskIntoConstraints = false
         scroll.contentInsetAdjustmentBehavior = .never
         scroll.delaysContentTouches = false
         let contentHost = bottom ? card : surface.contentView
         contentHost.addSubview(scroll)
         scroll.addSubview(list)
-        let metrics = bottom ? design.components.sheet.actions : design.components.alert.actions
-        actionsBox.axis = .vertical
-        actionsBox.spacing = metrics.spacing
         for (i, action) in actions.enumerated() {
             let button = OverlayActionButton(frame: .zero)
             if bottom { button.accessibilityIdentifierForLoading = "HYSheet.loading" }
@@ -308,58 +308,20 @@ public final class HYOverlayHandle: UIViewController {
             button.accessibilityIdentifier = "HYOverlay.action.\(i)"
             button.isEnabled = !disabledActions.contains(i)
             button.addAction(UIAction { [weak self] _ in self?.tap(i) }, for: .touchUpInside)
-            let height = button.heightAnchor.constraint(greaterThanOrEqualToConstant: isPicker ? 44 : metrics.height)
-            height.isActive = true
-            actionHeights.append(height)
             buttons.append(button)
         }
         if bottom {
             addSheetContent()
         } else {
             addBody()
-            list.addArrangedSubview(actionsBox)
-            buttons.forEach { actionsBox.addArrangedSubview($0) }
+            list.addSubview(actionsBox)
+            for button in buttons { actionsBox.addSubview(button) }
+        }
+        if let content, let column = content.superview as? OverlayColumn {
+            column.content = content
+            column.owner = self
         }
 
-        // 遮罩保留全屏，只有交互卡片避开活动折痕、相机和键盘。
-        let area = HYContentArea(in: view, preferBottom: bottom)
-        self.area = area
-        let fit = scroll.heightAnchor.constraint(equalTo: list.heightAnchor, constant: 2 * inset)
-        fit.priority = UILayoutPriority(749)
-        let edges = scroll.contentLayoutGuide
-        let padding = list.bottomAnchor.constraint(equalTo: edges.bottomAnchor, constant: -inset)
-        let center = card.centerXAnchor.constraint(equalTo: area.centerXAnchor)
-        if bottom {
-            let width = card.widthAnchor.constraint(equalTo: area.widthAnchor, constant: -20)
-            let edge = card.bottomAnchor.constraint(equalTo: area.bottomAnchor, constant: -8)
-            sheetConstraints = (width, center, edge, fit, padding)
-            NSLayoutConstraint.activate([width, edge])
-        } else {
-            let width = card.widthAnchor.constraint(equalToConstant: design.components.alert.maxWidth)
-            width.priority = .defaultHigh
-            alertWidth = width
-            NSLayoutConstraint.activate([
-                width, card.widthAnchor.constraint(lessThanOrEqualTo: area.widthAnchor, constant: -40),
-                card.centerYAnchor.constraint(equalTo: area.centerYAnchor)
-            ])
-        }
-        let limit = card.heightAnchor.constraint(lessThanOrEqualTo: area.heightAnchor,
-                                                 multiplier: bottom ? 0.92 : design.components.alert.maxHeightRatio)
-        heightLimit = limit
-        NSLayoutConstraint.activate([
-            dim.topAnchor.constraint(equalTo: view.topAnchor), dim.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            dim.leadingAnchor.constraint(equalTo: view.leadingAnchor), dim.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            center, fit, padding,
-            limit,
-            scroll.topAnchor.constraint(equalTo: contentHost.topAnchor),
-            scroll.bottomAnchor.constraint(equalTo: contentHost.bottomAnchor),
-            scroll.leadingAnchor.constraint(equalTo: contentHost.leadingAnchor),
-            scroll.trailingAnchor.constraint(equalTo: contentHost.trailingAnchor),
-            list.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor, constant: -2 * inset),
-            list.leadingAnchor.constraint(equalTo: edges.leadingAnchor, constant: inset),
-            list.trailingAnchor.constraint(equalTo: edges.trailingAnchor, constant: -inset),
-            list.topAnchor.constraint(equalTo: edges.topAnchor, constant: inset)
-        ])
         let escape = UIKeyCommand(input: UIKeyCommand.inputEscape, modifierFlags: [], action: #selector(cancel))
         addKeyCommand(escape)
     }
@@ -430,37 +392,34 @@ public final class HYOverlayHandle: UIViewController {
     // 按原始下标保存按钮。改变显示位置不影响 setActionEnabled、提交或关闭回调。
     private func addSheetContent() {
         if isCustom, let content {
-            list.addArrangedSubview(content)
+            list.addSubview(content)
             return
         }
         if isPicker {
             let close = buttons[1]
-            close.widthAnchor.constraint(equalToConstant: 44).isActive = true
-            let bar = UIStackView(arrangedSubviews: [close, UIView(), buttons[0]])
-            bar.alignment = .center
-            bar.spacing = 8
+            let bar = UIView()
             bar.accessibilityIdentifier = "HYSheet.toolbar"
-            buttons[0].widthAnchor.constraint(greaterThanOrEqualToConstant: 60).isActive = true
-            list.addArrangedSubview(bar)
+            bar.addSubview(close)
+            bar.addSubview(buttons[0])
+            list.addSubview(bar)
             pinnedControls = bar
             addBody()
             return
         }
         let cancel = actions.firstIndex { $0.role == .cancel }
         for (index, button) in buttons.enumerated() where index != cancel {
-            actionsBox.addArrangedSubview(button)
+            actionsBox.addSubview(button)
         }
         // 只剩取消且没有说明时，无需另建滚动区。
         if let cancel, buttons.count > 1 || heading != nil || body != nil || content != nil {
             pinnedControls = buttons[cancel]
         }
         addBody()
-        if !actionsBox.arrangedSubviews.isEmpty {
+        if !actionsBox.subviews.isEmpty {
             let stack = pinnedControls == nil ? list : bodyStack
-            stack.addArrangedSubview(actionsBox)
+            stack.addSubview(actionsBox)
         }
-        if let cancel { list.addArrangedSubview(buttons[cancel]) }
-        list.spacing = actionsBox.spacing
+        if let cancel { list.addSubview(buttons[cancel]) }
     }
 
     private func addBody() {
@@ -468,30 +427,11 @@ public final class HYOverlayHandle: UIViewController {
             options.attributedMessage != nil || content != nil
         let stack = (bottom ? pinnedControls != nil : hasBody) ? bodyStack : list
         if stack === bodyStack {
-            list.spacing = bottom ? 12 : 24
-            bodyStack.axis = .vertical
-            bodyStack.spacing = 12
-            bodyStack.translatesAutoresizingMaskIntoConstraints = false
             bodyScroll.contentInsetAdjustmentBehavior = .never
             bodyScroll.delaysContentTouches = false
             bodyScroll.accessibilityIdentifier = bottom ? "HYSheet.body" : "HYAlert.body"
-            list.addArrangedSubview(bodyScroll)
+            list.addSubview(bodyScroll)
             bodyScroll.addSubview(bodyStack)
-            let edges = bodyScroll.contentLayoutGuide
-            let hasHeader = heading != nil || body != nil || options.attributedMessage != nil
-            let margin: CGFloat = hasHeader && !bottom ? 16 : 0
-            let top: CGFloat = hasHeader && !bottom ? 14 : 0
-            let fit = bodyScroll.heightAnchor.constraint(equalTo: bodyStack.heightAnchor, constant: top)
-            fit.priority = UILayoutPriority(748)
-            bodyFit = fit
-            NSLayoutConstraint.activate([
-                bodyStack.topAnchor.constraint(equalTo: edges.topAnchor, constant: top),
-                bodyStack.bottomAnchor.constraint(equalTo: edges.bottomAnchor),
-                bodyStack.leadingAnchor.constraint(equalTo: edges.leadingAnchor, constant: margin),
-                bodyStack.trailingAnchor.constraint(equalTo: edges.trailingAnchor, constant: -margin),
-                bodyStack.widthAnchor.constraint(equalTo: bodyScroll.frameLayoutGuide.widthAnchor, constant: -2 * margin),
-                bodyScroll.heightAnchor.constraint(greaterThanOrEqualToConstant: 0), fit
-            ])
         }
         if let image = options.image {
             let icon = UIImageView(image: image)
@@ -499,19 +439,14 @@ public final class HYOverlayHandle: UIViewController {
             headingIcon = icon
             icon.tintColor = design.color(.primary)
             icon.isAccessibilityElement = false
-            icon.heightAnchor.constraint(equalToConstant: 48).isActive = true
-            icon.widthAnchor.constraint(equalToConstant: 48).isActive = true
-            let row = UIStackView(arrangedSubviews: [icon])
-            row.axis = .vertical
-            row.alignment = .center
-            stack.addArrangedSubview(row)
+            stack.addSubview(icon)
         }
         if let heading {
             let label = design.label(heading, bottom ? HYFont.f17.bold : HYFont.size(19).semibold)
             headingLabel = label
             label.accessibilityTraits.insert(.header)
             label.textAlignment = options.titleAlignment
-            stack.addArrangedSubview(label)
+            stack.addSubview(label)
         }
         if body != nil || options.attributedMessage != nil {
             let label = design.label(body ?? "", bottom ? HYFont.f15.regular : HYFont.f17.regular,
@@ -519,12 +454,12 @@ public final class HYOverlayHandle: UIViewController {
             bodyLabel = label
             label.textAlignment = options.messageAlignment
             if let attributed = options.attributedMessage { label.attributedText = attributed }
-            stack.addArrangedSubview(label)
+            stack.addSubview(label)
         }
-        if let content { stack.addArrangedSubview(content) }
+        if let content { stack.addSubview(content) }
         errorLabel.isHidden = true
         errorLabel.textAlignment = .center
-        stack.addArrangedSubview(errorLabel)
+        stack.addSubview(errorLabel)
     }
 
     private func applyPresentation(_ snapshot: HYDesignSnapshot) {
@@ -546,16 +481,6 @@ public final class HYOverlayHandle: UIViewController {
         errorLabel.text = errorKey.map { snapshot.text($0) }
         errorLabel.font = design.font(HYFont.f15.medium)
         errorLabel.textColor = design.color(.destructive)
-        alertWidth?.constant = design.components.alert.maxWidth
-        if !bottom, let area, heightLimit?.multiplier != design.components.alert.maxHeightRatio {
-            heightLimit?.isActive = false
-            heightLimit = card.heightAnchor.constraint(lessThanOrEqualTo: area.heightAnchor,
-                                                        multiplier: design.components.alert.maxHeightRatio)
-            heightLimit?.isActive = true
-        }
-        let metrics = bottom ? design.components.sheet.actions : design.components.alert.actions
-        actionsBox.spacing = metrics.spacing
-        for height in actionHeights { height.constant = isPicker ? 44 : metrics.height }
         applyMaterial()
         view.setNeedsLayout()
     }
@@ -594,57 +519,153 @@ public final class HYOverlayHandle: UIViewController {
         surface.effect = solid ? nil : UIBlurEffect(style: .systemMaterial)
     }
 
-    private var sheetGeometry: SheetGeometry?
-
-    public override func viewWillLayoutSubviews() {
-        super.viewWillLayoutSubviews()
-        guard let constraints = sheetConstraints else { return }
-        let room = HYViewport.resolve(in: view, preferBottom: true).frame
-        guard !room.isEmpty else { return }
-        let scene = view.window?.windowScene
-        let geometry = SheetGeometry(bounds: view.bounds, safe: view.safeAreaLayoutGuide.layoutFrame,
-                                     room: room, screen: scene?.screen.bounds.size ?? view.bounds.size,
-                                     scale: traitCollection.displayScale, idiom: traitCollection.userInterfaceIdiom,
-                                     style: panelStyle, topRadius: design.components.sheet.panelCornerRadius,
-                                     statusBarHeight: scene?.statusBarManager?.statusBarFrame.height ?? 0)
-        sheetGeometry = geometry
-        let extra = geometry.bottomInset
-        let changes = [(constraints.width, geometry.width - room.width), (constraints.center, geometry.centerOffset),
-                       (constraints.bottom, extra - 8), (constraints.fit, 2 * inset + extra),
-                       (constraints.padding, -inset - extra)]
-        for (constraint, value) in changes where constraint.constant != value {
-            constraint.constant = value
-        }
+    /// 自定义内容的测量结果变化后调用。重新测量在下一轮布局进行，连续请求只需布局一次。
+    public func invalidateContentLayout() {
+        viewIfLoaded?.setNeedsLayout()
     }
 
-    /// 每次布局重新检查文字宽度，折叠、旋转或改变字号后允许恢复到横排。
+    @objc private func keyboardChanged() {
+        invalidateContentLayout()
+    }
+
+    /// 全屏遮罩与内容分开计算，键盘和安全区只从可用区域扣除一次。
     public override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        // 外层高度拟合优先级为 749。正文区域不足 88 pt 时由整卡滚动。
-        if let bodyFit, let area {
-            let available = area.bounds.height * (bottom ? 0.92 : design.components.alert.maxHeightRatio)
-            let fixedHeight = (pinnedControls ?? actionsBox).bounds.height
-            let remaining = available - 2 * inset - (sheetGeometry?.bottomInset ?? 0) - list.spacing - fixedHeight
-            let priority = UILayoutPriority(remaining < 88 ? 751 : 748)
-            if bodyFit.priority != priority { bodyFit.priority = priority }
-        }
-        if bottom {
-            sheetGeometry?.applyCorners(to: card, surface: surface)
-            // 内容完整可见时给玻璃边缘、按压伸缩及阴影留出空间。长列表仍裁剪在固定按钮之前。
-            if bodyFit != nil { bodyScroll.clipsToBounds = bodyScroll.contentSize.height > bodyScroll.bounds.height + 0.5 }
+        dim.frame = view.bounds
+        let room = HYViewport.resolve(in: view, preferBottom: bottom).frame
+        guard !room.isEmpty else {
+            card.bounds.size = .zero
             return
         }
-        // 不依赖设备类型。两段文字都能放下时才使用等宽横排。
-        let room = (list.bounds.width - actionsBox.spacing) / 2 - 32
-        let font = design.font(HYFont.f17.semibold)
-        let horizontal = (layout ?? design.components.alert.buttonLayout) != .vertical && actions.count == 2 &&
-            !traitCollection.preferredContentSizeCategory.isAccessibilityCategory &&
-            actions.allSatisfy { ((presentation?.text($0.title) ?? $0.title) as NSString).size(withAttributes: [.font: font]).width <= room }
-        let axis: NSLayoutConstraint.Axis = horizontal ? .horizontal : .vertical
-        if actionsBox.axis != axis {
-            actionsBox.axis = axis
-            actionsBox.distribution = horizontal ? .fillEqually : .fill
+        let geometry =
+            bottom
+            ? SheetGeometry(
+                bounds: view.bounds, safe: view.safeAreaLayoutGuide.layoutFrame,
+                room: room,
+                screen: view.window?.windowScene?.screen.bounds.size ?? view.bounds.size,
+                scale: traitCollection.displayScale,
+                idiom: traitCollection.userInterfaceIdiom, style: panelStyle,
+                topRadius: design.components.sheet.panelCornerRadius,
+                statusBarHeight: view.window?.windowScene?.statusBarManager?.statusBarFrame.height
+                    ?? 0
+            ) : nil
+        let width =
+            geometry?.width ?? min(design.components.alert.maxWidth, max(0, room.width - 40))
+        let extra = geometry?.bottomInset ?? 0
+        let limit = room.height * (bottom ? 0.92 : design.components.alert.maxHeightRatio)
+        let margin = min(inset, width / 2)
+        let innerWidth = width - 2 * margin
+        let available = max(0, limit - 2 * margin - extra)
+        let contentHeight = layoutContents(width: innerWidth, limit: available)
+        let total = contentHeight + 2 * margin + extra
+        let height = min(limit, total)
+        // 入场和退场可能有 transform，保留其动画，只改模型层的 bounds 和 center。
+        card.bounds.size = CGSize(width: width, height: height)
+        card.center = CGPoint(
+            x: room.midX + (geometry?.centerOffset ?? 0),
+            y: bottom ? room.maxY + extra - 8 - height / 2 : room.midY)
+        if let geometry {
+            surface.frame = card.bounds
+            geometry.applyCorners(to: card, surface: surface)
         }
+        scroll.frame = card.bounds
+        list.frame = CGRect(x: margin, y: margin, width: innerWidth, height: contentHeight)
+        scroll.contentSize = CGSize(width: width, height: total)
+    }
+
+    // 独立滚动正文，优先保证确认/取消按钮固定。可用正文高度不足 88 点时由整张卡片滚动。
+    private func layoutContents(width: CGFloat, limit: CGFloat) -> CGFloat {
+        let spacing = bottom ? design.components.sheet.actions.spacing : 24
+        guard bodyScroll.superview != nil else {
+            return layoutColumn(list, width: width, spacing: spacing)
+        }
+        let controls = pinnedControls ?? actionsBox
+        let fixed = layoutItem(controls, width: width)
+        let hasHeader = heading != nil || body != nil || options.attributedMessage != nil
+        let margin: CGFloat = !bottom && hasHeader ? min(16, width / 2) : 0
+        let top: CGFloat = !bottom && hasHeader ? 14 : 0
+        let bodyWidth = width - 2 * margin
+        let height = layoutColumn(bodyStack, width: bodyWidth, spacing: 12)
+        let natural = top + height
+        let gap: CGFloat = isPicker ? 12 : spacing
+        let available = limit - fixed - gap
+        let scrollingHeight = available < 88 ? natural : min(available, natural)
+        controls.frame = CGRect(
+            x: 0, y: isPicker ? 0 : scrollingHeight + gap, width: width, height: fixed)
+        bodyScroll.frame = CGRect(
+            x: 0, y: isPicker ? fixed + gap : 0, width: width, height: scrollingHeight)
+        bodyStack.frame = CGRect(x: margin, y: top, width: bodyWidth, height: height)
+        bodyScroll.contentSize = CGSize(width: width, height: natural)
+        bodyScroll.clipsToBounds = !bottom || natural > scrollingHeight + 0.5
+        return fixed + gap + scrollingHeight
+    }
+
+    private func layoutColumn(_ column: UIView, width: CGFloat, spacing: CGFloat) -> CGFloat {
+        var y: CGFloat = 0
+        for child in column.subviews where !child.isHidden {
+            let height = layoutItem(child, width: width)
+            let childWidth = child === headingIcon ? min(48, width) : width
+            if y > 0 { y += spacing }
+            child.frame = CGRect(
+                x: (width - childWidth) / 2, y: y, width: childWidth, height: height)
+            y += height
+        }
+        return y
+    }
+
+    private func layoutItem(_ item: UIView, width: CGFloat) -> CGFloat {
+        if item === headingIcon { return min(width, 48) }
+        if item === actionsBox { return layoutActions(width: width) }
+        if isPicker, item === pinnedControls { return layoutPickerButtons(width: width) }
+        if let button = item as? OverlayActionButton { return actionHeight(button, width: width) }
+        return item.hyContentHeight(for: width)
+    }
+
+    private func actionHeight(_ button: OverlayActionButton, width: CGFloat) -> CGFloat {
+        let minimum =
+            bottom ? design.components.sheet.actions.height : design.components.alert.actions.height
+        let size = button.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
+        return max(isPicker ? 44 : minimum, ceil(size.height))
+    }
+
+    private func layoutPickerButtons(width: CGFloat) -> CGFloat {
+        let done = buttons[0]
+        let close = buttons[1]
+        let rtl = view.effectiveUserInterfaceLayoutDirection == .rightToLeft
+        let side = min(width / 2, 44)
+        let desiredWidth = max(60, done.intrinsicContentSize.width)
+        let doneWidth = min(max(0, width - side - 8), desiredWidth)
+        let height = actionHeight(done, width: doneWidth)
+        close.frame = CGRect(
+            x: rtl ? width - side : 0, y: (height - side) / 2, width: side, height: side)
+        done.frame = CGRect(x: rtl ? 0 : width - doneWidth, y: 0, width: doneWidth, height: height)
+        return height
+    }
+
+    // 只在两段标题都能显示时并排，动态字体或窗口变化时重新判断。
+    private func layoutActions(width: CGFloat) -> CGFloat {
+        let spacing =
+            bottom
+            ? design.components.sheet.actions.spacing : design.components.alert.actions.spacing
+        let half = max(0, (width - spacing) / 2)
+        let font = design.font(HYFont.f17.semibold)
+        let horizontal =
+            !bottom && (layout ?? design.components.alert.buttonLayout) != .vertical
+            && actions.count == 2
+            && !traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+            && actions.allSatisfy {
+                let title = presentation?.text($0.title) ?? $0.title
+                return (title as NSString).size(withAttributes: [.font: font]).width <= half - 32
+            }
+        guard horizontal else { return layoutColumn(actionsBox, width: width, spacing: spacing) }
+        let height = max(
+            actionHeight(buttons[0], width: half), actionHeight(buttons[1], width: half))
+        let rtl = view.effectiveUserInterfaceLayoutDirection == .rightToLeft
+        for (index, button) in buttons.enumerated() {
+            let leading = (index == 0) != rtl
+            button.frame = CGRect(x: leading ? 0 : width - half, y: 0, width: half, height: height)
+        }
+        return height
     }
 
     /// 只在首次入场时播放。玻璃及其祖先的 alpha 保持为 1。
@@ -730,6 +751,7 @@ public final class HYOverlayHandle: UIViewController {
         case .submit(let submit):
             guard state.begin() else { return }
             errorLabel.isHidden = true
+            view.setNeedsLayout()
             if bottom { content?.endEditing(true) }
             contentInteractionBeforeSubmit = content?.isUserInteractionEnabled
             content?.isUserInteractionEnabled = false
@@ -750,8 +772,9 @@ public final class HYOverlayHandle: UIViewController {
                     self.errorKey = error
                     self.errorLabel.text = self.presentation?.text(error) ?? error
                     self.errorLabel.isHidden = false
+                    self.view.setNeedsLayout()
                     self.view.layoutIfNeeded()
-                    if self.bodyFit != nil {
+                    if self.bodyScroll.superview != nil {
                         let frame = self.errorLabel.convert(self.errorLabel.bounds, to: self.bodyScroll)
                         self.bodyScroll.scrollRectToVisible(frame, animated: true)
                     }
