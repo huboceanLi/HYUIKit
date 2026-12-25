@@ -9,6 +9,8 @@
 示例包含 [App.swift](../Example/App/App.swift)、[组件目录](../Example/App/Catalog.swift)、[页面与窗口设置](../Example/App/GalleryPage.swift) 和两份增量配置。
 
 - [ListView 专页](ListView.md) 使用选装的 `HYUIKit/ListView`。阅读清单和样式控制器共用列表实现。
+- [图片编辑器专页](../Example/App/ImageEditorGallery.swift) 使用内置示例图验证独立编辑器，真实相册联动在图片选择器页面，见[手动验收](ImageEditor.md#hygallery-手动验收)。
+- [图片选择器专页](../Example/App/MediaPickerGallery.swift) 使用选装的 `HYUIKit/MediaPicker`，在已导入测试照片的设备上验证相册授权、连续选择、预览和回填，详见[验收步骤](MediaPicker.md#手动验收)。
 - [Storage 专页](../Example/App/StorageGallery.swift) 使用选装的 `HYUIKit/Storage`，在独立临时目录中演示写入、统计与清理。配置 App Groups 和运行环境变量 `HY_STORAGE_APP_GROUP` 后可额外只读检查共享目录，见[接入说明](Storage.md#app-group-共享文件)。
 - [Toast 专页](../Example/App/ToastGallery.swift) 使用主 Bundle 的 `toast_mute.json` 演示自定义动画。该文件只打包进示例 App，内置动画仍由组件资源包提供。
 - [Alert 专页](../Example/App/AlertGallery.swift) 提供 13 个弹窗示例，可切换主题、外观、材质、双按钮排列和遮罩行为。
@@ -65,9 +67,9 @@ Podfile、Podfile.lock、工作区、工程及共享 Scheme 纳入版本管理�
 git diff --check
 ```
 
-[基础检查](../Scripts/check.sh) 使用合成几何和临时命名资源包验证配置、布局与状态。[类型检查](../Scripts/typecheck.sh) 按示例锁文件执行 `pod install --deployment`，使用 HYSwiftSignalKit 和 lottie-ios 的源码生成临时模块接口，检查两个平台的默认组件、示例以及对应的 iOS 测试源码。列表依赖的第三方模块由 CocoaPods 集成，在 HYGallery 工作区验证。[Pod 检查](../Scripts/check-pods.sh) 在 .build 内安装不同依赖组合，并对示例执行 `pod install --deployment`。后两项会写入本地生成文件。
+[基础检查](../Scripts/check.sh) 使用合成几何和临时命名资源包验证配置、布局与状态。[类型检查](../Scripts/typecheck.sh) 按示例锁文件执行 `pod install --deployment`，使用 HYSwiftSignalKit 和 lottie-ios 的源码生成临时模块接口，检查两个平台的默认组件、图片编辑器、图片选择器、存储模块、示例以及对应的 iOS 测试源码。列表依赖的第三方模块由 CocoaPods 集成，在 HYGallery 工作区验证。[Pod 检查](../Scripts/check-pods.sh) 在 .build 内安装不同依赖组合，并对示例执行 `pod install --deployment`。后两项会写入本地生成文件。
 
-在 HYGallery 工作区选择模拟器，按 `⌘U` 运行 [DesignContext](../Tests/HYDesignTests/DesignContextTests.swift)、[Design](../Tests/HYDesignTests/DesignTests.swift)、[Badge](../Tests/HYUIBadgeTests/BadgeTests.swift)、[Button](../Tests/HYUIButtonTests/ButtonTests.swift)、[Input](../Tests/HYUIInputTests/InputTests.swift)、[Navigation](../Tests/HYUINavigationTests/NavigationTests.swift)、[Keyboard](../Tests/HYUIKeyboardTests/KeyboardTests.swift)、[Alert](../Tests/HYUIAlertTests/AlertTests.swift)、[Sheet](../Tests/HYUISheetTests/SheetTests.swift)、[ListView](../Tests/HYUIListViewTests) 和 [Toast](../Tests/HYUIToastTests/ToastTests.swift) 单元测试。界面交互按下表验证。
+在 HYGallery 工作区选择模拟器，按 `⌘U` 运行 [DesignContext](../Tests/HYDesignTests/DesignContextTests.swift)、[Design](../Tests/HYDesignTests/DesignTests.swift)、[Badge](../Tests/HYUIBadgeTests/BadgeTests.swift)、[Button](../Tests/HYUIButtonTests/ButtonTests.swift)、[Input](../Tests/HYUIInputTests/InputTests.swift)、[Navigation](../Tests/HYUINavigationTests/NavigationTests.swift)、[Keyboard](../Tests/HYUIKeyboardTests/KeyboardTests.swift)、[Alert](../Tests/HYUIAlertTests/AlertTests.swift)、[Sheet](../Tests/HYUISheetTests/SheetTests.swift)、[ListView](../Tests/HYUIListViewTests)、[ImageEditor](../Tests/HYUIImageEditorTests/ImageEditorTests.swift)、[MediaPicker](../Tests/HYUIMediaPickerTests/MediaPickerTests.swift) 和 [Toast](../Tests/HYUIToastTests/ToastTests.swift) 单元测试。新增[通用组件](Components.md)的测试见 [基础交互与图片请求](../Tests/HYUIComponentTests)、[通用行](../Tests/HYUIRowTests)、[状态视图](../Tests/HYUIStateViewTests)、[分页](../Tests/HYUIPagerTests)和[异构列表](../Tests/HYUIListViewTests/MixedListTests.swift)。界面交互按下表验证。
 
 ## 界面回归场景
 
@@ -138,3 +140,18 @@ git diff --check
 - HYUIKit 采用 [Proprietary 专有许可](../LICENSE)，仅限公司内部使用。确认源码仓库和 Pod 规格源均为私有，且所有 podspec 的许可声明与根目录一致。
 - 确认版本标签对应完整源码，所有独立 Pod 及其传递依赖均能从目标规格源解析。仅在仓库中放置 podspec 无法完成远端分发。
 - 从干净目录使用 CocoaPods 分别验证总库、单组件接入和默认资源的实际加载。
+
+## ListView 性能与复用回归
+
+使用 `Example/HYGallery.xcworkspace` 的 `HYGallery` scheme，在 iPhone、iPad 模拟器和 Mac Catalyst 分别执行测试。三端用同一组输入，便于区分算法退化和设备负载波动。
+
+| 场景 | 可复查的行为 |
+|---|---|
+| [万行快照置顶](../Tests/HYUIListViewTests/ListViewTests.swift) | 末行移到第一位只产生一次删除和一次插入。其他内容更新要保留正确的新旧下标。 |
+| [异构列表跨屏复用](../Tests/HYUIListViewTests/MixedListTests.swift) | 在 390 × 640 点的视口中，使用两份注册和 32 个空闲名额，连续跨越 32 个位置。检查创建量、清理次数、实际复用与旧数据残留。 |
+| [连续滚动和释放](../Tests/HYUIListViewTests/ListViewportTests.swift) | 从当前原生偏移逐步增加和减少 10 点，共 240 步。逐步核对可见 ID，预取区不与可见区重叠。离窗后预取全部取消，列表可释放。 |
+| [窗口和页面切换](../Tests/HYGalleryTests/GalleryFrameTests.swift) | 改变窗口宽高，检查混合列表、排序、刷新和分段列表的外框。分页返回后搜索内容仍保留。 |
+
+`layoutIfNeeded()` 可以提交下一笔列表更新。验证更新结果时，使用测试辅助方法 `waitForUpdates()` 等待排队事务执行完毕。滚动引擎会重新定位原生偏移，模拟连续拖动时应输入相对位移，跨页面恢复阅读位置时使用稳定 ID 和锚点。
+
+这些用例统计逻辑行为和视图数量。评估帧率、主线程耗时、峰值内存和手势手感时，另外在目标设备上用 Release 构建和 Instruments 录制快速滚动、连续反向、拖动贴边与跨组排序。

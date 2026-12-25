@@ -115,20 +115,17 @@ final class SheetGallery: GalleryPage {
         toggle.addAction(UIAction { [weak toggle, weak detail] _ in
             guard let detail else { return }
             detail.isHidden.toggle()
+                (detail.superview as? GalleryColumn)?.invalidateContent()
             toggle?.configuration?.title = detail.isHidden ? "展开详情" : "收起详情"
         }, for: .touchUpInside)
 
-        let content = UIStackView(arrangedSubviews: [icon, title, toggle, detail])
-        content.axis = .vertical
-        content.spacing = 12
-        content.isLayoutMarginsRelativeArrangement = true
-        content.directionalLayoutMargins = .init(top: 28, leading: 24, bottom: 16, trailing: 24)
-        content.insetsLayoutMarginsFromSafeArea = false
+        let content = GalleryColumn([icon, title, toggle, detail], spacing: 12)
+        content.insets = .init(top: 28, leading: 24, bottom: 16, trailing: 24)
         if selection {
             let choices = UISegmentedControl(items: ["全部通知", "仅重要通知", "静音"])
             choices.selectedSegmentIndex = 0
             choices.accessibilityLabel = "通知方式"
-            content.addArrangedSubview(choices)
+            content.addSubview(choices)
         }
         let close = UIButton(type: .system)
         var config = UIButton.Configuration.filled()
@@ -141,9 +138,9 @@ final class SheetGallery: GalleryPage {
         config.baseBackgroundColor = design.color(.primary)
         config.cornerStyle = .capsule
         config.title = selection ? "完成" : "关闭"
+        config.contentInsets = .init(top: 15, leading: 12, bottom: 15, trailing: 12)
         close.configuration = config
-        close.heightAnchor.constraint(greaterThanOrEqualToConstant: 50).isActive = true
-        content.addArrangedSubview(close)
+        content.addSubview(close)
         let handle = HYSheet.custom(from: self, design: material.selectedSegmentIndex == 0 ? nil : design, content: content, style: style,
                                     onClose: { [weak self] in self?.record($0) })
         close.addAction(UIAction { [weak handle] _ in handle?.close() }, for: .touchUpInside)
@@ -178,6 +175,7 @@ final class SheetGallery: GalleryPage {
         @unknown default: text = "已关闭"
         }
         result.text = text
+        view.setNeedsLayout()
         if viewIfLoaded?.window != nil { notify(text) }
     }
 
@@ -199,20 +197,32 @@ final class SheetGallery: GalleryPage {
             selectedTime = picker.date
             let text = "已选择 " + picker.date.formatted(date: .omitted, time: .shortened)
             result.text = text
+            view.setNeedsLayout()
             notify(text)
         })
     }
 
     private func showPage(source: HYPresentationSource) {
-        let page = UIViewController()
+        let page = PanelPage()
         page.view.backgroundColor = design.color(.background)
-        let done = HYButton("关闭面板") { [weak page] in page?.dismiss(animated: true) }
-        done.translatesAutoresizingMaskIntoConstraints = false
-        page.view.addSubview(done)
-        NSLayoutConstraint.activate([
-            done.centerXAnchor.constraint(equalTo: page.view.centerXAnchor),
-            done.centerYAnchor.constraint(equalTo: page.view.centerYAnchor)
-        ])
         HYSheet.show(from: self, controller: page, source: source)
+    }
+}
+
+private final class PanelPage: UIViewController {
+    private lazy var done = HYButton("关闭面板") { [weak self] in self?.dismiss(animated: true) }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.addSubview(done)
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        let area = HYViewport.resolve(in: view).frame
+        let fit = done.sizeThatFits(area.size)
+        done.bounds.size = CGSize(
+            width: min(area.width, fit.width), height: min(area.height, fit.height))
+        done.center = CGPoint(x: area.midX, y: area.midY)
     }
 }

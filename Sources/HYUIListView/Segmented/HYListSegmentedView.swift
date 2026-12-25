@@ -82,8 +82,8 @@ public final class HYListSegmentedView<
         }
     }
 
-    /// 首次创建或跨分类复用列表时绑定当前分类的加载操作。在首次布局前设置。
-    /// 设置后，每次绑定前清空旧上下拉配置。相同分类重新显示时保留请求和末页状态。
+    /// 首次创建或跨分类复用列表时绑定当前分类的加载操作、骨架和空页面。在首次布局前设置。
+    /// 每次绑定前清空旧上下拉配置、恢复 makeList 的骨架样式和空页面。相同分类重新显示时保留配置和请求。
     public var onPageBind: ((Segment, HYListView<Row, Content>) -> Void)?
 
     /// 点击、翻页或代码切换到不同分类时回调一次。提交快照不触发回调。
@@ -321,7 +321,11 @@ public final class HYListSegmentedView<
         for page in range {
             display(page, entering: previous?.contains(page) != true)
         }
-        for (id, list) in pages { list.accessibilityElementsHidden = !isVisible(id) }
+        for (id, list) in pages {
+            let showing = isVisible(id)
+            list.accessibilityElementsHidden = !showing
+            list.setPageVisible(showing)
+        }
     }
 
     private func display(_ page: Int, entering: Bool) {
@@ -367,12 +371,15 @@ public final class HYListSegmentedView<
                 self?.updateHeader(from: list, offset: offset)
             }
         }
+        list.setPageVisible(false)
         pages[id] = list
         list.frame = pageFrame(page)
         list.prepareHeader(travel: header?.travel ?? 0, offset: header?.offset ?? 0)
         let anchor = positions.removeValue(forKey: id)
         list.replacePage(with: items(segment), restoring: anchor)
         if let onPageBind {
+            list.prepareViewportForPageBinding()
+            list.preparePlaceholdersForPageBinding()
             list.pullToRefresh = nil
             list.loadMore = nil
             list.loadMorePreloadDistance = nil

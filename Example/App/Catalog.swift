@@ -11,6 +11,13 @@ final class Catalog: GalleryPage {
             link(DesignContextGallery.self, "全局配置测试中心", "全局、窗口和页面 · 主题、字号与语言", "slider.horizontal.3"),
             link(DesignGallery.self, "HYUIDesign", "主题、语义颜色与字体", "paintpalette")
         ])
+        section(
+            "组合示例",
+            [
+                link("组件组合与样式", "搜索、富文本、图片、菜单、进度与分页", "rectangle.3.group") {
+                    ComponentShowcase(settings: $0)
+                },
+            ])
         section("反馈组件", [
             link(ToastGallery.self, "HYToast", "消息提示 · 样式、布局、队列、交互与避让", "text.bubble"),
             link(AlertGallery.self, "HYAlert", "确认、图文、输入校验与提交重试", "exclamationmark.bubble"),
@@ -72,9 +79,19 @@ final class Catalog: GalleryPage {
         section(
             "列表组件",
             [
-                listPage, groupedPage, swipePage, refreshPage, reorderPage, groupedReorderPage,
-                segmentedPage, profilePage,
+                listPage, indexedContactsPage(), mixedListPage(), groupedPage, swipePage,
+                refreshPage, reorderPage, groupedReorderPage, segmentedPage, profilePage,
             ], gap: 2)
+        #endif
+        #if canImport(HYUIGridView)
+        section("网格组件", [
+            link("HYGridView", "列数与间距、分组吸顶、表情、多选和上下加载", "square.grid.3x3") { _ in
+                GridGallery()
+            },
+            link("网格性能对比", "HYGridView 与 UICollectionView · 万项复用", "speedometer") { _ in
+                GridBenchmarkGallery()
+            }
+        ])
         #endif
         section("基础组件", [
             link(BadgeGallery.self, "HYBadgeView", "未读红点、数字滚动与图标角标", "bell.badge"),
@@ -113,6 +130,18 @@ final class Catalog: GalleryPage {
         #endif
         section("动画实验室", transitions, gap: 2)
         #endif
+        #if canImport(HYUIMediaPicker) || canImport(HYUIImageEditor)
+        var media = [UIView]()
+        #if canImport(HYUIMediaPicker)
+        media.append(link(MediaPickerGallery.self, "HYMediaPicker", "图片选择 · 相册、多选、缩放与预览", "photo.on.rectangle"))
+        #endif
+        #if canImport(HYUIImageEditor)
+        media.append(link("HYImageEditor", "独立图片编辑 · 裁剪、调色、涂鸦和文字", "slider.horizontal.3") { _ in
+            ImageEditorGallery()
+        })
+        #endif
+        section("媒体组件", media)
+        #endif
         #if canImport(HYUIStorage)
         section("文件存储", [
             link(StorageGallery.self, "HYUIStorage", "媒体目录、文件读写与空间统计", "folder")
@@ -136,11 +165,6 @@ final class Catalog: GalleryPage {
         button.accessibilityIdentifier = "gallery." + name
         let arrow = UIImageView(image: UIImage(systemName: "chevron.forward"))
         arrow.tintColor = .tertiaryLabel
-        arrow.setContentHuggingPriority(.required, for: .horizontal)
-        arrow.setContentCompressionResistancePriority(.required, for: .horizontal)
-        let line = UIStackView(arrangedSubviews: [button, arrow])
-        line.alignment = .center
-        line.spacing = 6
-        return line
+        return GalleryPair(button, trailing: arrow, spacing: 6)
     }
 }

@@ -24,7 +24,7 @@ final class ToastGallery: GalleryPage {
             label.text = "默认 \(toast.duration) 秒   ·   最多 \(toast.maxCount) 条   ·   圆角 \(Int(toast.cornerRadius)) pt"
         }
         summary.textAlignment = .center
-        column.addArrangedSubview(summary)
+        column.addSubview(summary)
 
         let field = HYInput.make(placeholder: "输入提示文案")
         field.text = message
@@ -41,8 +41,21 @@ final class ToastGallery: GalleryPage {
             clearToasts()
             notify(message.isEmpty ? "请输入提示文案" : message)
         }
-        column.addArrangedSubview(group([field, send], gap: 10))
+        column.addSubview(group([field, send], gap: 10))
         addToastSection()
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        layoutToastBar()
+    }
+
+    private func layoutToastBar() {
+        guard let toastBar else { return }
+        let area = HYViewport.resolve(in: view, preferBottom: true).frame
+        let height = min(area.height, GalleryLayout.height(of: toastBar, width: area.width))
+        toastBar.frame = CGRect(
+            x: area.minX, y: area.maxY - height, width: area.width, height: height)
     }
 
     override func viewDidDisappear(_ animated: Bool) {
@@ -63,8 +76,7 @@ private extension ToastGallery {
         let picker = UISegmentedControl(items: groups.map(\.rawValue))
         picker.accessibilityLabel = "Toast 测试分类"
         picker.selectedSegmentIndex = groups.firstIndex(of: toastGroup) ?? 0
-        let examples = UIStackView()
-        examples.axis = .vertical
+        let examples = GalleryColumn()
         examples.spacing = 8
         picker.addAction(UIAction { [weak self, weak picker, weak examples] _ in
             guard let self, let picker, let examples else { return }
@@ -81,8 +93,8 @@ private extension ToastGallery {
         ])
     }
 
-    func populateToasts(_ stack: UIStackView) {
-        stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
+    func populateToasts(_ stack: GalleryColumn) {
+        for child in stack.subviews { child.removeFromSuperview() }
         let rows: [UIView]
         switch toastGroup {
         case .style: rows = toastStyles()
@@ -91,7 +103,8 @@ private extension ToastGallery {
         case .action: rows = toastActions()
         case .avoidance: rows = toastAvoidance()
         }
-        rows.forEach { stack.addArrangedSubview($0) }
+        for row in rows { stack.addSubview(row) }
+        stack.invalidateContent()
     }
 
     func clearToasts() {
@@ -292,7 +305,6 @@ private extension ToastGallery {
         let preview = UIView()
         view.hyDesignSource().bind(preview) { preview, value, _ in preview.backgroundColor = value.design.color(.canvas) }
         preview.layer.cornerRadius = 12
-        preview.heightAnchor.constraint(equalToConstant: 140).isActive = true
         toastPreview = preview
         return [
             hint("弹出键盘后可下拉收起，再点输入框。观察提示是否随键盘或输入栏移动。"),
@@ -309,7 +321,7 @@ private extension ToastGallery {
                 HYToast.show("应显示在默认底部位置", in: $0.view, bottomGuide: UILayoutGuide())
             },
             hint("下方区域高度 140 pt，放不下的提示会等待。点「两个容器同时显示」后，页面顶部和局部提示可独立清除。"),
-            preview,
+            GallerySlot(preview, height: 140),
             demo("局部区域 · 四条整行消息依次补位", "rectangle.stack") { page in
                 for index in 1...4 {
                     HYToast.show("第 \(index) 条", in: preview, duration: 1.5,
@@ -332,21 +344,15 @@ private extension ToastGallery {
         let close = UIButton(type: .system, primaryAction: UIAction(title: "关闭") { [weak self] _ in
             self?.clearToasts()
         })
-        close.setContentHuggingPriority(.required, for: .horizontal)
-        close.widthAnchor.constraint(greaterThanOrEqualToConstant: 52).isActive = true
-        let bar = UIStackView(arrangedSubviews: [field, close])
+        let bar = GalleryPair(field, trailing: close)
+        bar.accessoryWidth = max(52, close.intrinsicContentSize.width)
+        bar.minimumHeight = 48
         view.hyDesignSource().bind(bar) { bar, value, _ in bar.backgroundColor = value.design.color(.background) }
-        bar.spacing = 8
-        bar.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(bar)
         toastBar = bar
         bar.directionalLayoutMargins = .zero
         bar.insetsLayoutMarginsFromSafeArea = false
-        NSLayoutConstraint.activate([
-            bar.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
-            bar.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
-            bar.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor)
-        ])
+        layoutToastBar()
         HYToast.show("始终在输入栏上方", in: view, duration: 0,
                      bottomSpacing: 12, bottomGuide: bar.layoutMarginsGuide)
         field.becomeFirstResponder()

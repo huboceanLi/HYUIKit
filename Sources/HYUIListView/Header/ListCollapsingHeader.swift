@@ -7,8 +7,10 @@ struct ListHeaderSpace: Identifiable, Equatable {
 
     func makeItem() -> HYListViewItem {
         HostedListItem(
-            model: self, header: nil, height: { space, _ in space.height },
-            swipe: nil, makeView: { UIView() }, configure: { _, _ in })
+            model: self, header: nil,
+            row: ListRowContent(
+                height: { space, _ in space.height },
+                makeView: { UIView() }, configure: { _, _ in }))
     }
 }
 

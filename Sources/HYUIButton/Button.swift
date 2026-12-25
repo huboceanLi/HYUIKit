@@ -1,6 +1,6 @@
 import UIKit
 @_exported import HYUIDesign
-@_exported import HYUIBadge
+@_exported import HYUIBadgeRendering
 
 /// 使用页面设计快照的原生按钮。支持多行标题、图文排列和居中加载。
 @MainActor
@@ -78,7 +78,6 @@ public final class HYButton: UIButton {
     }
 
     private var design: HYDesign
-    private lazy var minimumHeight = heightAnchor.constraint(greaterThanOrEqualToConstant: design.components.button.height)
     private let styleRole: Role
     private var requestedEnabled = true
     private var previousAutomaticUpdates = true
@@ -99,7 +98,6 @@ public final class HYButton: UIButton {
             applyStyle(title: title)
             accessibilityLabel = title
         }
-        minimumHeight.isActive = true
         addAction(UIAction { [weak self] _ in
             guard let self, self.isEnabled, !self.loading else { return }
             action()
@@ -130,7 +128,6 @@ public final class HYButton: UIButton {
             let motionChanged = button.design.animation.enabled != snapshot.design.animation.enabled
             button.design = snapshot.design
             snapshot.apply(to: button)
-            button.minimumHeight.constant = snapshot.design.components.button.height
             button.accessibilityLabel = snapshot.text(accessibilityLabel ?? title)
             button.applyStyle(title: snapshot.text(title))
             if motionChanged { button.updateMotion() }
@@ -157,7 +154,7 @@ public final class HYButton: UIButton {
             self.accessibilityLabel = accessibilityLabel
         }
         configuration?.contentInsets = .zero
-        widthAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+        invalidateIntrinsicContentSize()
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
@@ -222,6 +219,18 @@ public final class HYButton: UIButton {
         updateContentVisibility()
     }
 
+    /// 返回建议的触控尺寸，外框仍由宿主设置。
+    public override var intrinsicContentSize: CGSize { minimumSize(super.intrinsicContentSize) }
+
+    public override func sizeThatFits(_ size: CGSize) -> CGSize {
+        minimumSize(super.sizeThatFits(size))
+    }
+
+    private func minimumSize(_ size: CGSize) -> CGSize {
+        CGSize(
+            width: max(44, size.width), height: max(design.components.button.height, size.height))
+    }
+
     private func applyShape() {
         guard var style = configuration else { return }
         style.cornerStyle = usesCapsuleShape ? .capsule : .fixed
@@ -245,6 +254,7 @@ public final class HYButton: UIButton {
     private func layoutBadge() {
         guard let badgeView, !badgeView.isHidden else { return }
         let rtl = effectiveUserInterfaceLayoutDirection == .rightToLeft
+        badgeView.bounds.size = badgeView.intrinsicContentSize
         let inset = badgeView.bounds.width / 2 + 2
         badgeView.center = CGPoint(x: rtl ? bounds.minX + inset : bounds.maxX - inset,
                                    y: bounds.minY + (clipsToBounds ? badgeView.bounds.height / 2 : 4))

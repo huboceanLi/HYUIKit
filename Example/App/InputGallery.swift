@@ -56,6 +56,7 @@ final class InputGallery: GalleryPage {
         for input in [nameField, details] {
             input.onStateChange = { [weak self, weak input] state in
                 update()
+                self?.view.setNeedsLayout()
                 if state.isEditing, let input { self?.reveal(input) }
             }
         }
@@ -84,6 +85,7 @@ final class InputGallery: GalleryPage {
         field.onSubmit = { [weak field] _ in field?.resignFirstResponder() }
         field.onTextChange = { [weak self] in self?.code = $0 }
         field.onStateChange = { [weak self, weak field] state in
+            self?.view.setNeedsLayout()
             if state.isEditing, let field { self?.reveal(field) }
         }
         section("输入过滤和回填", [

@@ -18,7 +18,7 @@ public enum HYToast {
         case success, error, warning
         /// 使用调用方提供的静态图片。
         case image(UIImage)
-        /// 加载指定 Bundle 中的 Lottie JSON，名称不带扩展名。
+        /// 安装 HYUIToast/Lottie 后加载指定 Bundle 中的 JSON，名称不带扩展名。未安装时回退到系统图标。
         case lottie(String, bundle: Bundle = .main)
         /// 首次展示时创建一个独立的 24 pt 装饰视图，不接收触摸。
         case custom(@MainActor () -> UIView)
@@ -113,22 +113,38 @@ private final class ToastRail: UIView {
     private var requests: [ToastRequest] = []
     private var cards: [ToastCard] = []
     private weak var currentGuide: UILayoutGuide?
-    private var guideLimit: NSLayoutConstraint?
+    private var guideLink: CADisplayLink?
+
+    // 由显示链持有弱引用代理，窗口销毁时不会反向保留整个提示队列。
+    @MainActor private final class GuideObserver: NSObject {
+        weak var rail: ToastRail?
+
+        @objc func tick(_ link: CADisplayLink) {
+            guard let rail, rail.currentGuide?.owningView != nil else {
+                link.invalidate()
+                rail?.setGuide(nil)
+                return
+            }
+            rail.updateFrame(in: rail.area.frame)
+        }
+    }
 
     init(in host: UIView) {
         area = HYContentArea(in: host, preferBottom: true)
         super.init(frame: .zero)
-        translatesAutoresizingMaskIntoConstraints = false
         host.addSubview(self)
-        let bottom = bottomAnchor.constraint(equalTo: area.bottomAnchor)
-        bottom.priority = .defaultHigh
-        NSLayoutConstraint.activate([
-            leadingAnchor.constraint(equalTo: area.leadingAnchor),
-            trailingAnchor.constraint(equalTo: area.trailingAnchor),
-            topAnchor.constraint(equalTo: area.topAnchor),
-            heightAnchor.constraint(greaterThanOrEqualToConstant: 0),
-            bottomAnchor.constraint(lessThanOrEqualTo: area.bottomAnchor), bottom
-        ])
+        area.onLayout = { [weak self] rect in self?.updateFrame(in: rect) }
+    }
+
+    private func updateFrame(in area: CGRect) {
+        var rect = area
+        if let guide = currentGuide, let owner = guide.owningView, let host = superview,
+            owner === host || owner.isDescendant(of: host)
+        {
+            let limit = owner.convert(guide.layoutFrame, to: host).minY
+            rect.size.height = min(area.height, max(0, limit - area.minY))
+        }
+        if frame != rect { frame = rect }
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
@@ -150,6 +166,7 @@ private final class ToastRail: UIView {
         super.didMoveToWindow()
         hyRefreshDesignContext()
         if window == nil { cards.forEach { $0.suspend() } }
+        updateGuideTracking()
         setNeedsLayout()
     }
 
@@ -179,16 +196,24 @@ private final class ToastRail: UIView {
     }
 
     private func setGuide(_ guide: UILayoutGuide?) {
-        guard guide !== currentGuide || guideLimit?.isActive == false else { return }
-        guideLimit?.isActive = false
-        guideLimit = nil
         currentGuide = guide
-        if let guide {
-            let limit = bottomAnchor.constraint(lessThanOrEqualTo: guide.topAnchor)
-            limit.priority = UILayoutPriority(999)
-            limit.isActive = true
-            guideLimit = limit
+        updateGuideTracking()
+        area.setNeedsLayout()
+    }
+
+    // 外部布局参考可以独立移动，且没有布局回调。只在带参考的提示可见期间读取其位置。
+    private func updateGuideTracking() {
+        guard currentGuide != nil, window != nil else {
+            guideLink?.invalidate()
+            guideLink = nil
+            return
         }
+        guard guideLink == nil else { return }
+        let observer = GuideObserver()
+        observer.rail = self
+        let link = CADisplayLink(target: observer, selector: #selector(GuideObserver.tick(_:)))
+        link.add(to: .main, forMode: .common)
+        guideLink = link
     }
 
     private func refill() {
@@ -220,6 +245,7 @@ private final class ToastRail: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         hyRefreshDesignContext()
+        updateFrame(in: area.frame)
         guard window != nil, let first = requests.first else { return }
         let spacing = first.position == .bottom ? (cards.map { $0.request.spacing }.max() ?? 0) : 20
         let frames = ToastLayout.frames(in: bounds.size, spacing: spacing,

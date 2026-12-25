@@ -53,12 +53,11 @@ final class GallerySettings {
 /// 所有示例页共用同一套安全区、键盘避让和阅读宽度规则。
 class GalleryPage: UIViewController {
     let settings: GallerySettings
-    let column = UIStackView()
+    let column = GalleryColumn()
     let scroll = UIScrollView()
     var design: HYDesign { settings.context.snapshot.design }
     var updatesInPlace: Bool { false }
     var nav: HYNavigation { HYNavigation(self) }
-    private lazy var readingWidth = column.widthAnchor.constraint(lessThanOrEqualToConstant: 540)
     private var renderedDesign: HYDesign?
     private let appearance = UISegmentedControl(items: ["跟随系统", "浅色", "深色"])
     private let modes: [UIUserInterfaceStyle] = [.unspecified, .light, .dark]
@@ -75,27 +74,11 @@ class GalleryPage: UIViewController {
         scroll.addSubview(column)
         scroll.alwaysBounceVertical = true
         scroll.keyboardDismissMode = .interactive
-        scroll.translatesAutoresizingMaskIntoConstraints = false
-        column.translatesAutoresizingMaskIntoConstraints = false
-        column.axis = .vertical
-        let area = HYContentArea(in: view)
-        let frame = scroll.frameLayoutGuide, content = scroll.contentLayoutGuide
-        let width = column.widthAnchor.constraint(equalTo: frame.widthAnchor, constant: -32)
-        width.priority = .defaultHigh
-        NSLayoutConstraint.activate([
-            scroll.topAnchor.constraint(equalTo: area.topAnchor),
-            scroll.leadingAnchor.constraint(equalTo: area.leadingAnchor),
-            scroll.trailingAnchor.constraint(equalTo: area.trailingAnchor),
-            scroll.bottomAnchor.constraint(equalTo: area.bottomAnchor),
-            column.topAnchor.constraint(equalTo: content.topAnchor, constant: 12),
-            column.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -32),
-            content.widthAnchor.constraint(equalTo: frame.widthAnchor),
-            column.centerXAnchor.constraint(equalTo: frame.centerXAnchor),
-            readingWidth, width
-        ])
+        scroll.contentInsetAdjustmentBehavior = .never
         view.hyDesignSource().bind(self, key: "gallery.page") { page, snapshot, _ in
             page.view.backgroundColor = snapshot.design.color(.canvas)
             page.column.spacing = snapshot.design.metrics.spacing
+            page.view.setNeedsLayout()
         }
         appearance.addAction(UIAction { [weak self] _ in
             guard let self else { return }
@@ -113,9 +96,14 @@ class GalleryPage: UIViewController {
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         let viewport = HYViewport.resolve(in: view)
-        if !viewport.frame.isEmpty, readingWidth.constant != viewport.readingWidth {
-            readingWidth.constant = viewport.readingWidth
-        }
+        scroll.frame = viewport.frame
+        let width = min(viewport.readingWidth, max(0, viewport.frame.width - 32))
+        let height = GalleryLayout.height(of: column, width: width)
+        column.frame = CGRect(
+            x: (viewport.frame.width - width) / 2, y: 12, width: width, height: height)
+        column.setNeedsLayout()
+        let contentSize = CGSize(width: viewport.frame.width, height: height + 44)
+        if scroll.contentSize != contentSize { scroll.contentSize = contentSize }
     }
 
     override func viewDidDisappear(_ animated: Bool) {
@@ -128,9 +116,10 @@ class GalleryPage: UIViewController {
         HYToast.hide(in: view)
         renderedDesign = design
         view.backgroundColor = design.color(.canvas)
-        column.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        for child in column.subviews { child.removeFromSuperview() }
         column.spacing = design.metrics.spacing
         render()
+        view.setNeedsLayout()
     }
 
     func render() {}
@@ -144,7 +133,7 @@ class GalleryPage: UIViewController {
             if !updatesInPlace { refresh() }
         }, for: .valueChanged)
         appearance.selectedSegmentIndex = modes.firstIndex(of: settings.appearance) ?? 0
-        for control in [picker, appearance] { column.addArrangedSubview(control) }
+        for control in [picker, appearance] { column.addSubview(control) }
         view.hyDesignSource().bind(self, key: "gallery.switches") { [weak picker] page, value, _ in
             guard let picker else { return }
             picker.accessibilityLabel = value.text("示例主题")
@@ -159,8 +148,8 @@ class GalleryPage: UIViewController {
     func section(_ title: String, _ children: [UIView], gap: CGFloat = 8) {
         let heading = view.hyDesignSource().label(title, HYFont.f15.semibold, color: .textSecondary)
         heading.accessibilityTraits.insert(.header)
-        column.addArrangedSubview(heading)
-        column.addArrangedSubview(group(children, gap: gap))
+        column.addSubview(heading)
+        column.addSubview(group(children, gap: gap))
     }
 
     func hint(_ text: String) -> UILabel {
@@ -172,23 +161,20 @@ class GalleryPage: UIViewController {
     }
 
     func group(_ children: [UIView], gap: CGFloat) -> UIView {
-        let stack = UIStackView(arrangedSubviews: children)
-        stack.axis = .vertical
-        stack.spacing = gap
-        view.hyDesignSource().bind(stack) { stack, value, _ in
-            stack.backgroundColor = value.design.color(.background)
-            stack.layer.cornerRadius = value.design.metrics.radius
+        let group = GalleryColumn(children, spacing: gap)
+        view.hyDesignSource().bind(group) { group, value, _ in
+            group.backgroundColor = value.design.color(.background)
+            group.layer.cornerRadius = value.design.metrics.radius
+            let margin = value.design.metrics.margin
+            let vertical = gap > 10 ? margin : 8
+            group.insets = .init(top: vertical, leading: margin, bottom: vertical, trailing: margin)
         }
-        stack.isLayoutMarginsRelativeArrangement = true
-        let margin = design.metrics.margin
-        stack.directionalLayoutMargins = .init(top: gap > 10 ? margin : 8, leading: margin,
-                                               bottom: gap > 10 ? margin : 8, trailing: margin)
-        stack.layer.cornerCurve = .continuous
-        return stack
+        group.layer.cornerCurve = .continuous
+        return group
     }
 
     func row(_ title: String, icon: String, subtitle: String? = nil, action: @escaping (UIButton) -> Void) -> UIButton {
-        let button = UIButton(type: .system)
+        let button = GalleryLinkButton(type: .system)
         var config = UIButton.Configuration.plain()
         config.image = UIImage(systemName: icon)
         config.imagePadding = 14
@@ -219,7 +205,6 @@ class GalleryPage: UIViewController {
             button.configuration = style
         }
         button.contentHorizontalAlignment = .leading
-        button.heightAnchor.constraint(greaterThanOrEqualToConstant: 48).isActive = true
         button.addAction(UIAction { [weak self, weak button] _ in
             if let button {
                 self?.view.endEditing(true)
@@ -243,5 +228,13 @@ extension UISegmentedControl {
         selectedSegmentTintColor = design.color(.primary)
         setTitleTextAttributes([.font: fitted, .foregroundColor: design.color(.textPrimary)], for: .normal)
         setTitleTextAttributes([.font: fitted, .foregroundColor: design.color(.onPrimary)], for: .selected)
+    }
+}
+
+/// 操作入口在只有一行短文字时仍保留足够的触摸高度。
+private final class GalleryLinkButton: UIButton {
+    override func sizeThatFits(_ size: CGSize) -> CGSize {
+        let fit = super.sizeThatFits(size)
+        return CGSize(width: fit.width, height: max(48, fit.height))
     }
 }

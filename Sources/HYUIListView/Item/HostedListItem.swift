@@ -1,3 +1,4 @@
+@_spi(Engine) import HYUIScrollCore
 import HYAsyncDisplayKit
 import HYSwiftSignalKit
 import UIKit
@@ -10,35 +11,37 @@ struct ListSwipeBinding<Model> {
 
 /// 持有一行的创建和绑定逻辑。只有进入加载范围后才会创建 UIView。
 final class HostedListItem<Model: Identifiable & Equatable, Content: UIView>: HYListViewItem {
-    private let model: Model
+    let model: Model
+    var isHeader: Bool { header?.model.id == model.id }
     private let header: HostedListHeader<Model, Content>?
-    private let height: (Model, CGFloat) -> CGFloat
+    private let row: ListRowContent<Model, Content>
+    private let pool: ListRowPool<Model, Content>?
+    private let selection: ListSelectionState<Model>?
     private let swipe: ListSwipeBinding<Model>?
-    private let makeView: () -> Content
-    private let configure: (Content, Model) -> Void
     var neighborDescriptor: HYAnyEquatable { .noNeighborInfluence }
 
     init(
         model: Model,
         header: HostedListHeader<Model, Content>?,
-        height: @escaping (Model, CGFloat) -> CGFloat,
-        swipe: ListSwipeBinding<Model>?,
-        makeView: @escaping () -> Content,
-        configure: @escaping (Content, Model) -> Void
+        row: ListRowContent<Model, Content>,
+        pool: ListRowPool<Model, Content>? = nil,
+        selection: ListSelectionState<Model>? = nil,
+        swipe: ListSwipeBinding<Model>? = nil
     ) {
         self.model = model
         self.header = header
-        self.height = height
+        self.row = row
+        self.pool = pool
+        self.selection = selection
         self.swipe = swipe
-        self.makeView = makeView
-        self.configure = configure
     }
 
     private func measure(width: CGFloat) -> CGSize {
         if let header, header.model.id == model.id {
             return CGSize(width: width, height: header.measuredHeight(for: width))
         }
-        let value = validRowHeight(height(model, width))
+        let inset = selection?.active == nil ? 0 : ListSelectionView.inset(for: width)
+        let value = validRowHeight(row.height(model, width - inset))
         return CGSize(width: width, height: value)
     }
 
@@ -90,37 +93,83 @@ final class HostedListItem<Model: Identifiable & Equatable, Content: UIView>: HY
             header.measuredHeight(for: size.width)
             // 原行只保留高度。唯一的组头视图由引擎定位，避免重复响应点击或读屏。
             if header.model.id == model.id {
-                node.removeSwipeRow()
-                node.content?.removeFromSuperview()
-                node.content = nil
+                node.releaseContent()
                 return
             }
         }
-        let content = node.content ?? makeView()
+        if node.registration !== row { node.releaseContent() }
+        let content = node.content ?? pool?.dequeue(row) ?? row.makeView()
         node.content = content
+        node.registration = row
+        if let pool {
+            node.retire = { [row] view, swipe in
+                pool.retire(view, registration: row, swipe: swipe)
+            }
+        }
+
+        let choice = selection?.active
+        if (node.choice != nil) != (choice != nil) {
+            node.removeSwipeRow()
+            node.choice?.removeFromSuperview()
+            node.choice = choice == nil ? nil : ListSelectionView(content: content)
+        }
+        let body = (node.choice as UIView?) ?? content
         let actions = swipe?.actions(model)
         if let swipe, let actions, !actions.isEmpty {
-            let row =
-                node.swipeRow ?? ListSwipeRow(content: content, coordinator: swipe.coordinator)
+            let container =
+                node.swipeRow ?? ListSwipeRow(content: body, coordinator: swipe.coordinator)
             if node.swipeRow == nil {
-                node.swipeRow = row
-                node.view.addSubview(row)
+                node.swipeRow = container
+                node.view.addSubview(container)
             }
-            row.frame = CGRect(origin: .zero, size: size)
+            container.frame = CGRect(origin: .zero, size: size)
         } else {
             node.removeSwipeRow()
-            if content.superview !== node.view { node.view.addSubview(content) }
+            if body.superview !== node.view { node.view.addSubview(body) }
         }
-        content.frame = CGRect(origin: .zero, size: size)
-        configure(content, model)
+        body.frame = CGRect(origin: .zero, size: size)
+        if let wrapper = node.choice, let selection {
+            wrapper.applyDirection(selection.direction)
+            content.frame = wrapper.contentFrame(in: size)
+        }
+        row.configure(content, model)
+        if let choice, let selection {
+            let id = model.id
+            node.choice?.update(
+                model: model, selection: choice, selected: selection.selected.contains(id),
+                editing: selection.editing
+            ) { [weak selection] in
+                selection?.toggle?(id)
+            }
+        }
         if let actions { node.swipeRow?.bind(actions) }
     }
 }
 
-private final class HostedNode<Content: UIView>: HYListViewItemNode {
+final class HostedNode<Content: UIView>: HYListViewItemNode {
     var content: Content?
+    var registration: AnyObject?
+    var choice: ListSelectionView?
+    var retire: ((Content, ListSwipeRow?) -> Void)?
     var swipeRow: ListSwipeRow?
     var groupHeaders: [HYListViewItemHeader]?
+
+    deinit {
+        if let content { retire?(content, swipeRow) }
+    }
+
+    func releaseContent() {
+        if let content {
+            content.removeFromSuperview()
+            retire?(content, nil)
+        }
+        removeSwipeRow()
+        choice?.removeFromSuperview()
+        choice = nil
+        registration = nil
+        retire = nil
+        content = nil
+    }
 
     override var visibility: HYListViewItemNodeVisibility {
         didSet {
@@ -151,19 +200,13 @@ final class HostedListHeader<Model: Identifiable & Equatable, Content: UIView>:
     let stickOverInsets = true
     private(set) var height: CGFloat = 52
     private var measuredWidth: CGFloat?
-    private let rowHeight: (Model, CGFloat) -> CGFloat
-    private let makeView: () -> Content
-    private let configure: (Content, Model) -> Void
+    private let row: ListRowContent<Model, Content>
 
-    init(
-        model: Model, height: @escaping (Model, CGFloat) -> CGFloat,
-        makeView: @escaping () -> Content, configure: @escaping (Content, Model) -> Void
-    ) {
+    init(model: Model, row: ListRowContent<Model, Content>) {
         self.model = model
-        id = HYListViewItemNode.HeaderId(space: "HYListView", id: model.id)
-        rowHeight = height
-        self.makeView = makeView
-        self.configure = configure
+        self.row = row
+        // 同一标识更换组头类型后不能再使用旧节点。
+        id = HYListViewItemNode.HeaderId(space: ObjectIdentifier(row), id: model.id)
     }
 
     static func == (lhs: HostedListHeader, rhs: HostedListHeader) -> Bool {
@@ -174,7 +217,7 @@ final class HostedListHeader<Model: Identifiable & Equatable, Content: UIView>:
     func measuredHeight(for width: CGFloat) -> CGFloat {
         guard measuredWidth != width else { return height }
         measuredWidth = width
-        height = validRowHeight(rowHeight(model, width))
+        height = validRowHeight(row.height(model, width))
         return height
     }
 
@@ -184,7 +227,7 @@ final class HostedListHeader<Model: Identifiable & Equatable, Content: UIView>:
 
     func node(synchronousLoad: Bool) -> HYListViewItemHeaderNode {
         let node = HYListViewItemHeaderNode()
-        node.setViewBlock { [makeView] in makeView() }
+        node.setViewBlock { [row] in row.makeView() }
         return node
     }
 
@@ -193,6 +236,6 @@ final class HostedListHeader<Model: Identifiable & Equatable, Content: UIView>:
         next: HYListViewItemHeader?
     ) {
         guard let content = node.view as? Content else { return }
-        configure(content, model)
+        row.configure(content, model)
     }
 }

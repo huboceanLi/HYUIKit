@@ -33,21 +33,21 @@ final class ButtonGallery: GalleryPage {
 
         addBadges(snapshot)
         addSubmission(snapshot)
-        let iconRow = UIStackView()
-        iconRow.spacing = 12
-        iconRow.distribution = .fillEqually
+        var icons = [UIButton]()
         for (name, symbol) in [("收藏", "star"), ("分享", "square.and.arrow.up"), ("更多", "ellipsis")] {
             guard let image = UIImage(systemName: symbol) else { continue }
-            iconRow.addArrangedSubview(HYButton(image: image, accessibilityLabel: name, design: snapshot) {
-                [weak self] in self?.notify(name)
-            })
+            icons.append(
+                HYButton(image: image, accessibilityLabel: name, design: snapshot) {
+                    [weak self] in self?.notify(name)
+                }
+            )
         }
         section("图文排列", [
             sample("导航", icon: "location.fill", spacing: 10, design: snapshot),
             sample("复制", icon: "doc.on.doc", position: .trailing, spacing: 4, design: snapshot),
             sample("上图下文", icon: "photo", position: .top, design: snapshot),
             sample("上文下图", icon: "arrow.down", position: .bottom, design: snapshot),
-            iconRow,
+            GalleryActionRow(icons),
             hint("试试切换读屏和从右向左的语言，检查图标名称和图文顺序。")
         ], gap: 12)
 
@@ -55,6 +55,7 @@ final class ButtonGallery: GalleryPage {
         let button = sample("按压反馈", design: snapshot)
         button.onHighlight = { [weak feedback] pressed in
             feedback?.text = pressed ? "正在按下" : "已松开或移出"
+            (feedback?.superview as? GalleryColumn)?.invalidateContent()
         }
         let configured = sample("主题圆角 \(Int(snapshot.components.button.cornerRadius)) pt", design: snapshot)
         configured.usesCapsuleShape = false
@@ -90,7 +91,6 @@ final class ButtonGallery: GalleryPage {
         }
         bellButton = bell
         bell.badge = showsDot ? .dot : .none
-        bell.widthAnchor.constraint(equalToConstant: 48).isActive = true
 
         weak var messagesButton: HYButton?
         let messages = HYButton("消息", image: UIImage(systemName: "envelope")) { [weak self, weak picker] in
@@ -107,9 +107,8 @@ final class ButtonGallery: GalleryPage {
             messages?.badge = .count(counts[index])
         }, for: .valueChanged)
 
-        let preview = UIStackView(arrangedSubviews: [bell, messages])
-        preview.spacing = 16
-        preview.alignment = .center
+        let preview = GalleryPair(leading: bell, messages, spacing: 16)
+        preview.accessoryWidth = 48
         let context = settings.context.child()
         context.update { $0.theme = design }
         preview.hyDesignContext = context
@@ -124,9 +123,7 @@ final class ButtonGallery: GalleryPage {
             self?.messagesLoading = toggle.isOn
             messages?.loading = toggle.isOn
         }, for: .valueChanged)
-        let loading = UIStackView(arrangedSubviews: [hint("消息加载中"), toggle])
-        loading.alignment = .center
-        loading.spacing = 8
+        let loading = GalleryPair(hint("消息加载中"), trailing: toggle, spacing: 8)
         section("未读角标", [
             preview, picker, loading,
             hint("点铃铛切换红点，点消息清零。来回切换 1 和 12 查看数字滚动，选择 128 查看 99+。")
@@ -138,9 +135,7 @@ final class ButtonGallery: GalleryPage {
         let toggle = UISwitch()
         toggle.isOn = true
         toggle.accessibilityLabel = "允许提交"
-        let row = UIStackView(arrangedSubviews: [design.label("允许提交", HYFont.f15.medium), toggle])
-        row.alignment = .center
-        row.spacing = 8
+        let row = GalleryPair(design.label("允许提交", HYFont.f15.medium), trailing: toggle, spacing: 8)
         var count = 0
         weak var submit: HYButton?
         let button = HYButton("保存当前设置并同步到其他设备", image: UIImage(systemName: "icloud.and.arrow.up"),
@@ -150,9 +145,11 @@ final class ButtonGallery: GalleryPage {
             let attempt = count
             button.loading = true
             status?.text = "第 \(attempt) 次提交中，请观察图文是否被单个圆环替换。"
+            (status?.superview as? GalleryColumn)?.invalidateContent()
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak status, weak button] in
                 button?.loading = false
                 status?.text = attempt == 1 ? "模拟提交失败，请重试。" : "第 \(attempt) 次提交成功。"
+                (status?.superview as? GalleryColumn)?.invalidateContent()
             }
         }
         submit = button

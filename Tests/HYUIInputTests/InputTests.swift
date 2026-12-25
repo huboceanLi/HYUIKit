@@ -112,12 +112,11 @@ final class InputTests: XCTestCase {
     }
 
     @MainActor
-    func testClearVisibilityFocusAndResource() throws {
+    func testClearVisibilityFocusAndResource() async throws {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
         let page = UIViewController()
-        window.rootViewController = page
-        window.makeKeyAndVisible()
+        await showForTesting(page, in: window, asKey: true)
         defer { window.isHidden = true }
         let input = HYInput.singleLine(title: "名称", placeholder: "请输入", maximumLength: 1)
         input.frame = CGRect(x: 20, y: 100, width: 260, height: 80)
@@ -147,7 +146,7 @@ final class InputTests: XCTestCase {
     func testMultilinePreservesNewlinesAndGrowsWithContent() throws {
         let input = HYInput.multiline(title: "备注", placeholder: "输入", minimumHeight: 60)
         let view = try find("HYInput.editor", in: input, as: UITextView.self)
-        // 外层只确定宽度，和页面纵向栈一样让输入框决定自身高度。
+        // 外层约束只确定宽度，由组件决定自身高度。
         let host = UIView(frame: CGRect(x: 0, y: 0, width: 260, height: 600))
         input.translatesAutoresizingMaskIntoConstraints = false
         host.addSubview(input)
@@ -177,5 +176,25 @@ final class InputTests: XCTestCase {
         host.layoutIfNeeded()
         host.layoutIfNeeded()
         XCTAssertLessThan(view.bounds.height, narrow)
+        let measured = input.sizeThatFits(
+            CGSize(width: host.bounds.width, height: .greatestFiniteMagnitude))
+        XCTAssertEqual(input.bounds.height, measured.height, accuracy: 0.5)
+    }
+
+    @MainActor
+    func testMultilineRespectsFrameWhileContentChanges() throws {
+        let input = HYInput.multiline(title: "备注", placeholder: "输入", minimumHeight: 60)
+        let editor = try find("HYInput.editor", in: input, as: UITextView.self)
+        input.setText(String(repeating: "长文本随窗口宽度换行", count: 25))
+        for width: CGFloat in [300, 640, 280] {
+            let size = input.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
+            let frame = CGRect(origin: CGPoint(x: 20, y: 40), size: size)
+            input.frame = frame
+            input.layoutIfNeeded()
+            XCTAssertEqual(input.frame, frame)
+            XCTAssertEqual(editor.bounds.width, width, accuracy: 0.5)
+            XCTAssertLessThanOrEqual(editor.frame.maxY, input.bounds.height)
+            XCTAssertTrue(input.translatesAutoresizingMaskIntoConstraints)
+        }
     }
 }

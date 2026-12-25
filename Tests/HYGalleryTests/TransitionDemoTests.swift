@@ -15,11 +15,11 @@
             XCTAssertEqual(rect.origin, CGPoint(x: -30, y: -40))
         }
 
-        func testOrbitCanScrubPauseAndReset() throws {
+        func testOrbitCanScrubPauseAndReset() async throws {
             let page = OrbitTransitionGallery()
             let context = HYDesignContext(localization: .init("zh-Hans"))
             page.view.hyDesignContext = context
-            let window = try present(page)
+            let window = try await present(page)
             defer { window.isHidden = true }
             let launch = try XCTUnwrap(find("orbit.launch", in: page.view) as? UIButton)
             let timeline = try XCTUnwrap(find("orbit.timeline", in: page.view) as? UISlider)
@@ -56,7 +56,7 @@
             let page = RecordTransitionGallery()
             let context = HYDesignContext(localization: .init("zh-Hans"))
             page.view.hyDesignContext = context
-            let window = try present(page)
+            let window = try await present(page)
             defer { window.isHidden = true }
             let play = try XCTUnwrap(find("records.play", in: page.view) as? UIButton)
             let close = try XCTUnwrap(find("records.close", in: page.view) as? UIButton)
@@ -96,11 +96,11 @@
             XCTAssertTrue(play.superview?.isHidden == false)
         }
 
-        func testRefreshListLoadsBeforePresentationAndLaysOutEqualButtons() throws {
+        func testRefreshListLoadsBeforePresentationAndLaysOutEqualButtons() async throws {
             let page = RefreshListGallery()
             // 缩放转场在页面入栈前就会访问目标视图。
             page.loadViewIfNeeded()
-            let window = try present(page)
+            let window = try await present(page)
             defer { window.isHidden = true }
             let refresh = try XCTUnwrap(find("list.refresh.reload", in: page.view) as? UIButton)
             let more = try XCTUnwrap(find("list.refresh.more", in: page.view) as? UIButton)
@@ -118,10 +118,10 @@
             }
         }
 
-        func testReorderInheritsWindowAndKeepsMode() throws {
+        func testReorderInheritsWindowAndKeepsMode() async throws {
             let page = ReorderListGallery()
             let context = HYDesignContext(localization: .init("en"))
-            let window = try present(page, context: context)
+            let window = try await present(page, context: context)
             defer { window.isHidden = true }
             let mode = try XCTUnwrap(find("list.reorder.mode", in: page.view) as? UISegmentedControl)
             XCTAssertEqual(page.title, "Drag to reorder")
@@ -138,10 +138,10 @@
             XCTAssertEqual(page.view.semanticContentAttribute, .forceRightToLeft)
         }
 
-        func testTripKeepsDestinationOnLanguageChange() throws {
+        func testTripKeepsDestinationOnLanguageChange() async throws {
             let page = TransitionListGallery()
             let context = HYDesignContext(localization: .init("en"))
-            let window = try present(page, context: context)
+            let window = try await present(page, context: context)
             defer { window.isHidden = true }
             let row = try XCTUnwrap(find("trip.row.0", in: page.view) as? UIButton)
             let summary = try XCTUnwrap(find("trip.summary", in: page.view) as? UILabel)
@@ -153,10 +153,10 @@
             XCTAssertGreaterThan(summary.font.pointSize, original)
         }
 
-        func testManualTransitionKeepsProgressWhenChangingLanguage() throws {
+        func testManualTransitionKeepsProgressWhenChangingLanguage() async throws {
             let page = TransitionGallery()
             let context = HYDesignContext(localization: .init("zh-Hans"))
-            let window = try present(page, context: context)
+            let window = try await present(page, context: context)
             defer { window.isHidden = true }
             let scene = try XCTUnwrap(find("scenePicker", in: page.view) as? UISegmentedControl)
             let slider = try XCTUnwrap(find("transitionProgress", in: page.view) as? UISlider)
@@ -173,14 +173,14 @@
             XCTAssertEqual(status.text, "Progress 37%")
         }
 
-        private func present(_ page: UIViewController, context: HYDesignContext? = nil) throws -> UIWindow {
+        private func present(
+            _ page: UIViewController, context: HYDesignContext? = nil
+        ) async throws -> UIWindow {
             let scene = try XCTUnwrap(
                 UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
             let window = UIWindow(windowScene: scene)
             context?.attach(to: window)
-            window.rootViewController = UINavigationController(rootViewController: page)
-            window.isHidden = false
-            window.layoutIfNeeded()
+            await showForTesting(UINavigationController(rootViewController: page), in: window)
             page.view.layoutIfNeeded()
             return window
         }

@@ -19,7 +19,27 @@ extension UIImage {
     /// 适合分别设置按钮各状态的图标。需要随控件变色时，使用 `templateImage()`。
     /// - Parameter color: 填充色。对普通位图，颜色的透明度与原图逐像素的透明度相乘。
     public func tinted(with color: UIColor) -> UIImage {
-        withTintColor(color, renderingMode: .alwaysOriginal)
+        // 系统符号和动画保留原生渲染能力。静态图在像素空间合成，避免模板延迟染色。
+        guard !isSymbolImage, images == nil, let source = cgImage,
+            let context = Self.rgbaContext(for: source)
+        else { return withTintColor(color, renderingMode: .alwaysOriginal) }
+        let rect = CGRect(x: 0, y: 0, width: source.width, height: source.height)
+        context.draw(source, in: rect)
+        context.setBlendMode(.sourceIn)
+        context.setFillColor(color.cgColor)
+        context.fill(rect)
+        guard let result = context.makeImage() else {
+            return withTintColor(color, renderingMode: .alwaysOriginal)
+        }
+        return UIImage(cgImage: result, scale: scale, orientation: imageOrientation).originalImage()
+    }
+
+    private static func rgbaContext(for source: CGImage) -> CGContext? {
+        let format =
+            CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.premultipliedLast.rawValue
+        return CGContext(
+            data: nil, width: source.width, height: source.height, bitsPerComponent: 8,
+            bytesPerRow: source.width * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: format)
     }
 
     /// 将静态位图中最大的不透明度提升到 100%，按相同比例调整其他像素，保留抗锯齿边缘。
@@ -38,11 +58,9 @@ extension UIImage {
         // 固定为预乘 RGBA8，避免依赖源图片的通道顺序和行对齐方式。
         let width = source.width
         let height = source.height
-        let format = CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.premultipliedLast.rawValue
-        guard let context = CGContext(
-            data: nil, width: width, height: height, bitsPerComponent: 8,
-            bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: format
-        ), let data = context.data else { return self }
+        guard let context = Self.rgbaContext(for: source), let data = context.data else {
+            return self
+        }
         context.setBlendMode(.copy)
         context.draw(source, in: CGRect(x: 0, y: 0, width: width, height: height))
 

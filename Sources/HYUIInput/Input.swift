@@ -2,6 +2,18 @@ import UIKit
 @_exported import HYUIDesign
 
 private final class DesignTextField: UITextField {
+    var minimumHeight: CGFloat = 0 { didSet { invalidateIntrinsicContentSize() } }
+
+    override var intrinsicContentSize: CGSize {
+        let size = super.intrinsicContentSize
+        return CGSize(width: size.width, height: max(minimumHeight, size.height))
+    }
+
+    override func sizeThatFits(_ size: CGSize) -> CGSize {
+        let result = super.sizeThatFits(size)
+        return CGSize(width: result.width, height: max(minimumHeight, result.height))
+    }
+
     override func didMoveToSuperview() {
         super.didMoveToSuperview()
         hyRefreshDesignContext()
@@ -30,9 +42,7 @@ public extension HYDesign {
         field.textColor = color(.textPrimary)
         field.tintColor = color(.primary)
         field.borderStyle = .roundedRect
-        let minimum = field.heightAnchor.constraint(greaterThanOrEqualToConstant: components.input.height)
-        minimum.identifier = "HYInput.minimumHeight"
-        minimum.isActive = true
+        field.minimumHeight = components.input.height
         return field
     }
 }
@@ -45,7 +55,6 @@ public enum HYInput {
         if context == nil, let design { return design.input(placeholder: placeholder) }
         let field = (context ?? .shared).snapshot.design.input(placeholder: placeholder)
         let context = context ?? field.hyDesignSource(tracksHierarchy: false)
-        let minimum = field.constraints.first { $0.identifier == "HYInput.minimumHeight" }
         var pending: HYDesignSnapshot?
         func apply(_ field: UITextField, _ value: HYDesignSnapshot) {
             pending = nil
@@ -55,7 +64,7 @@ public enum HYInput {
             field.adjustsFontForContentSizeCategory = value.design.fonts.dynamicType
             field.textColor = value.design.color(.textPrimary)
             field.tintColor = value.design.color(.primary)
-            minimum?.constant = value.design.components.input.height
+            (field as? DesignTextField)?.minimumHeight = value.design.components.input.height
         }
         context.bind(field, key: "HYInput.field") { field, snapshot, _ in
             if field.markedTextRange == nil { apply(field, snapshot) }

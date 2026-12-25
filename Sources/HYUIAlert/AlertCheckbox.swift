@@ -5,6 +5,9 @@ import HYUIOverlay
 /// 居中弹窗的可选项。点击整行切换，使用 isSelected 读取状态，用户操作发送 valueChanged。
 @MainActor
 public final class HYAlertCheckbox: UIControl {
+    private let icon = UIView()
+    private let label: UILabel
+    private var lastWidth: CGFloat = 0
     private let check = UIImageView()
     private let ring = UIImageView()
     private var animates: Bool
@@ -18,14 +21,12 @@ public final class HYAlertCheckbox: UIControl {
         let inherits = design == nil
         let design = context?.snapshot.design ?? design ?? HYDesignContext.shared.snapshot.design
         animates = design.animation.enabled
+        label = design.label(title, HYFont.f17.regular, color: .textSecondary)
         super.init(frame: .zero)
         isAccessibilityElement = true
         accessibilityLabel = title
-        let icon = UIView()
-        let label = design.label(title, HYFont.f17.regular, color: .textSecondary)
         label.textAlignment = .natural
         for child in [icon, label] {
-            child.translatesAutoresizingMaskIntoConstraints = false
             child.isUserInteractionEnabled = false
             addSubview(child)
         }
@@ -34,46 +35,91 @@ public final class HYAlertCheckbox: UIControl {
             image.contentMode = .scaleAspectFit
             icon.addSubview(image)
         }
-        if let bundle = HYAlert.resources {
-            check.image = UIImage(named: "HYAlertChecked", in: bundle, compatibleWith: traitCollection)?.withRenderingMode(.alwaysOriginal)
-            ring.image = UIImage(named: "HYAlertUnchecked", in: bundle, compatibleWith: traitCollection)?.withRenderingMode(.alwaysTemplate)
-        }
-        if check.image == nil { check.image = UIImage(systemName: "checkmark.circle.fill") }
-        if ring.image == nil { ring.image = UIImage(systemName: "circle") }
+        updateIcons()
         check.tintColor = design.color(.primary)
         ring.tintColor = UIColor { traits in
             traits.userInterfaceStyle == .dark ? UIColor(white: 1, alpha: 64 / 255) : UIColor(white: 18 / 255, alpha: 77 / 255)
         }
-        NSLayoutConstraint.activate([
-            icon.leadingAnchor.constraint(equalTo: leadingAnchor),
-            icon.centerYAnchor.constraint(equalTo: centerYAnchor),
-            icon.widthAnchor.constraint(equalToConstant: 20),
-            icon.heightAnchor.constraint(equalToConstant: 20),
-            label.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: 10),
-            label.trailingAnchor.constraint(equalTo: trailingAnchor),
-            label.topAnchor.constraint(equalTo: topAnchor),
-            label.bottomAnchor.constraint(equalTo: bottomAnchor),
-            heightAnchor.constraint(greaterThanOrEqualToConstant: 22)
-        ])
         let source = context ?? (inherits ? hyDesignSource(tracksHierarchy: false) : nil)
-        source?.bind(self, key: "HYAlert.checkbox") { [weak label] box, snapshot, _ in
+        source?.bind(self, key: "HYAlert.checkbox") { box, snapshot, _ in
             snapshot.apply(to: box)
             box.animates = snapshot.design.animation.enabled
             box.accessibilityLabel = snapshot.text(title)
             box.check.tintColor = snapshot.design.color(.primary)
-            label?.text = box.accessibilityLabel
-            label?.font = snapshot.design.font(HYFont.f17.regular)
-            label?.textColor = snapshot.design.color(.textSecondary)
-            label?.adjustsFontForContentSizeCategory = snapshot.design.fonts.dynamicType
+            box.label.text = box.accessibilityLabel
+            box.label.font = snapshot.design.font(HYFont.f17.regular)
+            box.label.textColor = snapshot.design.color(.textSecondary)
+            box.label.adjustsFontForContentSizeCategory = snapshot.design.fonts.dynamicType
+            box.invalidateIntrinsicContentSize()
+            box.superview?.setNeedsLayout()
+            box.setNeedsLayout()
         }
         isSelected = selected
         update(animated: false)
         addAction(UIAction { [weak self] _ in self?.toggleSelection() }, for: .touchUpInside)
     }
 
+    // 资源包只包含独立 PNG，直接按倍率读取，避免系统尝试查找不存在的 Assets.car。
+    private static func icons(scale: Int) -> (check: UIImage?, ring: UIImage?) {
+        func image(_ name: String) -> UIImage? {
+            let filename = "\(name)@\(scale)x"
+            guard let path = HYAlert.resources?.path(forResource: filename, ofType: "png")
+            else { return nil }
+            return UIImage(contentsOfFile: path)
+        }
+        return (
+            image("HYAlertChecked")?.withRenderingMode(.alwaysOriginal),
+            image("HYAlertUnchecked")?.withRenderingMode(.alwaysTemplate)
+        )
+    }
+
+    private static let doubleScaleIcons = icons(scale: 2)
+    private static let tripleScaleIcons = icons(scale: 3)
+
+    private func updateIcons() {
+        let icons =
+            traitCollection.displayScale >= 3 ? Self.tripleScaleIcons : Self.doubleScaleIcons
+        check.image = icons.check ?? UIImage(systemName: "checkmark.circle.fill")
+        ring.image = icons.ring ?? UIImage(systemName: "circle")
+    }
+
+    /// 移到不同像素密度的屏幕时重新匹配资源。
+    public override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        if previousTraitCollection?.displayScale != traitCollection.displayScale {
+            updateIcons()
+        }
+    }
+
+    public override var intrinsicContentSize: CGSize {
+        let natural = label.intrinsicContentSize.width + 30
+        let limit = CGSize(
+            width: bounds.width > 0 ? bounds.width : natural, height: .greatestFiniteMagnitude)
+        return CGSize(width: natural, height: sizeThatFits(limit).height)
+    }
+
+    public override func sizeThatFits(_ size: CGSize) -> CGSize {
+        let text = label.sizeThatFits(
+            CGSize(width: max(1, size.width - 30), height: .greatestFiniteMagnitude))
+        return CGSize(
+            width: max(0, min(size.width, ceil(text.width) + 30)),
+            height: max(22, ceil(text.height)))
+    }
+
     public override func layoutSubviews() {
         super.layoutSubviews()
         hyRefreshDesignContext()
+        if lastWidth != bounds.width {
+            lastWidth = bounds.width
+            invalidateIntrinsicContentSize()
+        }
+        let rtl = effectiveUserInterfaceLayoutDirection == .rightToLeft
+        let side = min(20, bounds.width, bounds.height)
+        icon.frame = CGRect(
+            x: rtl ? bounds.width - side : 0, y: bounds.midY - side / 2, width: side, height: side)
+        for image in [check, ring] { image.frame = icon.bounds }
+        label.frame = CGRect(
+            x: rtl ? 0 : 30, y: 0, width: max(0, bounds.width - 30), height: bounds.height)
     }
 
     public override func didMoveToSuperview() {

@@ -4,20 +4,29 @@
 
 ## 模块边界
 
-仓库维护 18 个模块，包含可选的 [TabBar](TabBar.md)、[ListView](ListView.md)、[Storage](Storage.md) 和 [TransitionKit](TransitionKit.md)，每个模块由独立的 podspec 描述依赖和资源。Overlay 和 Presentation 是内部共享模块，通常由组件引入。
+仓库维护 33 份 podspec，包含[通用组件](Components.md)和可选的 [ListView](ListView.md)、[GridView](GridView.md)、[ImageEditor](ImageEditor.md)、[MediaPicker](MediaPicker.md)、[Storage](Storage.md)、[TabBar](TabBar.md) 和 [TransitionKit](TransitionKit.md)，每个模块由独立的 podspec 描述依赖和资源。ScrollCore、BadgeRendering、Overlay 和 Presentation 是内部共享模块，通常由组件引入。
 
 | 模块 | 直接依赖 | 职责 |
 |---|---|---|
 | HYUIKit | 默认导出 Design、UIKitExtensions 和八个 UI 子库 | CocoaPods 按 [Subspec](../Sources/HYUIKit/Subspecs) 编译导出文件 |
 | TransitionKit | HYAsyncDisplayKit、HYUIKitRuntimeUtils | 视图、节点和图层动画，交互进度及组件生命周期 |
+| HYUIImageEditor | Design | [图片编辑](ImageEditor.md) 使用 UIKit 与 Core Image 处理静态图片，草稿保存裁剪、调色和矢量标注 |
+| HYUIMediaPicker | Design，Editing 选项引入 ImageEditor | [图片选择器](MediaPicker.md) 使用 Photos 读取相册，PhotosUI 管理有限访问。选中顺序与网格下标分离，关闭后交付 PHAsset 或含编辑结果的 Item |
 | HYUIStorage | 无其他 Pod 依赖 | [沙盒存储](Storage.md) 使用 Foundation 管理媒体和自定义目录。进程内通过共享 actor 串行执行，App Group 文件操作额外使用 NSFileCoordinator 跨进程协调 |
 | UIKitExtensions | 无其他 Pod 依赖 | [String 扩展](../Sources/UIKitExtensions/String+UIKitExtensions.swift) 处理字符边界、编码、正则和格式化，使用系统 CryptoKit 生成兼容摘要。[UIImage 扩展](../Sources/UIKitExtensions/UIImage+UIKitExtensions.swift) 提供模板与原色渲染、染色及透明度归一化。布局相关扩展包括[视图](../Sources/UIKitExtensions/UIView+Geometry.swift)和[矩形](../Sources/UIKitExtensions/CGRect+Geometry.swift)的几何属性、[安全区](../Sources/UIKitExtensions/UIView+SafeArea.swift)、[窗口信息](../Sources/UIKitExtensions/UIWindow+Metrics.swift)及[系统栏高度](../Sources/UIKitExtensions/UIViewController+Metrics.swift) |
-| HYUIListView | HYAsyncDisplayKit、HYSwiftSignalKit、HYUIKitRuntimeUtils | 按需创建行视图、增量更新、滚动与节点布局 |
-| HYUIBadge | Design | 未读红点、数字气泡、动效和读屏文案 |
-| HYUIButton | Design、Badge | 原生按钮、图文排列、角标定位和加载 |
+| HYUIScrollCore | 无其他 Pod 依赖 | 加载状态机、选择规则与状态、锚点、预取接口和滚动事件 |
+| HYUIGridView | HYUIScrollCore、HYAsyncDisplayKit | 虚拟网格、节点复用、分组和位置管理 |
+| HYUIListView | HYUIScrollCore、HYAsyncDisplayKit、HYSwiftSignalKit、HYUIKitRuntimeUtils | 按需创建行视图、增量更新、滚动与节点布局 |
+| HYUILayout | 无其他 Pod 依赖 | 在当前容器按方向划分 Frame |
+| HYUIImage、HYUIRow、HYUIStateView | Design | 图片展示与加载、信息行、通用状态视图 |
+| HYUIProgress、HYUIHUD | Design | 确定与不确定进度、容器内的任务提示 |
+| HYUISearchBar、HYUIRichText、HYUIContextMenu、HYUIPager | Design | 搜索、富文本、系统菜单、通用分页 |
+| HYUIBadgeRendering | Design | 按钮与独立角标共享的视图和绘制实现 |
+| HYUIBadge | BadgeRendering | 未读红点、数字气泡、动效和读屏文案 |
+| HYUIButton | Design、BadgeRendering | 原生按钮、图文排列、角标定位和加载 |
 | HYUIInput | Design | 原生输入框、单行与多行表单、清除图标 |
 | HYUIKeyboard | Design | 键盘避让、交互式收起与底部操作区定位 |
-| HYUIToast | Design、Lottie | 按容器排队的提示及独立动画资源包 |
+| HYUIToast | Design，Lottie 可选 | 按容器排队的提示及独立动画资源包 |
 | HYUIAlert | Design、Overlay | 居中弹窗、勾选控件、勾选图标 |
 | HYUISheet | Design、Overlay、Presentation | 系统面板、宽窗口锚定、贴底操作和选择面板 |
 | HYUITabBar | Design、Badge、Navigation、Lottie | 悬浮玻璃底栏、独立操作项、页面懒加载与单栈导航。动画由宿主提供 |
@@ -27,7 +36,7 @@
 | HYUIDesign | Core、HYSwiftSignalKit | 配置订阅、设计快照、布局计算、UIKit 样式和唯一默认资源 |
 | HYUICore | 无 | Foundation 配置合并和操作状态 |
 
-`HYUIKit/Core`、`HYUIKit/ListView` 和 `HYUIKit/TransitionKit` 分别导出独立 Swift 模块。ListView 与 TransitionKit 共用节点和运行时依赖，互不导入。组合由宿主页面负责。列表的动画、手势、节点布局与辅助函数留在列表模块内。只有示例层负责把主题快照应用到行视图。
+`HYUIKit/Core`、`HYUIKit/ListView`、`HYUIKit/GridView` 和 `HYUIKit/TransitionKit` 分别导出独立 Swift 模块。ListView、GridView 与 TransitionKit 共用节点和运行时依赖，互不导入。组合由宿主页面负责。列表的动画、手势、节点布局与辅助函数留在列表模块内。只有示例层负责把主题快照应用到行视图。
 
 组件通过参数、闭包、视图或控制器接收宿主内容。业务 SDK、路由、接口、项目判断及演示文案留在宿主或 Example。共享能力下沉到对应模块。例如弹窗和独立按钮都使用 Design 的原生按钮样式，因此单装 Alert 无需安装 Button。
 
@@ -66,7 +75,7 @@ Toast 的来源是提示容器，导航的来源是所属控制器。模态展�
 
 ## Button 的展示与加载
 
-[HYBadgeView](../Sources/HYUIBadge/BadgeView.swift) 管理角标状态、固有尺寸、配置继承和读屏文案。内层气泡只负责绘制和动效。按钮复用该视图，负责角标定位、加载时的显隐及合并读屏值。单装角标不引入按钮及加载圆环。
+[HYBadgeView](../Sources/HYUIBadgeRendering/BadgeView.swift) 管理角标状态、固有尺寸、配置继承和读屏文案。内层气泡只负责绘制和动效。按钮复用该视图，负责角标定位、加载时的显隐及合并读屏值。单装角标不引入按钮及加载圆环。
 
 [HYButton](../Sources/HYUIButton/Button.swift) 通过原生按钮配置排列图文，使用页面设计快照决定字体、颜色和材质。高亮状态由 UIKit 跟踪。进入加载状态时，原有图文保留布局，居中圆环接替显示。按钮单独记录宿主设定的可用状态，退出加载后恢复最近一次设置。
 
@@ -116,11 +125,11 @@ Toast 的来源是提示容器，导航的来源是所属控制器。模态展�
 
 [HYToast](../Sources/HYUIToast/Toast.swift) 在每个容器中按文案去重，同一队列的消息按入队快照取配置。布局参考区域跟随安全区和键盘，底部操作栏可通过同一视图层级的 UILayoutGuide 提供上沿。宿主决定使用哪一个分栏。
 
-[ToastLayout](../Sources/HYUIToast/ToastLayout.swift) 先尝试并排，再按高度容纳纵排内容。[ToastCard](../Sources/HYUIToast/ToastCard.swift) 负责显示、暂停计时、按钮回调和退场。隐藏等待时保留剩余时长。[ToastIcon](../Sources/HYUIToast/ToastIcon.swift) 通过 `HYUIToastResources.bundle` 读取图标，公共接口不暴露 Lottie 类型。
+[ToastLayout](../Sources/HYUIToast/ToastLayout.swift) 先尝试并排，再按高度容纳纵排内容。[ToastCard](../Sources/HYUIToast/ToastCard.swift) 负责显示、暂停计时、按钮回调和退场。隐藏等待时保留剩余时长。[ToastIcon](../Sources/HYUIToast/ToastIcon.swift) 默认使用系统符号，选装 Lottie 后通过 `HYUIToastResources.bundle` 读取图标，公共接口不暴露 Lottie 类型。
 
 ## 布局和交互
 
-- [HYViewport](../Sources/HYUIDesign/Design.swift) 使用容器完整边界判断方向，用扣除安全区、键盘和活动遮挡后的连续区域判断可用空间。[HYContentArea](../Sources/HYUIDesign/DesignUI.swift) 为浮层和页面提供约束参考。
+- [HYViewport](../Sources/HYUIDesign/Design.swift) 使用容器完整边界判断方向，用扣除安全区、键盘和活动遮挡后的连续区域判断可用空间。[HYContentArea](../Sources/HYUIDesign/DesignUI.swift) 为浮层和页面提供 Frame 布局回调。
 - [Gallery](../Example/App/Gallery.swift) 在布局回调中调整已有视图。常规横向窗口的连续宽度达到 680 pt 且未使用辅助功能大字号时允许双列。宿主掌握方向策略。
 - [HYActionState](../Sources/HYUICore/ActionState.swift) 为每次展示独立记录提交和关闭阶段。[Overlay](../Sources/HYUIOverlay/Overlay.swift) 负责提交失败后恢复交互、退出时取消任务及关闭回调。
 - [转场来源](../Sources/HYUIPresentation/Source.swift) 由调用方提供。复用视图应重新核对数据身份，失效时返回 `nil`。宽窗口无法定位有效锚点时，Sheet 回退到系统面板。

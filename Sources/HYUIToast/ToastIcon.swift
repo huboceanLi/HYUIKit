@@ -1,5 +1,7 @@
 import UIKit
-import Lottie
+#if HY_TOAST_LOTTIE && canImport(Lottie)
+    import Lottie
+#endif
 
 /// 内置动画由 Toast 独立交付。单装其他组件时无需附带动画文件。
 @MainActor
@@ -36,18 +38,24 @@ enum ToastIcon {
     }
 
     private static func animation(_ name: String, in bundle: Bundle?, fallback: String) -> UIView {
-        guard let bundle, let animation = LottieAnimation.named(name, bundle: bundle) else {
+        #if HY_TOAST_LOTTIE && canImport(Lottie)
+            guard let bundle, let animation = LottieAnimation.named(name, bundle: bundle) else {
+                return image(UIImage(systemName: fallback))
+            }
+            let view = LottieAnimationView(animation: animation)
+            view.contentMode = .scaleAspectFit
+            view.animationSpeed = 1.2
+            view.loopMode = .playOnce
+            return view
+        #else
             return image(UIImage(systemName: fallback))
-        }
-        let view = LottieAnimationView(animation: animation)
-        view.contentMode = .scaleAspectFit
-        view.animationSpeed = 1.2
-        view.loopMode = .playOnce
-        return view
+        #endif
     }
 
     static func start(_ view: UIView?, animated: Bool) {
-        guard let view = view as? LottieAnimationView else { return }
-        if animated { view.play() } else { view.currentProgress = 1 }
+        #if HY_TOAST_LOTTIE && canImport(Lottie)
+            guard let view = view as? LottieAnimationView else { return }
+            if animated { view.play() } else { view.currentProgress = 1 }
+        #endif
     }
 }

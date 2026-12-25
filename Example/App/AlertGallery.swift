@@ -24,9 +24,8 @@ final class AlertGallery: GalleryPage {
         materialPicker.accessibilityLabel = "弹窗材质"
         backdrop.accessibilityLabel = "点遮罩关闭"
         backdrop.onTintColor = design.color(.primary)
-        let toggle = UIStackView(arrangedSubviews: [design.label("点遮罩关闭", HYFont.f15.medium), backdrop])
-        toggle.alignment = .center
-        toggle.spacing = 8
+        let toggle = GalleryPair(
+            design.label("点遮罩关闭", HYFont.f15.medium), trailing: backdrop, spacing: 8)
         result.font = design.font(HYFont.f13.regular)
         result.adjustsFontForContentSizeCategory = design.fonts.dynamicType
         result.textColor = design.color(.textSecondary)
@@ -141,6 +140,7 @@ final class AlertGallery: GalleryPage {
             @unknown default: text = "弹窗已关闭"
             }
             result.text = "上次结果 · " + text
+            view.setNeedsLayout()
             if viewIfLoaded?.window != nil { notify(text) }
         }
     }
