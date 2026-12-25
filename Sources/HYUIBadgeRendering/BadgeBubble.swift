@@ -105,7 +105,7 @@ final class BadgeBubble: UIView {
         }
     }
 
-    private func scale(_ values: [CGFloat]) {
+    private func scale(_ values: [Double]) {
         let animation = CAKeyframeAnimation(keyPath: "transform.scale")
         animation.values = values
         animation.duration = Self.duration

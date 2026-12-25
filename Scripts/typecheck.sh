@@ -48,7 +48,7 @@ for platform in ios catalyst; do
     # 临时接口覆盖默认组件和独立存储模块。列表和转场测试依赖工作区中由 CocoaPods 集成的第三方模块。
     tests=()
     for source in Tests/*/*.swift; do
-      [[ $source == Tests/HYUIListViewTests/* || $source == Tests/TransitionKitTests/* ]] || tests+=("$source")
+      [[ $source == Tests/HYUIListViewTests/* || $source == Tests/HYUIGridViewTests/* || $source == Tests/TransitionKitTests/* ]] || tests+=("$source")
     done
     checkSwift -typecheck -module-name HYUIKitTests -F "$dev/Library/Frameworks" -I "$dev/usr/lib" "${tests[@]}"
   fi

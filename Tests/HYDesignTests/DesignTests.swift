@@ -36,9 +36,10 @@ final class DesignTests: XCTestCase {
 
     /// 从不同资源目录加载两套示例主题，检查配置和颜色映射互不污染。
     func testThemeIsolation() throws {
-        let base = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let a = try HYDesign.load(from: base.appendingPathComponent("Example/Design/Amber"))
-        let b = try HYDesign.load(from: base.appendingPathComponent("Example/Design/Forest"))
+        // 使用 Gallery 实际交付的主题，避免 Catalyst 测试向宿主请求桌面目录访问权限。
+        let base = try XCTUnwrap(Bundle.main.resourceURL).appendingPathComponent("Design")
+        let a = try HYDesign.load(from: base.appendingPathComponent("Amber"))
+        let b = try HYDesign.load(from: base.appendingPathComponent("Forest"))
         XCTAssertEqual(a.components.alert.buttonLayout, .horizontal)
         XCTAssertEqual(b.components.alert.buttonLayout, .vertical)
         XCTAssertEqual(a.palette["primary"]?.light, a.palette["Brand_1"]?.light)

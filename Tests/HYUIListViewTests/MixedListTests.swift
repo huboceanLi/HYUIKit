@@ -27,12 +27,6 @@ struct MixedListTests {
             row: { $0.photo ? image : text })
     }
 
-    private func settle(_ node: HYListViewNode) async {
-        await withCheckedContinuation { continuation in
-            node.withTransaction { continuation.resume() }
-        }
-    }
-
     @Test("同 ID 切换视图类型，退回后只归原注册复用，展示顺序和选择保持一致")
     func switchRegistration() async throws {
         let list = makeList()
@@ -41,8 +35,7 @@ struct MixedListTests {
         defer { withExtendedLifetime(window) {} }
         window.addSubview(list)
         list.frame = size
-        let engine = try #require(
-            list.subviews.compactMap { ($0 as? HYListViewBackingView)?.target }.first)
+        let engine = try list.requireEngine()
         var events: [String] = []
         list.onWillDisplay = { view, _ in events.append(view is UILabel ? "+label" : "+image") }
         list.onDidEndDisplaying = { view, _ in events.append(view is UILabel ? "-label" : "-image")
@@ -51,21 +44,21 @@ struct MixedListTests {
         list.apply([Item(id: 1)])
         list.setSelectedIDs([1])
         list.layoutIfNeeded()
-        await settle(engine)
+        await waitForListTransaction(engine)
         let first = try #require(
             (engine.itemNodeAtIndex(0) as? HostedNode<UIView>)?.content as? UILabel)
         #expect(first.text == "1")
         #expect(first.bounds.width == 236)
         list.apply([Item(id: 1, photo: true)])
         list.layoutIfNeeded()
-        await settle(engine)
+        await waitForListTransaction(engine)
         let second = try #require((engine.itemNodeAtIndex(0) as? HostedNode<UIView>)?.content)
         #expect(second is UIImageView)
         #expect(second.bounds.height == 72)
         #expect(list.selectedIDs == [1])
         list.apply([Item(id: 1)])
         list.layoutIfNeeded()
-        await settle(engine)
+        await waitForListTransaction(engine)
         let last = (engine.itemNodeAtIndex(0) as? HostedNode<UIView>)?.content
         #expect(first === last)
         #expect(events == ["+label", "-label", "+image", "-image", "+label"])
@@ -108,19 +101,18 @@ struct MixedListTests {
             makeView: { UILabel() },
             configure: { _, _ in binds += 1 })
         list.frame = CGRect(x: 0, y: 0, width: 320, height: 200)
-        let engine = try #require(
-            list.subviews.compactMap { ($0 as? HYListViewBackingView)?.target }.first)
+        let engine = try list.requireEngine()
         list.selection = .single
         list.isEditing = true
         list.apply([Item(id: 1)])
         list.layoutIfNeeded()
-        await settle(engine)
+        await waitForListTransaction(engine)
         let before = binds
         let node = try #require(engine.itemNodeAtIndex(0) as? HostedNode<UILabel>)
         let button = try #require(node.choice?.selectionButton)
         button.sendActions(for: .primaryActionTriggered)
         list.layoutIfNeeded()
-        await settle(engine)
+        await waitForListTransaction(engine)
         #expect(list.selectedIDs == [1])
         #expect(button.isSelected)
         #expect(button.accessibilityCustomActions?.first?.name == "移除")
@@ -186,19 +178,89 @@ struct MixedListTests {
             list.topAnchor.constraint(equalTo: host.topAnchor),
             list.bottomAnchor.constraint(equalTo: host.bottomAnchor),
         ])
-        let engine = try #require(
-            list.subviews.compactMap { ($0 as? HYListViewBackingView)?.target }.first)
+        let engine = try list.requireEngine()
         list.apply([Item(id: 1)])
         for width: CGFloat in [400, 240, 640] {
             host.frame.size.width = width
             host.layoutIfNeeded()
             list.layoutIfNeeded()
-            await settle(engine)
+            await waitForListTransaction(engine)
             let node = try #require(engine.itemNodeAtIndex(0) as? HostedNode<UIView>)
             node.choice?.layoutIfNeeded()
             #expect(node.content?.frame.minX == 0)
             #expect(node.content?.bounds.width == width - 44)
             #expect(list.frame == host.bounds)
         }
+        let node = try #require(engine.itemNodeAtIndex(0) as? HostedNode<UIView>)
+        let original = try #require(node.content)
+        for direction in [UISemanticContentAttribute.forceLeftToRight, .forceRightToLeft] {
+            list.semanticContentAttribute = direction
+            list.setNeedsLayout()
+            list.layoutIfNeeded()
+            node.choice?.layoutIfNeeded()
+            #expect(node.content === original)
+            #expect(original.frame.minX == (direction == .forceLeftToRight ? 44 : 0))
+        }
+    }
+
+    @Test("万行异构列表反复跨屏定位，复用前清理、不串类型、不随数据量创建视图")
+    func longListReuse() async throws {
+        var created = 0
+        var cleaned = 0
+        var bindings = 0
+        var reused = 0
+        var stale = 0
+        func registration(photo: Bool) -> HYListRow<Item> {
+            HYListRow(
+                makeView: { () -> UILabel in
+                    created += 1
+                    return UILabel()
+                },
+                prepareForReuse: { label in
+                    cleaned += 1
+                    label.text = nil
+                },
+                configure: { label, model in
+                    bindings += 1
+                    if label.tag != 0 && label.text == nil { reused += 1 }
+                    if photo != model.photo || (label.text != nil && label.tag != model.id + 1) {
+                        stale += 1
+                    }
+                    label.tag = model.id + 1
+                    label.text = String(model.id)
+                })
+        }
+        let photo = registration(photo: true)
+        let text = registration(photo: false)
+        let list = HYListView<Item, UIView>(reuseLimit: 32, row: { $0.photo ? photo : text })
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 640))
+        defer { withExtendedLifetime(window) {} }
+        window.addSubview(list)
+        list.frame = window.bounds
+        let rows = (0..<10_000).map { Item(id: $0, photo: $0.isMultiple(of: 2)) }
+        list.apply(rows)
+        list.layoutIfNeeded()
+        try await list.waitForUpdates()
+        let initial = created
+        let engine = try list.requireEngine()
+        for step in 1...32 {
+            let id = step * 300
+            list.scrollToItem(id: id, animated: false)
+            list.layoutIfNeeded()
+            try await list.waitForUpdates()
+            await nextTurn()
+            let node = try #require(engine.itemNodeAtIndex(id) as? HostedNode<UIView>)
+            let label = try #require(node.content as? UILabel)
+            #expect(label.text == String(id))
+        }
+        print(
+            "HYListView 10000 rows, 32 jumps: initial=\(initial) created=\(created) "
+                + "bindings=\(bindings) cleaned=\(cleaned) reused=\(reused) stale=\(stale)")
+        #expect(initial > 0 && initial < 100)
+        #expect(reused > 0 && reused <= cleaned)
+        // 一个屏幕保留当前批次，另一个批次等待退回池。即使允许额外预加载也不应持续增长。
+        #expect(created <= 3 * 32)
+        #expect(reused > created)
+        #expect(stale == 0)
     }
 }

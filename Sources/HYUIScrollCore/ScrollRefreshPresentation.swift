@@ -2,9 +2,9 @@ import UIKit
 
 /// 一个方向复用一个指示器。只调整滚动边界，不向虚拟列表插入占位行。
 @MainActor
-final class ListRefreshPresentation {
-    let config: HYListRefresh
-    let edge: ListRefreshEdge
+final class ScrollRefreshPresentation {
+    let config: HYScrollRefresh
+    let edge: ScrollRefreshEdge
     private weak var host: UIView?
     private weak var reservedScroller: UIScrollView?
     private var originalInset: CGFloat = 0
@@ -14,12 +14,12 @@ final class ListRefreshPresentation {
         view.isUserInteractionEnabled = false
         return view
     }()
-    private var indicator: (any HYListRefreshIndicator)?
+    private var indicator: (any HYScrollRefreshIndicator)?
     private var dismissal: DispatchWorkItem?
-    private var state = HYListRefreshState.idle
+    private var state = HYScrollRefreshState.idle
     private var top: CGFloat = 0
 
-    init(_ config: HYListRefresh, edge: ListRefreshEdge, host: UIView) {
+    init(_ config: HYScrollRefresh, edge: ScrollRefreshEdge, host: UIView) {
         self.config = config
         self.edge = edge
         self.host = host
@@ -113,11 +113,11 @@ final class ListRefreshPresentation {
         if indicator.frame != frame { indicator.frame = frame }
     }
 
-    func finishIfLoading(_ result: HYListRefreshResult) {
+    func finishIfLoading(_ result: HYScrollRefreshResult) {
         if state == .loading { show(.finished(result)) }
     }
 
-    func show(_ next: HYListRefreshState) {
+    func show(_ next: HYScrollRefreshState) {
         guard let host, state != next else { return }
         dismissal?.cancel()
         dismissal = nil
@@ -129,7 +129,7 @@ final class ListRefreshPresentation {
             return
         }
         if indicator == nil {
-            let view = config.makeIndicator?() ?? ListRefreshSpinner(edge: edge)
+            let view = config.makeIndicator?() ?? ScrollRefreshSpinner(edge: edge)
             view.isHidden = true
             view.isUserInteractionEnabled = false
             host.addSubview(viewport)
@@ -161,14 +161,14 @@ final class ListRefreshPresentation {
     }
 }
 
-private final class ListRefreshSpinner: UIView, HYListRefreshIndicator {
+private final class ScrollRefreshSpinner: UIView, HYScrollRefreshIndicator {
     private let badge = UIView()
     private let icon = UIImageView()
     private let spinner = UIActivityIndicatorView(style: .medium)
     private let pullIcon: UIImage?
     private let releaseIcon: UIImage?
 
-    init(edge: ListRefreshEdge) {
+    init(edge: ScrollRefreshEdge) {
         pullIcon = UIImage(systemName: edge == .top ? "arrow.down" : "arrow.up")
         releaseIcon = UIImage(systemName: edge == .top ? "arrow.up" : "arrow.down")
         super.init(frame: .zero)
@@ -192,7 +192,7 @@ private final class ListRefreshSpinner: UIView, HYListRefreshIndicator {
         spinner.center = CGPoint(x: side / 2, y: side / 2)
     }
 
-    func update(_ state: HYListRefreshState) {
+    func update(_ state: HYScrollRefreshState) {
         if case .pulling(let progress) = state {
             if icon.image !== pullIcon { icon.image = pullIcon }
             badge.alpha = progress

@@ -220,7 +220,8 @@ public extension HYViewport {
 
     /// 在展示或布局时读取最新几何信息。不同窗口分开计算，不读取设备名称或主屏尺寸。
     static func resolve(in host: UIView, preferBottom: Bool = false) -> Self {
-        var available = host.safeAreaLayoutGuide.layoutFrame
+        // Catalyst 首次布局时，系统布局指南可能仍是上一轮的尺寸。
+        var available = host.bounds.inset(by: host.safeAreaInsets)
         let keyboard = host.keyboardLayoutGuide.layoutFrame
         if !keyboard.isEmpty && keyboard.intersects(available) {
             available.size.height = max(0, keyboard.minY - available.minY)

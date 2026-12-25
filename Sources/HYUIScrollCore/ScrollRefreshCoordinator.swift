@@ -1,21 +1,21 @@
 import UIKit
 
-enum ListRefreshEdge {
+@_spi(Engine) public enum ScrollRefreshEdge {
     case top
     case bottom
 }
 
 /// 一张列表同时只提交一个请求。手势、代码调用和预加载共用同一个入口。
 @MainActor
-final class ListRefreshCoordinator {
+@_spi(Engine) public final class ScrollRefreshCoordinator {
     private weak var host: UIView?
     private weak var scroller: UIScrollView?
-    private var top: ListRefreshPresentation?
-    private var bottom: ListRefreshPresentation?
+    private var top: ScrollRefreshPresentation?
+    private var bottom: ScrollRefreshPresentation?
     private var topInset: CGFloat = 0
-    private var loading: ListRefreshPresentation?
+    private var loading: ScrollRefreshPresentation?
     private var followsEdge = false
-    private var pulling: ListRefreshPresentation?
+    private var pulling: ScrollRefreshPresentation?
     private var ready = false
     private enum Gesture {
         case inactive
@@ -26,15 +26,15 @@ final class ListRefreshCoordinator {
     private var allowsPagination = false
     private var initialTop: CGFloat = 0
     private var initialBottom: CGFloat = 0
-    private(set) var isCommitting = false
+    public private(set) var isCommitting = false
     private var cancelling = false
 
-    private(set) var current: HYListRefreshRequest?
-    private(set) var noMoreData = false
-    var activeEdge: ListRefreshEdge? { loading?.edge }
-    var isEnabled: Bool { top != nil || bottom != nil }
+    public private(set) var current: HYScrollRefreshRequest?
+    public private(set) var noMoreData = false
+    public var activeEdge: ScrollRefreshEdge? { loading?.edge }
+    public var isEnabled: Bool { top != nil || bottom != nil }
 
-    init(host: UIView, scroller: UIScrollView? = nil) {
+    public init(host: UIView, scroller: UIScrollView? = nil) {
         self.host = host
         self.scroller = scroller
     }
@@ -46,18 +46,18 @@ final class ListRefreshCoordinator {
         }
     }
 
-    func configuration(for edge: ListRefreshEdge) -> HYListRefresh? {
+    public func configuration(for edge: ScrollRefreshEdge) -> HYScrollRefresh? {
         presentation(for: edge)?.config
     }
 
-    private func presentation(for edge: ListRefreshEdge) -> ListRefreshPresentation? {
+    private func presentation(for edge: ScrollRefreshEdge) -> ScrollRefreshPresentation? {
         edge == .top ? top : bottom
     }
 
-    func configure(_ edge: ListRefreshEdge, with config: HYListRefresh?) {
+    public func configure(_ edge: ScrollRefreshEdge, with config: HYScrollRefresh?) {
         guard let host else { return }
         let previous = presentation(for: edge)
-        let next = config.map { ListRefreshPresentation($0, edge: edge, host: host) }
+        let next = config.map { ScrollRefreshPresentation($0, edge: edge, host: host) }
         next?.layout(top: topInset)
         if edge == .top {
             top = next
@@ -70,36 +70,36 @@ final class ListRefreshCoordinator {
         previous?.detach()
     }
 
-    func layout(topInset: CGFloat) {
+    public func layout(topInset: CGFloat) {
         self.topInset = topInset
         top?.layout(top: topInset)
         bottom?.layout(top: topInset)
     }
 
     // UIKit 在 didEndDragging 之前计算回弹终点，此时还不能提交业务请求。
-    var releaseTarget: CGFloat? {
+    public var releaseTarget: CGFloat? {
         guard gesture == .dragging, ready, let pulling, let scroller else { return nil }
         return pulling.targetOffset(in: scroller)
     }
 
-    func updateLoadingLayout() {
+    public func updateLoadingLayout() {
         loading?.layout(top: topInset)
     }
 
     // 系统减速或窗口重排可能按旧边界定位。用户开始下一次滚动后不再修正。
-    func restoreLoadingPosition() {
+    public func restoreLoadingPosition() {
         if followsEdge { loading?.alignToEdge() }
         updateLoadingLayout()
     }
 
-    func resetLoadMore() {
+    public func resetLoadMore() {
         noMoreData = false
         if activeEdge == .bottom { cancel() }
         stopGesture()
         bottom?.show(.idle)
     }
 
-    func cancel() {
+    public func cancel() {
         guard !cancelling else { return }
         cancelling = true
         defer { cancelling = false }
@@ -115,7 +115,7 @@ final class ListRefreshCoordinator {
     }
 
     @discardableResult
-    func begin(_ edge: ListRefreshEdge, trigger: Trigger = .programmatic) -> Bool {
+    public func begin(_ edge: ScrollRefreshEdge, trigger: Trigger = .programmatic) -> Bool {
         guard !cancelling, !isCommitting, let control = presentation(for: edge), activeEdge != edge
         else {
             return false
@@ -124,7 +124,7 @@ final class ListRefreshCoordinator {
 
         // 刷新可取代分页。先保留新请求的位置，旧任务取消时即使同步回调也无法抢占。
         let cancellation = current?.invalidate()
-        let request = HYListRefreshRequest(owner: self, timeout: control.config.timeout)
+        let request = HYScrollRefreshRequest(owner: self, timeout: control.config.timeout)
         current = request
         let previous = loading
         loading = control
@@ -147,7 +147,7 @@ final class ListRefreshCoordinator {
 
     @discardableResult
     func complete(
-        _ request: HYListRefreshRequest, result: HYListRefreshResult,
+        _ request: HYScrollRefreshRequest, result: HYScrollRefreshResult,
         timedOut: Bool = false, updates: () -> Void
     ) -> Bool {
         guard current === request, let control = loading else { return false }
@@ -172,13 +172,13 @@ final class ListRefreshCoordinator {
 
     // MARK: - 一次纵向拖动和紧随其后的减速
 
-    enum Trigger {
+    public enum Trigger {
         case programmatic
         case pull
         case preload
     }
 
-    func beginDrag(offset: CGFloat, limit: CGFloat) {
+    public func beginDrag(offset: CGFloat, limit: CGFloat) {
         beginNewScroll()
         guard activeEdge != .top else { return }
         gesture = .dragging
@@ -188,7 +188,7 @@ final class ListRefreshCoordinator {
         initialBottom = max(0, offset - limit)
     }
 
-    func scroll(
+    public func scroll(
         offset: CGFloat, limit: CGFloat, delta: CGFloat, preloadDistance: CGFloat?,
         hasScrollableRows: Bool
     ) {
@@ -217,7 +217,7 @@ final class ListRefreshCoordinator {
         control.show(ready ? .ready : .pulling(progress: distance / control.config.threshold))
     }
 
-    func endDrag(cancelled: Bool) {
+    public func endDrag(cancelled: Bool) {
         guard gesture == .dragging else { return }
         gesture = .decelerating
         if cancelled {
@@ -229,12 +229,12 @@ final class ListRefreshCoordinator {
         }
     }
 
-    func stopGesture() {
+    public func stopGesture() {
         gesture = .inactive
         clearPull()
     }
 
-    func beginNewScroll() {
+    public func beginNewScroll() {
         followsEdge = false
         stopGesture()
     }

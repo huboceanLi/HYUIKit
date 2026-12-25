@@ -70,8 +70,19 @@ private final class KeyboardBar: UIScrollView, UIGestureRecognizerDelegate {
     weak var area: HYContentArea?
     var buttonSize = CGSize.zero
 
+    // Catalyst 不一定为单独的 contentOffset 变化触发布局。
+    override var bounds: CGRect {
+        didSet {
+            if bounds.origin != oldValue.origin { positionButton() }
+        }
+    }
+
     override func layoutSubviews() {
         super.layoutSubviews()
+        positionButton()
+    }
+
+    private func positionButton() {
         // 操作区本身可跟随手势弹性滚动，按钮始终位于可视范围的顶部。
         button?.frame = CGRect(
             x: bounds.midX - buttonSize.width / 2, y: bounds.minY,

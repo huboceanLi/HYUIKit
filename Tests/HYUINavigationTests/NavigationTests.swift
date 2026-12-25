@@ -19,6 +19,17 @@ final class NavigationTests: XCTestCase {
         }
     }
 
+    // 导航代理和转场来源都依赖实际的窗口生命周期，不手工模拟系统的 appearance 回调。
+    @MainActor
+    private func show(_ stack: UIViewController) async throws -> UIWindow {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let scene = try XCTUnwrap(scenes.first)
+        let window = UIWindow(windowScene: scene)
+        await showForTesting(stack, in: window)
+        stack.view.layoutIfNeeded()
+        return window
+    }
+
     @MainActor
     func testNavigationHostKeepsItemsAndLoadingSeparate() throws {
         let container = PageContainer()
@@ -62,15 +73,13 @@ final class NavigationTests: XCTestCase {
     }
 
     @MainActor
-    func testInactiveChildCannotReuseActionOrTransitionSource() throws {
+    func testInactiveChildCannotReuseActionOrTransitionSource() async throws {
         let container = PageContainer()
         let first = UIViewController(), second = UIViewController()
         container.install(first)
         container.install(second)
         let stack = HYNavigationController(rootViewController: container)
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
-        window.rootViewController = stack
-        window.isHidden = false
+        let window = try await show(stack)
         defer { window.isHidden = true }
         var sources: [HYPresentationSource] = []
         var action = HYNavigation.Item("more", title: "更多") { sources.append($0) }
@@ -114,7 +123,7 @@ final class NavigationTests: XCTestCase {
     }
 
     @MainActor
-    func testHiddenBarFollowsSelectedPageAndRestoresAfterPop() {
+    func testHiddenBarFollowsSelectedPageAndRestoresAfterPop() async throws {
         let container = PageContainer()
         let profile = UIViewController(), contacts = UIViewController()
         HYNavigation(profile).setHidden(true)
@@ -122,9 +131,7 @@ final class NavigationTests: XCTestCase {
         container.install(contacts)
         container.select(profile)
         let stack = HYNavigationController(rootViewController: container)
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
-        window.rootViewController = stack
-        window.isHidden = false
+        let window = try await show(stack)
         defer { window.isHidden = true }
         XCTAssertTrue(stack.isNavigationBarHidden)
         container.select(contacts)
@@ -135,10 +142,15 @@ final class NavigationTests: XCTestCase {
         let detail = UIViewController()
         HYNavigation(detail).configure(title: "设置")
         stack.pushViewController(detail, animated: false)
+        stack.view.layoutIfNeeded()
+        XCTAssertTrue(stack.topViewController === detail)
+        XCTAssertEqual(detail.navigationItem.title, "设置")
         XCTAssertFalse(stack.isNavigationBarHidden)
         HYNavigation(profile).configure(title: "我的")
         XCTAssertEqual(stack.navigationBar.topItem?.title, "设置")
         stack.popViewController(animated: false)
+        stack.view.layoutIfNeeded()
+        XCTAssertTrue(stack.topViewController === container)
         XCTAssertTrue(stack.isNavigationBarHidden)
         XCTAssertEqual(container.navigationItem.title, "我的")
         HYNavigation(profile).setHidden(false)
@@ -303,11 +315,9 @@ final class NavigationTests: XCTestCase {
     }
 
     @MainActor
-    func testTransitionSourceTracksMovedAndRemovedItems() throws {
+    func testTransitionSourceTracksMovedAndRemovedItems() async throws {
         let page = UIViewController()
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 466, height: 678))
-        window.rootViewController = page
-        window.isHidden = false
+        let window = try await show(page)
         defer { window.isHidden = true }
         let nav = HYNavigation(page)
         var source: HYPresentationSource?

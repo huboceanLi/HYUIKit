@@ -1,6 +1,6 @@
 # HYUIKit 0.2.0 · 总库、独立组件及统一设计配置
 
-iPhone、iPad 和 Mac Catalyst 共用一份 UIKit 源码。部署基线为 iOS / Catalyst 15。组件库与 HYGallery 统一使用 CocoaPods，ListView、ImageEditor、MediaPicker、Storage 和 TransitionKit 按需选装。[布局、图片、通用行、状态页、进度、HUD、搜索、富文本、菜单和分页](Docs/Components.md)也支持独立安装或从总库选装。本地开发时将 HYUIKit 与宿主项目放在同级目录。
+iPhone、iPad 和 Mac Catalyst 共用一份 UIKit 源码。部署基线为 iOS / Catalyst 15。组件库与 HYGallery 统一使用 CocoaPods，ListView、GridView、ImageEditor、MediaPicker、Storage 和 TransitionKit 按需选装。[布局、图片、通用行、状态页、进度、HUD、搜索、富文本、菜单和分页](Docs/Components.md)也支持独立安装或从总库选装。本地开发时将 HYUIKit 与宿主项目放在同级目录。
 
 HYUIKit 采用 [Proprietary 专有许可](LICENSE)，仅限公司内部使用。
 
@@ -18,11 +18,13 @@ open Example/HYGallery.xcworkspace
 在 Xcode 中选择 `HYGallery` Scheme，选中 iPhone、iPad 模拟器或 My Mac（Mac Catalyst），按 `⌘R` 运行。需要签名时使用自己的开发团队。
 从旧版更新后，请关闭旧窗口，重新安装依赖并打开上述工作区。
 
-HYGallery 可独立运行。首页按设计系统、反馈组件、列表组件、基础组件、导航与转场、动画实验室、媒体组件、文件存储和综合示例分组。在顶部切换「库默认」「琥珀」「森林」和明暗模式，当前窗口内的页面共享选择。
+HYGallery 可独立运行。首页按设计系统、反馈组件、列表组件、网格组件、基础组件、导航与转场、动画实验室、媒体组件、文件存储和综合示例分组。在顶部切换「库默认」「琥珀」「森林」和明暗模式，当前窗口内的页面共享选择。
 
 先打开「设计系统 → [全局配置测试中心](Example/App/DesignContextGallery.swift)」。切换主题、明暗、字号、语言或方向，查看通知次数和差异。试着在输入、列表滚动、按钮加载和弹层展示期间切换。目录、测试中心、拖动排序和动画实验室支持跟随系统、简体中文、英语和阿拉伯语。全局设置在重启后恢复，当前窗口按场景保存，仅本页和局部预览临时生效。切回全局会清除当前窗口的覆盖。右上角重置选定范围。
 
 在 CocoaPods 示例中，进入「列表组件 → HYListView」打开阅读清单，或选「分组列表」直接体验组头吸顶、折叠和筛选。点右上角「样式」可切换标准、紧凑、卡片和分组布局，并在分组模式下开关「组头吸顶」。「左右侧滑」示例提供已读、静音和删除操作，可在样式中分别切换全滑、同一行双指与多行同时侧滑。阅读清单和样式控制器都使用 [HYListView](Docs/ListView.md)。
+
+「网格组件 → [HYGridView](Docs/GridView.md)」支持切换列数、分组吸顶、表情、多选和加载。导航栏可切换列表与网格。「网格性能对比」可重放相同数据和滚动路径。
 
 「[拖动排序](Docs/ListView.md#拖动排序)」演示播放队列中的锁定行、边缘滚动和读屏移动操作。切换配置时保留已完成的排序和当前模式。
 
@@ -107,6 +109,7 @@ require_relative '../HYUIKit/Scripts/local_pods'
 # 以下调用放在现有 target 内，按需选择一行
 hyui_pods 'HYUIKit'
 # hyui_pods 'HYUIKit/ListView'         # 仅列表
+# hyui_pods 'HYUIKit/GridView'         # 仅网格
 # hyui_pods 'HYUIKit/Row', 'HYUIKit/Image' # 按需组合
 # hyui_pods 'HYUILayout'                # 单装 Frame 布局工具
 # hyui_pods 'HYUIMediaPicker/Editing'   # 选择器带编辑
@@ -129,7 +132,7 @@ hyui_pods 'HYUIKit'
 
 [本地脚本](Scripts/local_pods.rb) 读取各 podspec，将所需的传递依赖指向同一工作副本。每个 target 用一次调用列出所需模块。宿主 target 的最低部署版本应为 iOS 15 或更高。使用 `use_frameworks!` 时各 Pod 生成静态 framework。
 
-使用 ListView 或 TransitionKit 时，在 post_install 回调中调用 `hyui_configure_pods(installer)`，可统一底层依赖部署版本并适配 Mac Catalyst，参见[接入示例](Docs/TransitionKit.md#选装)。
+使用 ListView、GridView 或 TransitionKit 时，在 post_install 回调中调用 `hyui_configure_pods(installer)`，可统一底层依赖部署版本并适配 Mac Catalyst，参见[接入示例](Docs/TransitionKit.md#选装)。
 
 执行 `pod install` 后打开宿主工作区。原先使用模板中 `pod 'HYUIKit', :path => '../'` 的工程，请改用上述脚本，并按 Podfile 所在目录调整相对路径。仅声明总库的本地路径无法指定全部独立 Pod 的本地来源。远端依赖规格和版本标签尚未发布。
 

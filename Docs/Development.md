@@ -135,3 +135,18 @@ git diff --check
 - HYUIKit 采用 [Proprietary 专有许可](../LICENSE)，仅限公司内部使用。确认源码仓库和 Pod 规格源均为私有，且所有 podspec 的许可声明与根目录一致。
 - 确认版本标签对应完整源码，所有独立 Pod 及其传递依赖均能从目标规格源解析。仅在仓库中放置 podspec 无法完成远端分发。
 - 从干净目录使用 CocoaPods 分别验证总库、单组件接入和默认资源的实际加载。
+
+## ListView 性能与复用回归
+
+使用 `Example/HYGallery.xcworkspace` 的 `HYGallery` scheme，在 iPhone、iPad 模拟器和 Mac Catalyst 分别执行测试。三端用同一组输入，便于区分算法退化和设备负载波动。
+
+| 场景 | 可复查的行为 |
+|---|---|
+| [万行快照置顶](../Tests/HYUIListViewTests/ListViewTests.swift) | 末行移到第一位只产生一次删除和一次插入。其他内容更新要保留正确的新旧下标。 |
+| [异构列表跨屏复用](../Tests/HYUIListViewTests/MixedListTests.swift) | 在 390 × 640 点的视口中，使用两份注册和 32 个空闲名额，连续跨越 32 个位置。检查创建量、清理次数、实际复用与旧数据残留。 |
+| [连续滚动和释放](../Tests/HYUIListViewTests/ListViewportTests.swift) | 从当前原生偏移逐步增加和减少 10 点，共 240 步。逐步核对可见 ID，预取区不与可见区重叠。离窗后预取全部取消，列表可释放。 |
+| [窗口和页面切换](../Tests/HYGalleryTests/GalleryFrameTests.swift) | 改变窗口宽高，检查混合列表、排序、刷新和分段列表的外框。分页返回后搜索内容仍保留。 |
+
+`layoutIfNeeded()` 可以提交下一笔列表更新。验证更新结果时，使用测试辅助方法 `waitForUpdates()` 等待排队事务执行完毕。滚动引擎会重新定位原生偏移，模拟连续拖动时应输入相对位移，跨页面恢复阅读位置时使用稳定 ID 和锚点。
+
+这些用例统计逻辑行为和视图数量。评估帧率、主线程耗时、峰值内存和手势手感时，另外在目标设备上用 Release 构建和 Instruments 录制快速滚动、连续反向、拖动贴边与跨组排序。

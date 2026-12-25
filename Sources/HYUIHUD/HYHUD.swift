@@ -174,7 +174,7 @@ private final class HUDSurface: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         guard let indicator else { return }
-        let area = safeAreaLayoutGuide.layoutFrame
+        let area = bounds.inset(by: safeAreaInsets)
         let padding = min(16, min(area.width, area.height) / 4)
         let width = min(300, max(0, area.width - 2 * padding))
         let height = max(0, area.height - 2 * padding)

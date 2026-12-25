@@ -45,7 +45,7 @@ if 'HYUIDesign' in names:
     external.add('HYSwiftSignalKit')
 if 'HYUIListView' in names:
     external.add('HYSwiftSignalKit')
-if names & {'HYUIListView', 'TransitionKit'}:
+if names & {'HYUIListView', 'HYUIGridView', 'TransitionKit'}:
     external.update({'HYAsyncDisplayKit', 'HYUIKitRuntimeUtils'})
     for shared in ('HYAsyncDisplayKit', 'HYUIKitRuntimeUtils'):
         assert len(re.findall(r'^  - '+shared+r' \(', lock, re.M)) == 1
@@ -115,6 +115,9 @@ print(selection, '→', ', '.join(sorted(names)))
 PY
 }
 # 确认单装列表、总库按需导入和默认安装之间的依赖边界。
+verify GridView ScrollCore
+verify Kit/GridView 'GridView ScrollCore'
+verify 'Kit/GridView Kit/ListView' 'GridView ListView ScrollCore'
 verify Layout ''
 verify Kit/Layout Layout
 for component in Image Row StateView Progress HUD SearchBar RichText ContextMenu Pager; do
@@ -123,10 +126,10 @@ for component in Image Row StateView Progress HUD SearchBar RichText ContextMenu
 done
 verify TransitionKit ''
 verify Kit/TransitionKit TransitionKit
-verify 'TransitionKit ListView' ''
-verify 'Kit/ListView Kit/TransitionKit' 'ListView TransitionKit'
-verify ListView ''
-verify Kit/ListView ListView
+verify 'TransitionKit ListView' 'ScrollCore'
+verify 'Kit/ListView Kit/TransitionKit' 'ListView TransitionKit ScrollCore'
+verify ListView 'ScrollCore'
+verify Kit/ListView 'ListView ScrollCore'
 verify ImageEditor 'Core Design'
 verify Kit/ImageEditor 'ImageEditor Core Design'
 verify MediaPicker 'Core Design'
@@ -157,6 +160,6 @@ verify 'Toast Button' 'BadgeRendering Core Design'
 defaults='Core Design Toast Badge BadgeRendering Button Input Keyboard Navigation Alert Sheet Overlay Presentation UIKitExtensions'
 verify Kit "$defaults"
 verify 'Kit Kit/MediaPicker' "$defaults MediaPicker"
-verify 'Kit Kit/ListView' "$defaults ListView"
-verify 'Kit Kit/ListView Kit/Storage' "$defaults ListView Storage"
+verify 'Kit Kit/ListView' "$defaults ListView ScrollCore"
+verify 'Kit Kit/ListView Kit/Storage' "$defaults ListView Storage ScrollCore"
 (cd Example && pod install --deployment --silent)

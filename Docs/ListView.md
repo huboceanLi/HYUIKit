@@ -17,7 +17,7 @@ end
 
 - 同时需要默认组件时使用 `hyui_pods 'HYUIKit', 'HYUIKit/ListView'`，Swift 文件中使用 `import HYUIKit`。
 - 单独接入实现模块可使用 `hyui_pods 'HYUIListView'`，对应 `import HYUIListView`。
-- 单装列表会引入 HYAsyncDisplayKit、HYSwiftSignalKit 和 HYUIKitRuntimeUtils。默认总库通过 HYUIDesign 共用 HYSwiftSignalKit。Core 保持独立。
+- 单装列表会引入 HYUIScrollCore、HYAsyncDisplayKit、HYSwiftSignalKit 和 HYUIKitRuntimeUtils。默认总库通过 HYUIDesign 共用 HYSwiftSignalKit。Core 保持独立。
 
 ## 创建列表
 

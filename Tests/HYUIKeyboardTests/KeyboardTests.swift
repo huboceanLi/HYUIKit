@@ -37,7 +37,8 @@ final class KeyboardTests: XCTestCase {
             let rect = button.convert(button.bounds, to: page.view)
             XCTAssertEqual(rect.width, min(width - 48, 382), accuracy: 0.5)
             XCTAssertEqual(rect.midX, width / 2, accuracy: 0.5)
-            XCTAssertEqual(rect.maxY, page.view.keyboardLayoutGuide.layoutFrame.minY - 24, accuracy: 0.5)
+            let safeBottom = page.view.bounds.maxY - page.view.safeAreaInsets.bottom
+            XCTAssertEqual(rect.maxY, safeBottom - 24, accuracy: 0.5)
             XCTAssertEqual(form.frame.maxY, rect.minY, accuracy: 0.5)
             bar.contentOffset.y = -15
             page.view.layoutIfNeeded()

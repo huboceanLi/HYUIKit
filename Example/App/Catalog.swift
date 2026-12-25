@@ -83,6 +83,16 @@ final class Catalog: GalleryPage {
                 refreshPage, reorderPage, groupedReorderPage, segmentedPage, profilePage,
             ], gap: 2)
         #endif
+        #if canImport(HYUIGridView)
+        section("网格组件", [
+            link("HYGridView", "列数与间距、分组吸顶、表情、多选和上下加载", "square.grid.3x3") { _ in
+                GridGallery()
+            },
+            link("网格性能对比", "HYGridView 与 UICollectionView · 万项复用", "speedometer") { _ in
+                GridBenchmarkGallery()
+            }
+        ])
+        #endif
         section("基础组件", [
             link(BadgeGallery.self, "HYBadgeView", "未读红点、数字滚动与图标角标", "bell.badge"),
             link(ButtonGallery.self, "HYButton", "玻璃按钮、图文排列、按压与加载", "hand.tap"),

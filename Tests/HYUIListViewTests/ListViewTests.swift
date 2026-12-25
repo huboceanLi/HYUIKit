@@ -22,6 +22,20 @@ struct ListViewTests {
         #expect(ListChanges(from: new, to: []).removed == [0, 1, 2])
     }
 
+    @Test("万行快照末行置顶仅删插一行，保留其他行及其更新坐标")
+    func moveLastRowToTop() {
+        let rows = (0..<10_000).map { Row(id: $0) }
+        var reordered = rows
+        let last = reordered.removeLast()
+        reordered.insert(last, at: 0)
+        reordered[500].title = "更新"
+        let changes = ListChanges(from: rows, to: reordered)
+        #expect(changes.removed == [9999])
+        #expect(changes.inserted == [0])
+        #expect(changes.updated.map(\.old) == [499])
+        #expect(changes.updated.map(\.new) == [500])
+    }
+
     @MainActor
     @Test("重复 ID 不覆盖已接受的快照，布局前的多次更新只绑定最后一份")
     func snapshotValidation() {
@@ -45,7 +59,7 @@ struct ListViewTests {
 
     @MainActor
     @Test("展示配置更新时，相同模型也会重新绑定和测量")
-    func refreshPresentation() {
+    func refreshPresentation() async throws {
         var height: CGFloat = 48
         var lastHeight: CGFloat = 0
         let list = HYListView<Row, UILabel>(height: { _, _ in height }, makeView: { UILabel() },
@@ -54,10 +68,12 @@ struct ListViewTests {
         let rows = [Row(id: 1)]
         list.apply(rows)
         list.layoutIfNeeded()
+        try await list.waitForUpdates()
         #expect(lastHeight == 48)
         height = 80
         list.invalidatePresentation()
         list.layoutIfNeeded()
+        try await list.waitForUpdates()
         #expect(lastHeight == 80)
         #expect(list.items == rows)
     }
@@ -134,7 +150,7 @@ struct ListSwipeTests {
     }
 
     @Test("空操作和吸顶组头不装行手势，重新绑定保留业务辅助操作")
-    func binding() throws {
+    func binding() async throws {
         var buttons: [Int: UIButton] = [:]
         let list = HYListView<ListViewRow, UIButton>(
             isPinnedHeader: { $0.id == 0 },
@@ -155,6 +171,7 @@ struct ListSwipeTests {
         var rows = (0...3).map { ListViewRow(id: $0, title: $0 == 2 ? "" : "已读") }
         list.apply(rows)
         list.layoutIfNeeded()
+        try await list.waitForUpdates()
         for id in 0...2 {
             let button = try #require(buttons[id])
             #expect(button.accessibilityCustomActions?.map(\.name) == ["收藏"])
@@ -165,11 +182,13 @@ struct ListSwipeTests {
         rows[3].title = "未读"
         list.apply(rows)
         list.layoutIfNeeded()
+        try await list.waitForUpdates()
         #expect(button.accessibilityCustomActions?.map(\.name) == ["收藏", "未读"])
         #expect(row.gestureRecognizers?.count == 1)
         rows[3].title = ""
         list.apply(rows)
         list.layoutIfNeeded()
+        try await list.waitForUpdates()
         #expect(button.accessibilityCustomActions?.map(\.name) == ["收藏"])
         #expect(row.superview == nil)
     }
@@ -370,7 +389,7 @@ struct SegmentedListTests {
     }
 
     @Test("回收后按首行 ID 恢复阅读位置，其他分类使用相同行 ID 时从顶部开始")
-    func readingPosition() throws {
+    func readingPosition() async throws {
         let view = Segments(
             title: { $0.name },
             items: { channel in (0..<120).map { Story(id: $0, channel: channel.id) } },
@@ -381,17 +400,21 @@ struct SegmentedListTests {
         let first = try #require(view.selectedList)
         first.scrollToItem(id: 40, animated: false)
         first.layoutIfNeeded()
+        try await first.waitForUpdates()
         let anchor = try #require(first.readingPosition)
         #expect(anchor.id == 40)
         for id in 1...3 { view.select(id: id, animated: false) }
+        try await first.waitForUpdates()
         #expect(view.selectedList === first)
         #expect(first.readingPosition?.id == 0)
         view.select(id: 0, animated: false)
+        try await view.selectedList?.waitForUpdates()
         #expect(view.selectedList?.readingPosition?.id == anchor.id)
         #expect(view.selectedList?.readingPosition?.top == anchor.top)
         // 新快照已经移除了阅读锚点，回退到当前数据的第一行。
         first.replacePage(with: [Story(id: 7, channel: 4)], restoring: anchor)
         first.layoutIfNeeded()
+        try await first.waitForUpdates()
         #expect(first.readingPosition?.id == 7)
     }
 
@@ -477,7 +500,8 @@ struct ListHeaderTests {
         list.layoutIfNeeded()
         #expect(custom.bounds.height == 128)
         #expect(height.isActive)
-        #expect(list.constraints.isEmpty)
+        // 系统可能生成宿主自身的尺寸约束，组件不得为传入的页头安装位置约束。
+        #expect(!list.constraints.contains { $0.firstItem === custom || $0.secondItem === custom })
     }
 
     @Test("滚过吸顶点后剩余位移继续移动正文，反向滑动复用同一个纵向手势")
@@ -506,19 +530,21 @@ struct ListHeaderTests {
     }
 
     @Test("空列表和短列表也有完整的折叠行程，移除页头不保留额外滚动范围", arguments: [0, 2])
-    func shortContent(count: Int) throws {
+    func shortContent(count: Int) async throws {
         let list = Page(makeView: { UILabel() }, configure: { _, _ in })
         list.frame = CGRect(x: 0, y: 0, width: 320, height: 480)
         let header = UIView()
         list.setHeader(header, height: 180, pinnedHeight: 60)
         list.apply((0..<count).map { Item(id: $0) })
         list.layoutIfNeeded()
+        try await list.waitForUpdates()
         let scroll = try #require(scroller(in: list))
         #expect(scroll.contentSize.height == 540)
         scroll.contentOffset.y = 120
         #expect(header.frame.minY == -120)
         list.headerView = nil
         list.layoutIfNeeded()
+        try await list.waitForUpdates()
         #expect(header.superview == nil)
         #expect(scroll.contentSize.height <= 480)
         #expect(list.items.count == count)
@@ -556,7 +582,7 @@ struct ListHeaderTests {
     }
 
     @Test("翻页预览取消后，再次吸顶进入该分类仍能恢复原来的阅读行")
-    func cancelledPreview() throws {
+    func cancelledPreview() async throws {
         let pages = HYListSegmentedView<Item, Item, UILabel>(
             title: { String($0.id) },
             items: { _ in (0..<100).map { Item(id: $0) } },
@@ -569,19 +595,25 @@ struct ListHeaderTests {
         let first = try #require(pages.selectedList)
         let scroll = try #require(scroller(in: first))
         scroll.contentOffset.y = 200
+        try await first.waitForUpdates()
         pages.select(id: 1, animated: false)
+        try await pages.selectedList?.waitForUpdates()
         let second = try #require(pages.selectedList)
         second.scrollToItem(id: 30, animated: false)
         second.layoutIfNeeded()
+        try await second.waitForUpdates()
         pages.select(id: 0, animated: false)
         scroll.contentOffset.y = 100
         let pager = try #require(pages.subviews.compactMap { $0 as? ListSegmentPager }.first)
         pager.contentOffset.x = 90
+        try await second.waitForUpdates()
         #expect(second.collapsedDistance == 100)
         pager.contentOffset.x = 0
         pager.scrollViewDidEndDragging(pager, willDecelerate: false)
         scroll.contentOffset.y = 200
+        try await first.waitForUpdates()
         pages.select(id: 1, animated: false)
+        try await pages.selectedList?.waitForUpdates()
         #expect(second.readingPosition?.id == 30)
     }
 

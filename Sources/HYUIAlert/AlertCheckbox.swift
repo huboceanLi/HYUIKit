@@ -35,12 +35,7 @@ public final class HYAlertCheckbox: UIControl {
             image.contentMode = .scaleAspectFit
             icon.addSubview(image)
         }
-        if let bundle = HYAlert.resources {
-            check.image = UIImage(named: "HYAlertChecked", in: bundle, compatibleWith: traitCollection)?.withRenderingMode(.alwaysOriginal)
-            ring.image = UIImage(named: "HYAlertUnchecked", in: bundle, compatibleWith: traitCollection)?.withRenderingMode(.alwaysTemplate)
-        }
-        if check.image == nil { check.image = UIImage(systemName: "checkmark.circle.fill") }
-        if ring.image == nil { ring.image = UIImage(systemName: "circle") }
+        updateIcons()
         check.tintColor = design.color(.primary)
         ring.tintColor = UIColor { traits in
             traits.userInterfaceStyle == .dark ? UIColor(white: 1, alpha: 64 / 255) : UIColor(white: 18 / 255, alpha: 77 / 255)
@@ -62,6 +57,38 @@ public final class HYAlertCheckbox: UIControl {
         isSelected = selected
         update(animated: false)
         addAction(UIAction { [weak self] _ in self?.toggleSelection() }, for: .touchUpInside)
+    }
+
+    // 资源包只包含独立 PNG，直接按倍率读取，避免系统尝试查找不存在的 Assets.car。
+    private static func icons(scale: Int) -> (check: UIImage?, ring: UIImage?) {
+        func image(_ name: String) -> UIImage? {
+            let filename = "\(name)@\(scale)x"
+            guard let path = HYAlert.resources?.path(forResource: filename, ofType: "png")
+            else { return nil }
+            return UIImage(contentsOfFile: path)
+        }
+        return (
+            image("HYAlertChecked")?.withRenderingMode(.alwaysOriginal),
+            image("HYAlertUnchecked")?.withRenderingMode(.alwaysTemplate)
+        )
+    }
+
+    private static let doubleScaleIcons = icons(scale: 2)
+    private static let tripleScaleIcons = icons(scale: 3)
+
+    private func updateIcons() {
+        let icons =
+            traitCollection.displayScale >= 3 ? Self.tripleScaleIcons : Self.doubleScaleIcons
+        check.image = icons.check ?? UIImage(systemName: "checkmark.circle.fill")
+        ring.image = icons.ring ?? UIImage(systemName: "circle")
+    }
+
+    /// 移到不同像素密度的屏幕时重新匹配资源。
+    public override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        if previousTraitCollection?.displayScale != traitCollection.displayScale {
+            updateIcons()
+        }
     }
 
     public override var intrinsicContentSize: CGSize {

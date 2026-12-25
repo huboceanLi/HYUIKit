@@ -540,7 +540,7 @@ public final class HYOverlayHandle: UIViewController {
         let geometry =
             bottom
             ? SheetGeometry(
-                bounds: view.bounds, safe: view.safeAreaLayoutGuide.layoutFrame,
+                bounds: view.bounds, safe: view.bounds.inset(by: view.safeAreaInsets),
                 room: room,
                 screen: view.window?.windowScene?.screen.bounds.size ?? view.bounds.size,
                 scale: traitCollection.displayScale,

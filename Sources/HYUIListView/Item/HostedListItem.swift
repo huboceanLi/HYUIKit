@@ -1,3 +1,4 @@
+@_spi(Engine) import HYUIScrollCore
 import HYAsyncDisplayKit
 import HYSwiftSignalKit
 import UIKit
@@ -127,7 +128,10 @@ final class HostedListItem<Model: Identifiable & Equatable, Content: UIView>: HY
             if body.superview !== node.view { node.view.addSubview(body) }
         }
         body.frame = CGRect(origin: .zero, size: size)
-        if let wrapper = node.choice { content.frame = wrapper.contentFrame(in: size) }
+        if let wrapper = node.choice, let selection {
+            wrapper.applyDirection(selection.direction)
+            content.frame = wrapper.contentFrame(in: size)
+        }
         row.configure(content, model)
         if let choice, let selection {
             let id = model.id

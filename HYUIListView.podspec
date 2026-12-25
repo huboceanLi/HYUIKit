@@ -12,6 +12,7 @@ Pod::Spec.new do |s|
   s.pod_target_xcconfig = { 'SUPPORTS_MACCATALYST' => 'YES', 'DEFINES_MODULE' => 'YES' }
   s.source_files = 'Sources/HYUIListView/**/*.swift'
   s.frameworks = 'UIKit'
+  s.dependency 'HYUIScrollCore', s.version.to_s
   s.dependency 'HYAsyncDisplayKit', '0.3.9'
   s.dependency 'HYSwiftSignalKit', '0.1.2'
   s.dependency 'HYUIKitRuntimeUtils', '1.0.6'

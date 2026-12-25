@@ -1,12 +1,12 @@
 import UIKit
 
 /// 单个方向的加载配置。分别赋给列表的 pullToRefresh 或 loadMore 即可启用。
-public struct HYListRefresh {
+public struct HYScrollRefresh {
     let threshold: CGFloat
     let height: CGFloat
     let timeout: TimeInterval?
-    let makeIndicator: (@MainActor () -> any HYListRefreshIndicator)?
-    let action: @MainActor (HYListRefreshRequest) -> Void
+    let makeIndicator: (@MainActor () -> any HYScrollRefreshIndicator)?
+    let action: @MainActor (HYScrollRefreshRequest) -> Void
 
     /// 创建一次松手触发的加载，也可以通过列表方法直接触发。
     ///
@@ -18,8 +18,8 @@ public struct HYListRefresh {
     ///   - action: 在主线程开始加载。列表持有闭包，请弱引用宿主，并在结果返回后调用 request.finish。
     public init(
         threshold: CGFloat = 60, height: CGFloat = 52, timeout: TimeInterval? = 30,
-        makeIndicator: (@MainActor () -> any HYListRefreshIndicator)? = nil,
-        action: @escaping @MainActor (HYListRefreshRequest) -> Void
+        makeIndicator: (@MainActor () -> any HYScrollRefreshIndicator)? = nil,
+        action: @escaping @MainActor (HYScrollRefreshRequest) -> Void
     ) {
         self.threshold = threshold.isFinite && threshold > 0 ? threshold : 60
         self.height = height.isFinite && height > 0 ? height : 52
@@ -30,7 +30,7 @@ public struct HYListRefresh {
 }
 
 /// 一次加载的结果。
-public enum HYListRefreshResult: Equatable {
+public enum HYScrollRefreshResult: Equatable {
     /// 成功。下拉成功后重新允许分页。
     case success
     /// 失败，保留原分页状态，下一次操作可重试。
@@ -40,7 +40,7 @@ public enum HYListRefreshResult: Equatable {
 }
 
 /// 由列表维护的指示器状态。
-public enum HYListRefreshState: Equatable {
+public enum HYScrollRefreshState: Equatable {
     /// 已收起，停止动画并清理临时状态。
     case idle
     /// 尚未达到阈值，进度在 0 到 1 之间。
@@ -50,24 +50,24 @@ public enum HYListRefreshState: Equatable {
     /// 请求进行中。
     case loading
     /// 展示本次结果。到达末页后再次上拉也会收到 noMoreData。
-    case finished(HYListRefreshResult)
+    case finished(HYScrollRefreshResult)
 }
 
 /// 自定义上下拉视图。列表负责定位和复用，视图不拦截行交互。
 @MainActor
-public protocol HYListRefreshIndicator: UIView {
+public protocol HYScrollRefreshIndicator: UIView {
     /// 状态变化时更新内容。拖动期间会连续收到进度，应复用已有子视图。
-    func update(_ state: HYListRefreshState)
+    func update(_ state: HYScrollRefreshState)
 }
 
 /// 仅对应一次加载的凭据。请在主线程提交结果，过期请求不能修改新数据。
 @MainActor
-public final class HYListRefreshRequest {
-    private weak var owner: ListRefreshCoordinator?
+public final class HYScrollRefreshRequest {
+    private weak var owner: ScrollRefreshCoordinator?
     private var timer: DispatchWorkItem?
     private var cancellation: (() -> Void)?
 
-    init(owner: ListRefreshCoordinator, timeout: TimeInterval?) {
+    init(owner: ScrollRefreshCoordinator, timeout: TimeInterval?) {
         self.owner = owner
         if let timeout {
             let work = DispatchWorkItem { [weak self] in
@@ -90,7 +90,8 @@ public final class HYListRefreshRequest {
     /// 仅第一次有效回调同步执行 updates，适合在其中更新游标、数据源并调用 list.apply。
     /// 已取消、超时、重复或晚到的回调返回 false，不执行 updates。
     @discardableResult
-    public func finish(_ result: HYListRefreshResult = .success, updates: () -> Void = {}) -> Bool {
+    public func finish(_ result: HYScrollRefreshResult = .success, updates: () -> Void = {}) -> Bool
+    {
         owner?.complete(self, result: result, updates: updates) ?? false
     }
 

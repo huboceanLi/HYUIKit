@@ -54,15 +54,22 @@ PY
 # 校验模块边界，无需在库内维护宿主项目和第三方 SDK 名单。
 if ! awk '
   /UIApplication[.]shared[.]keyWindow/ { print FILENAME ":" FNR, $0; failed = 1 }
-  /^[[:space:]]*(@_exported[[:space:]]+)?import[[:space:]]/ {
-    module = ($1 == "@_exported" ? $3 : $2)
+  /^[[:space:]]*(@_exported[[:space:]]+|@_spi\(Engine\)[[:space:]]+)?import[[:space:]]/ {
+    module = ($1 == "import" ? $2 : $3)
     if (FILENAME ~ /^Sources\/HYUIStorage\// && module != "Foundation") {
       print FILENAME ":" FNR, $0
       failed = 1
       next
     }
+    if (FILENAME ~ /^Sources\/HYUI(GridView|ScrollCore)\//) {
+      if (module == "UIKit" || module == "Foundation") next
+      if (FILENAME ~ /\/HYUIGridView\// && module ~ /^(HYAsyncDisplayKit|HYUIScrollCore)$/) next
+      print FILENAME ":" FNR, $0
+      failed = 1
+      next
+    }
     if (FILENAME ~ /^Sources\/HYUIListView\//) {
-      if (module ~ /^(Foundation|UIKit|HYAsyncDisplayKit|HYSwiftSignalKit|HYUIKitRuntimeUtils)$/) next
+      if (module ~ /^(Foundation|UIKit|HYAsyncDisplayKit|HYSwiftSignalKit|HYUIScrollCore|HYUIKitRuntimeUtils)$/) next
       print FILENAME ":" FNR, $0
       failed = 1
       next

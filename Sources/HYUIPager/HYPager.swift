@@ -219,7 +219,7 @@ public final class HYPager<ID: Hashable>: UIViewController {
     /// 旋转、分屏、语言变化或窗口缩放时按标识重新定位。
     public override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        let area = view.safeAreaLayoutGuide.layoutFrame
+        let area = view.bounds.inset(by: view.safeAreaInsets)
         guard area.width > 0, area.height > 0, !pages.isEmpty else {
             requiresAlignment = true
             strip.isHidden = true

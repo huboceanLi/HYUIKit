@@ -112,12 +112,11 @@ final class InputTests: XCTestCase {
     }
 
     @MainActor
-    func testClearVisibilityFocusAndResource() throws {
+    func testClearVisibilityFocusAndResource() async throws {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
         let page = UIViewController()
-        window.rootViewController = page
-        window.makeKeyAndVisible()
+        await showForTesting(page, in: window, asKey: true)
         defer { window.isHidden = true }
         let input = HYInput.singleLine(title: "名称", placeholder: "请输入", maximumLength: 1)
         input.frame = CGRect(x: 20, y: 100, width: 260, height: 80)

@@ -60,6 +60,7 @@
         override func viewDidLoad() {
             super.viewDidLoad()
             for child: UIView in [mode, edit, status, swap, list] { view.addSubview(child) }
+            list.accessibilityIdentifier = "list.mixed"
             mode.selectedSegmentIndex = 1
             mode.addTarget(self, action: #selector(updateMode), for: .valueChanged)
             edit.isOn = true

@@ -1,3 +1,4 @@
+@_spi(Engine) import HYUIScrollCore
 import HYAsyncDisplayKit
 import UIKit
 
@@ -335,6 +336,16 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
                 x: 0, y: header.pinned, width: bounds.width, height: bounds.height - header.pinned)
             prepareHeader(travel: header.travel, offset: header.offset)
         }
+        // 节点可能尚未挂入窗口，显式同步列表的阅读方向，避免首次显示时选框在错误的一侧。
+        let direction = effectiveUserInterfaceLayoutDirection
+        if choices.direction != direction {
+            choices.direction = direction
+            if choices.active != nil {
+                list.forEachItemNode { node in
+                    (node as? HostedNode<Content>)?.choice?.applyDirection(direction)
+                }
+            }
+        }
         layoutRefresh()
         layoutIndexBar()
         updateActivityIfNeeded()
@@ -502,22 +513,10 @@ extension HYListView {
     /// 与点击采用相同的禁选和数量规则。选中行再次触发会取消；未改变返回 false。
     @discardableResult
     public func toggleSelection(id: Model.ID) -> Bool {
-        guard let selection = choices.active, let index = indices[id],
-            isPinnedHeader?(items[index]) != true, selection.canSelect(items[index])
+        guard let index = indices[id], isPinnedHeader?(items[index]) != true,
+            let next = choices.toggling(id, in: items, indices: indices)
         else { return false }
-        if choices.selected.contains(id) {
-            setSelectedIDs(choices.ids.filter { $0 != id })
-        } else if selection.replacesPrevious {
-            if let previous = choices.ids.first, let old = indices[previous],
-                !selection.canSelect(items[old])
-            {
-                return false
-            }
-            setSelectedIDs([id])
-        } else {
-            guard choices.ids.count < selection.limit else { return false }
-            setSelectedIDs(choices.ids + [id])
-        }
+        setSelectedIDs(next)
         return true
     }
 }
@@ -770,7 +769,8 @@ extension HYListView {
             in: CGRect(
                 x: insets.left, y: top,
                 width: max(0, bounds.width - insets.left - insets.right),
-                height: max(0, bounds.height - top - insets.bottom)))
+                height: max(0, bounds.height - top - insets.bottom)),
+            direction: effectiveUserInterfaceLayoutDirection)
     }
 }
 

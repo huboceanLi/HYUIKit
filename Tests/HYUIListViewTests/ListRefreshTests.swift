@@ -1,6 +1,7 @@
 import Testing
 import UIKit
 
+@_spi(Engine) @testable import HYUIScrollCore
 @testable import HYUIListView
 
 @MainActor
@@ -37,7 +38,7 @@ struct ListRefreshTests {
     }
 
     @Test("骨架不创建业务行，重复显示和非法快照均保留原视图，真实行到达后移除")
-    func skeletonSnapshots() throws {
+    func skeletonSnapshots() async throws {
         var created = 0
         let list = HYListView<Row, UILabel>(
             makeView: {
@@ -50,6 +51,7 @@ struct ListRefreshTests {
         list.skeleton = .avatarAndText()
         list.showSkeleton()
         list.layoutIfNeeded()
+        try await list.waitForUpdates()
         let first = try #require(skeleton(in: list))
         #expect(!first.isUserInteractionEnabled)
         #expect(first.accessibilityElementsHidden)
@@ -57,6 +59,7 @@ struct ListRefreshTests {
         list.skeleton = .thumbnailAndText()
         #expect(!list.apply([Row(id: 1), Row(id: 1)]))
         list.layoutIfNeeded()
+        try await list.waitForUpdates()
         #expect(skeleton(in: list) === first)
         #expect(list.isShowingSkeleton)
         #expect(list.items.isEmpty)
@@ -64,6 +67,7 @@ struct ListRefreshTests {
         #expect(list.apply([Row(id: 1)]))
         #expect(!list.isShowingSkeleton)
         list.layoutIfNeeded()
+        try await list.waitForUpdates()
         #expect(first.superview == nil)
         #expect(created > 0)
         list.showSkeleton()
@@ -258,34 +262,41 @@ struct ListRefreshTests {
     }
 
     @Test("只按已接受的快照显示空页面，支持替换、关闭和复用")
-    func emptySnapshots() throws {
+    func emptySnapshots() async throws {
         let list = makeList()
         list.layoutIfNeeded()
+        try await list.waitForUpdates()
         let placeholder = try #require(list.emptyView)
         #expect(placeholder.superview == nil)
         list.apply([])
         list.layoutIfNeeded()
+        try await list.waitForUpdates()
         #expect(placeholder.isDescendant(of: list))
         #expect(placeholder.frame == list.bounds)
         let custom = UIButton(type: .system)
         list.emptyView = custom
         list.layoutIfNeeded()
+        try await list.waitForUpdates()
         #expect(placeholder.superview == nil)
         #expect(list.hitTest(CGPoint(x: 160, y: 120), with: nil) === custom)
         #expect(!list.apply([Row(id: 1), Row(id: 1)]))
         list.layoutIfNeeded()
+        try await list.waitForUpdates()
         #expect(custom.isDescendant(of: list))
         list.apply((0..<100).map { Row(id: $0) })
         list.layoutIfNeeded()
+        try await list.waitForUpdates()
         #expect(custom.superview == nil)
         let scroll = try #require(scroller(in: list))
         scroll.contentOffset.y = 90
         list.apply([])
         list.layoutIfNeeded()
+        try await list.waitForUpdates()
         #expect(custom.frame == list.bounds)
         #expect(custom.isDescendant(of: list))
         list.emptyView = nil
         list.layoutIfNeeded()
+        try await list.waitForUpdates()
         #expect(custom.superview == nil)
         #expect(list.emptyView == nil)
     }
@@ -386,13 +397,14 @@ struct ListRefreshTests {
     }
 
     @Test("上拉占位只补足末行下方的空间，取消和晚到回调不会干扰下一轮")
-    func paginationHold() throws {
+    func paginationHold() async throws {
         let list = makeList()
         var issued: HYListRefreshRequest?
         list.loadMore = .init(threshold: 44, height: 48) { issued = $0 }
         list.pullToRefresh = .init { issued = $0 }
         list.apply((0..<5).map { Row(id: $0) })
         list.layoutIfNeeded()
+        try await list.waitForUpdates()
         let scroll = try #require(scroller(in: list))
         let limit = scroll.contentSize.height - scroll.bounds.height
         #expect(release(scroll, at: limit + 70) == limit + 48)
@@ -402,6 +414,7 @@ struct ListRefreshTests {
         #expect(!list.beginLoadingMore())
         list.frame.size = CGSize(width: 520, height: 220)
         list.layoutIfNeeded()
+        try await list.waitForUpdates()
         #expect(scroll.contentOffset.y == scroll.contentSize.height - 220 + 48)
         #expect(release(scroll, at: -80) == -52)
         let refresh = try #require(issued)
@@ -414,6 +427,7 @@ struct ListRefreshTests {
 
         list.apply([Row(id: 0)])
         list.layoutIfNeeded()
+        try await list.waitForUpdates()
         #expect(release(scroll, at: 70) == 0)
         #expect(list.isLoadingMore)
         #expect(scroll.contentOffset.y == 0)

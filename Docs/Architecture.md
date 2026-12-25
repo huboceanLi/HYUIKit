@@ -4,7 +4,7 @@
 
 ## 模块边界
 
-仓库维护 30 份 podspec，包含[通用组件](Components.md)和可选的 [ListView](ListView.md)、[ImageEditor](ImageEditor.md)、[MediaPicker](MediaPicker.md)、[Storage](Storage.md) 和 [TransitionKit](TransitionKit.md)，每个模块由独立的 podspec 描述依赖和资源。BadgeRendering、Overlay 和 Presentation 是内部共享模块，通常由组件引入。
+仓库维护 32 份 podspec，包含[通用组件](Components.md)和可选的 [ListView](ListView.md)、[GridView](GridView.md)、[ImageEditor](ImageEditor.md)、[MediaPicker](MediaPicker.md)、[Storage](Storage.md) 和 [TransitionKit](TransitionKit.md)，每个模块由独立的 podspec 描述依赖和资源。ScrollCore、BadgeRendering、Overlay 和 Presentation 是内部共享模块，通常由组件引入。
 
 | 模块 | 直接依赖 | 职责 |
 |---|---|---|
@@ -14,7 +14,9 @@
 | HYUIMediaPicker | Design，Editing 选项引入 ImageEditor | [图片选择器](MediaPicker.md) 使用 Photos 读取相册，PhotosUI 管理有限访问。选中顺序与网格下标分离，关闭后交付 PHAsset 或含编辑结果的 Item |
 | HYUIStorage | 无其他 Pod 依赖 | [沙盒存储](Storage.md) 使用 Foundation 管理媒体和自定义目录。进程内通过共享 actor 串行执行，App Group 文件操作额外使用 NSFileCoordinator 跨进程协调 |
 | UIKitExtensions | 无其他 Pod 依赖 | [String 扩展](../Sources/UIKitExtensions/String+UIKitExtensions.swift) 处理字符边界、编码、正则和格式化，使用系统 CryptoKit 生成兼容摘要。[UIImage 扩展](../Sources/UIKitExtensions/UIImage+UIKitExtensions.swift) 提供模板与原色渲染、染色及透明度归一化。布局相关扩展包括[视图](../Sources/UIKitExtensions/UIView+Geometry.swift)和[矩形](../Sources/UIKitExtensions/CGRect+Geometry.swift)的几何属性、[安全区](../Sources/UIKitExtensions/UIView+SafeArea.swift)、[窗口信息](../Sources/UIKitExtensions/UIWindow+Metrics.swift)及[系统栏高度](../Sources/UIKitExtensions/UIViewController+Metrics.swift) |
-| HYUIListView | HYAsyncDisplayKit、HYSwiftSignalKit、HYUIKitRuntimeUtils | 按需创建行视图、增量更新、滚动与节点布局 |
+| HYUIScrollCore | 无其他 Pod 依赖 | 加载状态机、选择规则与状态、锚点、预取接口和滚动事件 |
+| HYUIGridView | HYUIScrollCore、HYAsyncDisplayKit | 虚拟网格、节点复用、分组和位置管理 |
+| HYUIListView | HYUIScrollCore、HYAsyncDisplayKit、HYSwiftSignalKit、HYUIKitRuntimeUtils | 按需创建行视图、增量更新、滚动与节点布局 |
 | HYUILayout | 无其他 Pod 依赖 | 在当前容器按方向划分 Frame |
 | HYUIImage、HYUIRow、HYUIStateView | Design | 图片展示与加载、信息行、通用状态视图 |
 | HYUIProgress、HYUIHUD | Design | 确定与不确定进度、容器内的任务提示 |
@@ -33,7 +35,7 @@
 | HYUIDesign | Core、HYSwiftSignalKit | 配置订阅、设计快照、布局计算、UIKit 样式和唯一默认资源 |
 | HYUICore | 无 | Foundation 配置合并和操作状态 |
 
-`HYUIKit/Core`、`HYUIKit/ListView` 和 `HYUIKit/TransitionKit` 分别导出独立 Swift 模块。ListView 与 TransitionKit 共用节点和运行时依赖，互不导入。组合由宿主页面负责。列表的动画、手势、节点布局与辅助函数留在列表模块内。只有示例层负责把主题快照应用到行视图。
+`HYUIKit/Core`、`HYUIKit/ListView`、`HYUIKit/GridView` 和 `HYUIKit/TransitionKit` 分别导出独立 Swift 模块。ListView、GridView 与 TransitionKit 共用节点和运行时依赖，互不导入。组合由宿主页面负责。列表的动画、手势、节点布局与辅助函数留在列表模块内。只有示例层负责把主题快照应用到行视图。
 
 组件通过参数、闭包、视图或控制器接收宿主内容。业务 SDK、路由、接口、项目判断及演示文案留在宿主或 Example。共享能力下沉到对应模块。例如弹窗和独立按钮都使用 Design 的原生按钮样式，因此单装 Alert 无需安装 Button。
 

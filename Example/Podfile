@@ -4,7 +4,7 @@ platform :ios, minimum_ios
 
 target 'HYGallery' do
   use_frameworks!
-  hyui_pods 'HYUIKit', 'HYUIKit/ListView', 'HYUIKit/TransitionKit', 'HYUIKit/Storage', 'HYUIKit/MediaPicker', 'HYUIKit/ImageEditor',
+  hyui_pods 'HYUIKit', 'HYUIKit/ListView', 'HYUIKit/GridView', 'HYUIKit/TransitionKit', 'HYUIKit/Storage', 'HYUIKit/MediaPicker', 'HYUIKit/ImageEditor',
             'HYUIKit/Layout', 'HYUIKit/Image', 'HYUIKit/Row', 'HYUIKit/StateView', 'HYUIKit/Progress',
             'HYUIKit/HUD', 'HYUIKit/SearchBar', 'HYUIKit/RichText', 'HYUIKit/ContextMenu', 'HYUIKit/Pager',
             'HYUIToast/Lottie', 'HYUIMediaPicker/Editing'

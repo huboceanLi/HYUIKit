@@ -34,7 +34,7 @@ public struct HYLayout {
         in view: UIView, safeArea: Bool = false, insets: NSDirectionalEdgeInsets = .zero
     ) {
         self.init(
-            safeArea ? view.safeAreaLayoutGuide.layoutFrame : view.bounds,
+            safeArea ? view.bounds.inset(by: view.safeAreaInsets) : view.bounds,
             insets: insets, direction: view.effectiveUserInterfaceLayoutDirection)
     }
 

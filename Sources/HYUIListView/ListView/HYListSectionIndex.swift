@@ -60,8 +60,7 @@ final class ListSectionIndex: UIControl {
         setNeedsDisplay()
     }
 
-    func layout(in area: CGRect) {
-        let direction = effectiveUserInterfaceLayoutDirection
+    func layout(in area: CGRect, direction: UIUserInterfaceLayoutDirection) {
         guard area != lastArea || direction != lastDirection || isHidden else { return }
         lastArea = area
         lastDirection = direction
@@ -153,7 +152,7 @@ final class ListSectionIndex: UIControl {
     private func layoutBubble() {
         guard let current, !titles.isEmpty else { return }
         let side = min(52, bounds.height, max(0, (superview?.bounds.width ?? 0) - bounds.width - 8))
-        let rtl = effectiveUserInterfaceLayoutDirection == .rightToLeft
+        let rtl = lastDirection == .rightToLeft
         let y = (CGFloat(current) + 0.5) * bounds.height / CGFloat(titles.count)
         bubble.frame = CGRect(
             x: rtl ? bounds.width + 4 : -side - 4,
