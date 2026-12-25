@@ -4,7 +4,7 @@
 
 ## 模块边界
 
-仓库维护 17 个模块，包含可选的 [ListView](ListView.md)、[Storage](Storage.md) 和 [TransitionKit](TransitionKit.md)，每个模块由独立的 podspec 描述依赖和资源。Overlay 和 Presentation 是内部共享模块，通常由组件引入。
+仓库维护 18 个模块，包含可选的 [TabBar](TabBar.md)、[ListView](ListView.md)、[Storage](Storage.md) 和 [TransitionKit](TransitionKit.md)，每个模块由独立的 podspec 描述依赖和资源。Overlay 和 Presentation 是内部共享模块，通常由组件引入。
 
 | 模块 | 直接依赖 | 职责 |
 |---|---|---|
@@ -20,6 +20,7 @@
 | HYUIToast | Design、Lottie | 按容器排队的提示及独立动画资源包 |
 | HYUIAlert | Design、Overlay | 居中弹窗、勾选控件、勾选图标 |
 | HYUISheet | Design、Overlay、Presentation | 系统面板、宽窗口锚定、贴底操作和选择面板 |
+| HYUITabBar | Design、Badge、Navigation、Lottie | 悬浮玻璃底栏、独立操作项、页面懒加载与单栈导航。动画由宿主提供 |
 | HYUINavigation | Design、Presentation | 系统导航栏、原生操作项、菜单、返回、入栈和分栏详情 |
 | HYUIOverlay | Design、Core | 操作按钮、弹层生命周期和异步提交 |
 | HYUIPresentation | Design | 视图与栏按钮来源、关联转场 |

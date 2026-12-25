@@ -1,6 +1,6 @@
 # HYUIKit 0.2.0 · 总库、独立组件及统一设计配置
 
-iPhone、iPad 和 Mac Catalyst 共用一份 UIKit 源码。部署基线为 iOS / Catalyst 15。组件库与 HYGallery 统一使用 CocoaPods，ListView 和 TransitionKit 按需选装。本地开发时将 HYUIKit 与宿主项目放在同级目录。
+iPhone、iPad 和 Mac Catalyst 共用一份 UIKit 源码。部署基线为 iOS / Catalyst 15。组件库与 HYGallery 统一使用 CocoaPods，ListView、Storage、TabBar 和 TransitionKit 按需选装。本地开发时将 HYUIKit 与宿主项目放在同级目录。
 
 HYUIKit 采用 [Proprietary 专有许可](LICENSE)，仅限公司内部使用。
 
@@ -113,6 +113,8 @@ hyui_pods 'HYUIKit'
 # hyui_pods 'HYUIKit/Storage'          # 通过总库仅导出存储模块
 # hyui_pods 'HYUIKit', 'HYUIKit/ListView'  # 默认组件和列表
 # hyui_pods 'HYUIToast'
+# hyui_pods 'HYUITabBar'               # 单装悬浮玻璃底栏，自动安装 Lottie 4.6.1
+# hyui_pods 'HYUIKit', 'HYUIKit/TabBar' # 默认组件加底栏
 # hyui_pods 'HYUIBadge'                # 仅安装角标及设计依赖
 # hyui_pods 'UIKitExtensions'          # 仅安装扩展模块
 # hyui_pods 'HYUIButton', 'HYUIAlert'
@@ -428,6 +430,10 @@ notes.onStateChange = update
 - `setText` 保留首尾空格，单行换行转为空格。可用 `allowedCharacters` 过滤单行用户输入，回填不受过滤。相同值回填和 `setPlaceholder` 不重置光标。多语言页面可传入本地化的 `clearButtonLabel`。
 - 表单按外层宽度排版，避免给多行组件设置固定高度。页面负责键盘避让，可把 `caretRect` 从输入框坐标转换到滚动容器，保持光标可见。
 
+## TabBar 悬浮玻璃底栏
+
+单装 `HYUITabBar` 或按需使用 `HYUIKit/TabBar`。在 HYGallery 的「导航与转场 → HYTabBar」体验静态图、自定义 Item、JSON 动画、红点和数字角标。参见[接入与页面管理](Docs/TabBar.md)、[示例](Example/App/TabBarGallery.swift)及[测试](Tests/HYUITabBarTests/TabBarTests.swift)。
+
 ## Navigation 导航栏
 
 使用 `import HYUIKit` 或单装 `HYUINavigation`。升级后执行一次 `pod install`，安装导航图标资源包。原有的 `configure(title:trailing:scroll:)` 调用可继续使用。
@@ -621,6 +627,7 @@ Toast 直接依赖 Lottie，并通过 HYUIDesign 使用 HYSwiftSignalKit。由 [
 | TransitionKit | 可选的视图、节点、分轴和交互式转场 |
 | HYUIStorage | 可选的沙盒存储组件，提供媒体分类、自定义路径、文件读写、空间统计及清理 |
 | UIKitExtensions | 字符串处理、图标渲染与透明度归一化、视图和矩形几何属性、安全区、窗口信息与系统栏高度 |
+| HYUITabBar | 悬浮玻璃底栏及页面管理，依赖 Design、Badge、Navigation 和固定版本 Lottie 4.6.1 |
 | HYUIToast | 图文提示、操作和容器队列，依赖 Design 和 Lottie |
 | HYUIBadge、HYUIInput、HYUIKeyboard | 未读角标、输入框、键盘联动，各自只依赖 Design |
 | HYUIButton | 按钮及加载状态，依赖 Design 和 Badge |

@@ -31,6 +31,10 @@ assert animation["layers"] and animation["op"] > animation["ip"]
 assert filenames("HYGallery", "PBXSourcesBuildPhase") == sorted(p.name for p in app.glob("*.swift"))
 resources = filenames("HYGallery", "PBXResourcesBuildPhase")
 assert resources.count("Design") == resources.count("toast_mute.json") == resources.count("Localizable.xcstrings") == 1
+for name in ("TabChat.json", "TabSettings.json", "TabCompass.json"):
+    assert resources.count(name) == 1, name
+    animation = json.loads((app / name).read_text())
+    assert animation["layers"] and animation["op"] > animation["ip"] and animation["fr"] > 0, name
 for directory, language in [(app, "zh-Hans"), (Path("Sources/HYUIDesign/Resources"), "en")]:
     catalog = json.loads((directory / "Localizable.xcstrings").read_text())
     assert catalog["sourceLanguage"] == language
@@ -75,7 +79,7 @@ if ! awk '
     }
     if (module == "TransitionKit" && FILENAME == "Sources/HYUIKit/Subspecs/ExportTransitionKit.swift") next
     if (module == "HYSwiftSignalKit" && FILENAME ~ /^Sources\/HYUIDesign\//) next
-    if (module == "Lottie" && FILENAME ~ /^Sources\/HYUIToast\//) next
+    if (module == "Lottie" && FILENAME ~ /^Sources\/(HYUIToast|HYUITabBar)\//) next
     if (module == "CryptoKit" && FILENAME ~ /^Sources\/UIKitExtensions\//) next
     if (module !~ /^(Foundation|CoreGraphics|UIKit|UIKitExtensions|HYUI[A-Za-z0-9_]+)$/) {
       print FILENAME ":" FNR, $0

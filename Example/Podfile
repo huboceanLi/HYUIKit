@@ -4,7 +4,7 @@ platform :ios, minimum_ios
 
 target 'HYGallery' do
   use_frameworks!
-  hyui_pods 'HYUIKit', 'HYUIKit/ListView', 'HYUIKit/TransitionKit', 'HYUIKit/Storage'
+  hyui_pods 'HYUIKit', 'HYUIKit/ListView', 'HYUIKit/TransitionKit', 'HYUIKit/Storage', 'HYUIKit/TabBar'
   # 侧滑示例由 Gallery 自行提供动画视图。
   pod 'lottie-ios', '~> 4.6.1'
 
@@ -15,6 +15,13 @@ end
 
 post_install do |installer|
   hyui_configure_pods(installer, minimum_ios: minimum_ios)
+  # 仅示例 Debug 体验系统私有镜片。独立 Pod 和发布构建保留公开材质与同一套手势、遮罩和运动。
+  tab_bar = installer.pods_project.targets.find { |target| target.name == 'HYUITabBar' }
+  tab_bar&.build_configurations&.each do |config|
+    next unless config.name == 'Debug'
+    key = 'SWIFT_ACTIVE_COMPILATION_CONDITIONS'
+    config.build_settings[key] = [config.build_settings[key] || '$(inherited)', 'HY_TABBAR_PRIVATE_LENS'].flatten
+  end
   # XCTest 注入时 +load 仍持有加载器锁，提前创建 UIView 可能与 UIKit 初始化互相等待。
   # 仅 Gallery 改为在 AppDelegate 的启动回调中初始化节点库。
   nodes = installer.pods_project.targets.find { |target| target.name == 'HYAsyncDisplayKit' }

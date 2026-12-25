@@ -7,6 +7,9 @@
 @_exported import HYUIKeyboard
 @_exported import HYUIToast
 @_exported import HYUINavigation
+#if canImport(HYUITabBar)
+@_exported import HYUITabBar
+#endif
 @_exported import HYUIAlert
 @_exported import HYUISheet
 @_exported import UIKitExtensions

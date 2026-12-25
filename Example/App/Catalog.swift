@@ -86,6 +86,9 @@ final class Catalog: GalleryPage {
             }
         ], gap: 2)
         section("导航与转场", [
+            link("HYTabBar", "悬浮玻璃底栏、未读角标、JSON 动画和自定义项目", "rectangle.bottomthird.inset.filled", zoom: false) {
+                TabBarGallery(settings: $0)
+            },
             link(NavigationGallery.self, "HYNavigation", "系统导航栏、Duo 侧栏、菜单和保存", "rectangle.stack"),
             link(PresentationGallery.self, "HYPresentation", "按钮与导航栏锚点", "arrow.up.left.and.arrow.down.right")
         ], gap: 2)

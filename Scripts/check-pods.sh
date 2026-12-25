@@ -37,10 +37,10 @@ has_toast = 'HYUIToast' in names
 owners = {s['name'] for s in specs if s.get('resource_bundles')}
 assert owners == names & {'HYUIDesign', 'HYUIToast', 'HYUIAlert', 'HYUIInput', 'HYUINavigation'}
 has_alert = 'HYUIAlert' in names
-# 公共模块仍只交付一份 Design 默认文件，动画和 Lottie 仅随 Toast 安装。
+# 公共模块仍只交付一份 Design 默认文件，内置动画仅随 Toast 安装，TabBar 复用 Lottie。
 lock = (folder/'Podfile.lock').read_text().split('DEPENDENCIES:')[0]
 installed = set(re.findall(r'^  - ([\w-]+)(?:/[\w/-]+)? \(', lock, re.M))
-external = {'lottie-ios'} if has_toast else set()
+external = {'lottie-ios'} if has_toast or 'HYUITabBar' in names else set()
 if 'HYUIDesign' in names:
     external.add('HYSwiftSignalKit')
 if 'HYUIListView' in names:
@@ -54,6 +54,10 @@ if 'TransitionKit' in names:
     assert set(spec['dependencies']) == {'HYAsyncDisplayKit', 'HYUIKitRuntimeUtils'}
     assert 'vendored_frameworks' not in spec
 assert installed == names | external, installed
+if 'HYUITabBar' in names:
+    tab = next(s for s in specs if s['name'] == 'HYUITabBar')
+    assert tab['dependencies']['lottie-ios'] == ['4.6.1']
+    assert re.findall(r'^  - lottie-ios \(([^)]+)\)', lock, re.M) == ['4.6.1']
 project = (pods/'Pods.xcodeproj/project.pbxproj').read_text()
 assert project.count('HYUIConfig.json in Resources */ =') == int('HYUIDesign' in names)
 assert project.count('Localizable.xcstrings in Resources */ =') == int('HYUIDesign' in names)
@@ -127,6 +131,9 @@ verify Keyboard 'Core Design'
 verify 'Keyboard Input Button' 'Badge Core Design'
 verify Navigation 'Core Design Presentation'
 verify Kit/Navigation 'Navigation Core Design Presentation'
+verify TabBar 'Badge Navigation Core Design Presentation'
+verify Kit/TabBar 'TabBar Badge Navigation Core Design Presentation'
+verify 'TabBar Toast' 'Badge Navigation Core Design Presentation'
 verify UIKitExtensions ''
 verify Kit/Extensions UIKitExtensions
 verify Alert 'Core Design Overlay'
@@ -134,6 +141,7 @@ verify Sheet 'Core Design Overlay Presentation'
 verify 'Toast Button' 'Badge Core Design'
 defaults='Core Design Toast Badge Button Input Keyboard Navigation Alert Sheet Overlay Presentation UIKitExtensions'
 verify Kit "$defaults"
+verify 'Kit Kit/TabBar' "$defaults TabBar"
 verify 'Kit Kit/ListView' "$defaults ListView"
 verify 'Kit Kit/ListView Kit/Storage' "$defaults ListView Storage"
 (cd Example && pod install --deployment --silent)
