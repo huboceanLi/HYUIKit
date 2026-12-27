@@ -60,8 +60,13 @@ final class ListSwipeMenu: UIView {
             configuration.titleLineBreakMode = .byTruncatingTail
             configuration.baseForegroundColor = action.foregroundColor
             configuration.contentInsets = .init(top: 0, leading: 4, bottom: 0, trailing: 4)
-            if height >= 56 && !traitCollection.preferredContentSizeCategory.isAccessibilityCategory
-            {
+            // 行高由列表宿主决定。组合音标占用更多高度时，沿用窄空间下只展示标题的规则。
+            var minimum: CGFloat = 56
+            if action.adjustsLineHeightForContent, let image = action.image, let font = button.titleLabel?.font {
+                let needed = listTitleHeight([action.title], font: font, minimum: ceil(font.lineHeight))
+                if needed > ceil(font.lineHeight) { minimum = max(minimum, needed + image.size.height + 3) }
+            }
+            if height >= minimum && !traitCollection.preferredContentSizeCategory.isAccessibilityCategory {
                 configuration.image = action.image
                 configuration.imagePlacement = .top
                 configuration.imagePadding = 3

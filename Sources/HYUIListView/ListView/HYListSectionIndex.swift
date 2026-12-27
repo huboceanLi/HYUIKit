@@ -14,11 +14,29 @@ public struct HYListIndexEntry<ID: Hashable>: Equatable {
     }
 }
 
+/// 列表模块独立于主题模块。单行索引和分段标题直接使用 UIKit 的可见字形边界。
+func listTitleHeight(_ titles: [String], font: UIFont, minimum: CGFloat) -> CGFloat {
+    let limit = CGSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
+    return titles.reduce(minimum) { height, title in
+        let ink = (title as NSString).boundingRect(with: limit, options: .usesDeviceMetrics,
+                                                 attributes: [.font: font], context: nil)
+        return max(height, ceil(ink.height) + 2)
+    }
+}
+
 /// 索引只占用列表尾侧的窄条。矮窗口减少绘制的标题，连续拖动仍按完整索引定位。
 final class ListSectionIndex: UIControl {
     var onSelect: ((Int) -> Void)?
     var hapticsEnabled = false
     private let bubble = UILabel()
+    private var slotHeight: CGFloat = 0
+    var adjustsLineHeightForContent = true {
+        didSet {
+            guard oldValue != adjustsLineHeightForContent else { return }
+            lastArea = nil
+            setNeedsDisplay()
+        }
+    }
     private var feedback: UISelectionFeedbackGenerator?
     private var current: Int?
     private var lastArea: CGRect?
@@ -62,11 +80,15 @@ final class ListSectionIndex: UIControl {
 
     func layout(in area: CGRect, direction: UIUserInterfaceLayoutDirection) {
         guard area != lastArea || direction != lastDirection || isHidden else { return }
+        // 折叠头部滚动只改变可用区域。标题、字号或开关变化时才重算字形。
+        if lastArea == nil {
+            let minimum = ceil(font.lineHeight)
+            slotHeight = adjustsLineHeightForContent ? listTitleHeight(titles, font: font, minimum: minimum) : minimum
+        }
         lastArea = area
         lastDirection = direction
         let width = min(32, area.width / 3)
-        let height = min(
-            area.height, max(44, CGFloat(titles.count) * max(18, ceil(font.lineHeight))))
+        let height = min(area.height, max(44, CGFloat(titles.count) * max(18, slotHeight)))
         let rtl = direction == .rightToLeft
         let x = rtl ? area.minX : area.maxX - width
         frame = CGRect(x: x, y: area.midY - height / 2, width: width, height: height)
@@ -89,7 +111,7 @@ final class ListSectionIndex: UIControl {
     override func draw(_ rect: CGRect) {
         guard !titles.isEmpty, bounds.height > 0 else { return }
         let font = self.font
-        let capacity = max(1, Int(bounds.height / ceil(font.lineHeight)))
+        let capacity = max(1, Int(bounds.height / max(slotHeight, ceil(font.lineHeight))))
         let count = min(titles.count, capacity)
         let attributes: [NSAttributedString.Key: Any] = [
             .font: font, .foregroundColor: tintColor ?? .systemBlue,
@@ -151,7 +173,9 @@ final class ListSectionIndex: UIControl {
 
     private func layoutBubble() {
         guard let current, !titles.isEmpty else { return }
-        let side = min(52, bounds.height, max(0, (superview?.bounds.width ?? 0) - bounds.width - 8))
+        let desired = adjustsLineHeightForContent
+            ? listTitleHeight([bubble.text ?? ""], font: bubble.font, minimum: 52) : 52
+        let side = min(desired, bounds.height, max(0, (superview?.bounds.width ?? 0) - bounds.width - 8))
         let rtl = lastDirection == .rightToLeft
         let y = (CGFloat(current) + 0.5) * bounds.height / CGFloat(titles.count)
         bubble.frame = CGRect(

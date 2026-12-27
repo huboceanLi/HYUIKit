@@ -65,7 +65,7 @@ final class PickerPreview: UIViewController, UICollectionViewDataSource, UIColle
     private let layout = PreviewLayout()
     private lazy var pages = UICollectionView(frame: .zero, collectionViewLayout: layout)
     private let toolbar = MediaToolbar()
-    private let counter = UILabel()
+    private let counter = HYAdaptiveLabel()
     private let numberBadge = UILabel()
     private var limitMessage: String?
     private let request = EditorImageRequest()
@@ -77,6 +77,7 @@ final class PickerPreview: UIViewController, UICollectionViewDataSource, UIColle
         self.photos = photos
         self.index = index
         super.init(nibName: nil, bundle: nil)
+        counter.adjustsLineHeightForContent = owner.adjustsLineHeightForContent
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
@@ -158,7 +159,9 @@ final class PickerPreview: UIViewController, UICollectionViewDataSource, UIColle
         pages.frame = frame
         select.frame = CGRect(x: rtl ? frame.minX + 8 : frame.maxX - 52, y: frame.minY, width: 44, height: 44)
         numberBadge.frame = select.bounds.insetBy(dx: 7, dy: 7)
-        counter.frame = CGRect(x: frame.minX + 54, y: frame.minY, width: max(0, frame.width - 108), height: 44)
+        let width = max(0, frame.width - 108)
+        counter.frame = CGRect(x: frame.minX + 54, y: frame.minY, width: width,
+                               height: counter.lineHeight(minimum: 44, width: width))
         progress.center = CGPoint(x: pages.frame.midX, y: pages.frame.midY)
         if !pages.bounds.isEmpty, layout.itemSize != pages.bounds.size {
             layout.itemSize = pages.bounds.size
@@ -218,6 +221,7 @@ final class PickerPreview: UIViewController, UICollectionViewDataSource, UIColle
     func showLimit(_ message: String?) {
         limitMessage = message
         updateActions()
+        viewIfLoaded?.setNeedsLayout()
     }
 
     func reloadImages() {
@@ -261,7 +265,8 @@ final class PickerPreview: UIViewController, UICollectionViewDataSource, UIColle
                 }
                 HYImageEditor.show(
                     image, from: self, draft: edits.outputs[id]?.draft ?? .init(),
-                    maximumPixelSize: edits.limit, context: owner.source, entry: entry
+                    maximumPixelSize: edits.limit, context: owner.source, entry: entry,
+                    adjustsLineHeightForContent: owner.adjustsLineHeightForContent
                 ) { [weak self, weak owner] result in
                     guard let self, let owner, self.index < self.photos.count,
                         self.photos[self.index].localIdentifier == id
@@ -310,6 +315,7 @@ final class PickerPreview: UIViewController, UICollectionViewDataSource, UIColle
         let cell = pages.dequeueReusableCell(withReuseIdentifier: "preview", for: indexPath) as! PreviewCell
         if let owner {
             let asset = photos[indexPath.item]
+            cell.adjustsLineHeightForContent = owner.adjustsLineHeightForContent
             cell.display(asset, editedImage: owner.edits?.outputs[asset.localIdentifier]?.image, source: owner.source)
         }
         return cell
@@ -330,6 +336,7 @@ final class PickerPreview: UIViewController, UICollectionViewDataSource, UIColle
 }
 
 private final class PreviewCell: UICollectionViewCell, UIScrollViewDelegate {
+    var adjustsLineHeightForContent = true
     private let scroll = UIScrollView()
     private let photo = PickerImageView()
     private let progress = UIProgressView(progressViewStyle: .default)
@@ -368,7 +375,8 @@ private final class PreviewCell: UICollectionViewCell, UIScrollViewDelegate {
         }
         spinner.center = CGPoint(x: bounds.midX, y: bounds.midY)
         progress.frame = CGRect(x: bounds.width / 4, y: bounds.midY + 24, width: bounds.width / 2, height: 3)
-        retry.frame = CGRect(x: bounds.width / 4, y: bounds.midY - 24, width: bounds.width / 2, height: 48)
+        let height = HYTextLineMetrics.height(for: retry, minimum: 48, enabled: adjustsLineHeightForContent)
+        retry.frame = CGRect(x: bounds.width / 4, y: bounds.midY - height / 2, width: bounds.width / 2, height: height)
     }
 
     func display(_ asset: PHAsset, editedImage: UIImage?, source: HYDesignContext) {
@@ -376,6 +384,7 @@ private final class PreviewCell: UICollectionViewCell, UIScrollViewDelegate {
         source.bind(self, key: "photo") { cell, snapshot, _ in
             cell.retry.setTitle(snapshot.text("hy.action.retry"), for: .normal)
             cell.retry.titleLabel?.font = snapshot.design.font(HYFont.f15.semibold)
+            cell.setNeedsLayout()
             cell.photo.accessibilityLabel = snapshot.text("hy.picker.photo")
         }
         if let editedImage {

@@ -60,6 +60,10 @@ public final class HYListView<Model: Identifiable & Equatable, Content: UIView>:
     private var pageVisible = true
     private var pendingPage: UUID?
     private var activityNeedsUpdate = false
+    /// 仅控制内置索引和拖动气泡。自定义行、分区头尾沿用各自的配置。
+    public var adjustsLineHeightForContent = true {
+        didSet { if oldValue != adjustsLineHeightForContent { setNeedsLayout() } }
+    }
     private var indexBar: ListSectionIndex?
     private var indexEntries: [HYListIndexEntry<Model.ID>] = []
     private var indexNeedsUpdate = false
@@ -763,6 +767,7 @@ extension HYListView {
             if previous != indexEntries { bar.configure(indexEntries.map(\.title)) }
         }
         guard let indexBar else { return }
+        indexBar.adjustsLineHeightForContent = adjustsLineHeightForContent
         let insets = safeAreaInsets
         let top = max(insets.top, (listHost?.frame.minY ?? 0) + remainingHeaderHeight)
         indexBar.layout(

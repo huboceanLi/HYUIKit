@@ -4,14 +4,23 @@ import UIKit
 private final class DesignTextField: UITextField {
     var minimumHeight: CGFloat = 0 { didSet { invalidateIntrinsicContentSize() } }
 
+    var adjustsLineHeightForContent = true
+
+    private func measuredHeight(_ native: CGFloat) -> CGFloat {
+        let minimum = max(minimumHeight, native)
+        guard adjustsLineHeightForContent, let font else { return minimum }
+        let value = text ?? ""
+        return HYTextLineMetrics.height(for: value.isEmpty ? (placeholder ?? "") : value, font: font, minimum: minimum)
+    }
+
     override var intrinsicContentSize: CGSize {
         let size = super.intrinsicContentSize
-        return CGSize(width: size.width, height: max(minimumHeight, size.height))
+        return CGSize(width: size.width, height: measuredHeight(size.height))
     }
 
     override func sizeThatFits(_ size: CGSize) -> CGSize {
         let result = super.sizeThatFits(size)
-        return CGSize(width: result.width, height: max(minimumHeight, result.height))
+        return CGSize(width: result.width, height: measuredHeight(result.height))
     }
 
     override func didMoveToSuperview() {
@@ -33,8 +42,12 @@ private final class DesignTextField: UITextField {
 @MainActor
 public extension HYDesign {
     /// 按当前快照创建单行输入框。组件提供字体、颜色、清除按钮与最小高度，校验和键盘行为由宿主决定。
-    func input(placeholder: String) -> UITextField {
+    func input(placeholder: String, adjustsLineHeightForContent: Bool = true) -> UITextField {
         let field = DesignTextField()
+        field.adjustsLineHeightForContent = adjustsLineHeightForContent
+        if adjustsLineHeightForContent {
+            field.addAction(UIAction { [weak field] _ in field?.invalidateIntrinsicContentSize() }, for: .editingChanged)
+        }
         field.placeholder = placeholder
         field.clearButtonMode = .whileEditing
         field.font = font(HYFont.f17.regular)
@@ -51,9 +64,13 @@ public extension HYDesign {
 @MainActor
 public enum HYInput {
     /// 使用指定占位文案和设计快照创建输入框。需要页面级样式时传入 `design`。
-    public static func make(placeholder: String, design: HYDesign? = nil, context: HYDesignContext? = nil) -> UITextField {
-        if context == nil, let design { return design.input(placeholder: placeholder) }
-        let field = (context ?? .shared).snapshot.design.input(placeholder: placeholder)
+    public static func make(placeholder: String, design: HYDesign? = nil, context: HYDesignContext? = nil,
+                            adjustsLineHeightForContent: Bool = true) -> UITextField {
+        if context == nil, let design {
+            return design.input(placeholder: placeholder, adjustsLineHeightForContent: adjustsLineHeightForContent)
+        }
+        let field = (context ?? .shared).snapshot.design.input(
+            placeholder: placeholder, adjustsLineHeightForContent: adjustsLineHeightForContent)
         let context = context ?? field.hyDesignSource(tracksHierarchy: false)
         var pending: HYDesignSnapshot?
         func apply(_ field: UITextField, _ value: HYDesignSnapshot) {

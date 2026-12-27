@@ -7,6 +7,12 @@ public final class HYTabBar: UIView {
         case willSelect, didSelect, didReselect, didDoubleTap, didLongPress, didTapAction
     }
 
+    /// 对当前底栏的内置标题和角标生效。
+    public var adjustsLineHeightForContent: Bool {
+        get { configuration.adjustsLineHeightForContent }
+        set { configuration.adjustsLineHeightForContent = newValue }
+    }
+
     public var configuration = HYTabBarConfiguration() {
         didSet {
             invalidateIntrinsicContentSize()

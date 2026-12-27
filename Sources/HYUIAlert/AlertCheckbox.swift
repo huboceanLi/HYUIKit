@@ -5,8 +5,19 @@ import HYUIOverlay
 /// 居中弹窗的可选项。点击整行切换，使用 isSelected 读取状态，用户操作发送 valueChanged。
 @MainActor
 public final class HYAlertCheckbox: UIControl {
+    /// 默认按当前文字的实际笔画增高。关闭后恢复原生行高。
+    public var adjustsLineHeightForContent = true {
+        didSet {
+            guard oldValue != adjustsLineHeightForContent else { return }
+            label.adjustsLineHeightForContent = adjustsLineHeightForContent
+            invalidateIntrinsicContentSize()
+            setNeedsLayout()
+            superview?.setNeedsLayout()
+        }
+    }
+
     private let icon = UIView()
-    private let label: UILabel
+    private let label: HYAdaptiveLabel
     private var lastWidth: CGFloat = 0
     private let check = UIImageView()
     private let ring = UIImageView()

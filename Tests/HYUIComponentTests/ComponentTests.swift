@@ -12,6 +12,95 @@ import XCTest
 
 @MainActor
 final class ComponentTests: XCTestCase {
+    func testMixedLineHeightPreservesOriginalParagraphAndLinks() throws {
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.minimumLineHeight = 20
+        paragraph.maximumLineHeight = 20
+        paragraph.paragraphSpacing = 7
+        let url = try XCTUnwrap(URL(string: "sample://mixed"))
+        let value = NSAttributedString(string: "中文 g សួស្តី العربية 👋", attributes: [
+            .paragraphStyle: paragraph, .link: url, .font: UIFont.systemFont(ofSize: 16)
+        ])
+        let adjusted = value.hyAllowNaturalLineHeight()
+        let style = try XCTUnwrap(adjusted.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle)
+        XCTAssertEqual(style.minimumLineHeight, 20)
+        XCTAssertEqual(style.maximumLineHeight, 0)
+        XCTAssertEqual(style.paragraphSpacing, 7)
+        XCTAssertEqual(adjusted.attribute(.link, at: 0, effectiveRange: nil) as? URL, url)
+        XCTAssertEqual(paragraph.maximumLineHeight, 20)
+        XCTAssertEqual(adjusted.string, value.string)
+        XCTAssertTrue(adjusted.hyAllowNaturalLineHeight() === adjusted)
+    }
+
+    func testAdaptiveLabelRecoversAfterResizeReuseAndOptOut() {
+        let plain = UILabel()
+        let label = HYAdaptiveLabel()
+        let other = HYDesign.current.label("中文", HYFont.f17.regular)
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.minimumLineHeight = 20
+        paragraph.maximumLineHeight = 20
+        let value = NSAttributedString(string: "Good morning\nខ្ញុំស្រឡាញ់ភាសាខ្មែរ • 你好\nمرحبا English", attributes: [
+            .font: UIFont.systemFont(ofSize: 32), .paragraphStyle: paragraph
+        ])
+        for view in [plain, label] {
+            view.numberOfLines = 0
+            view.attributedText = value
+        }
+        let wide = CGSize(width: 520, height: CGFloat.greatestFiniteMagnitude)
+        let narrow = CGSize(width: 130, height: CGFloat.greatestFiniteMagnitude)
+        XCTAssertTrue(label.adjustsLineHeightForContent)
+        let expanded = label.sizeThatFits(wide).height
+        XCTAssertGreaterThan(expanded, plain.sizeThatFits(wide).height)
+        XCTAssertGreaterThan(label.sizeThatFits(narrow).height, expanded)
+        XCTAssertEqual(label.sizeThatFits(wide).height, expanded)
+        label.adjustsLineHeightForContent = false
+        XCTAssertEqual(label.sizeThatFits(wide), plain.sizeThatFits(wide))
+        XCTAssertTrue(other.adjustsLineHeightForContent)
+        label.adjustsLineHeightForContent = true
+        label.text = ""
+        XCTAssertEqual(label.sizeThatFits(wide).height, 0)
+        label.attributedText = value
+        XCTAssertEqual(label.sizeThatFits(wide).height, expanded)
+    }
+
+    func testVisibleSingleLineUsesOnlyTheUntruncatedContent() {
+        let font = UIFont.systemFont(ofSize: 16)
+        XCTAssertEqual(HYTextLineMetrics.height(for: "", font: font, minimum: 20), 20)
+        XCTAssertEqual(HYTextLineMetrics.height(for: "Hello", font: font, minimum: 44), 44)
+        XCTAssertGreaterThan(HYTextLineMetrics.height(for: "ខ្ញុំ g", font: font, minimum: 6), 6)
+        let label = HYAdaptiveLabel()
+        label.font = font
+        label.lineBreakMode = .byTruncatingTail
+        let text = NSMutableAttributedString(string: "English 中文  ", attributes: [.font: font])
+        text.append(NSAttributedString(string: "ខ្ញុំ", attributes: [.font: font.withSize(64)]))
+        label.attributedText = text
+        XCTAssertEqual(label.lineHeight(minimum: 24, width: 50), 24)
+        XCTAssertGreaterThan(label.lineHeight(minimum: 24, width: 600), 24)
+        label.adjustsLineHeightForContent = false
+        XCTAssertEqual(label.lineHeight(minimum: 24, width: 600), 24)
+    }
+
+    func testRichTextTogglePreservesSelectionAndFolding() throws {
+        let rich = HYRichLabel(text: String(repeating: "中文 ខ្ញុំ English 👋\n", count: 8))
+        rich.maximumNumberOfLines = 2
+        rich.isExpandable = true
+        let limit = CGSize(width: 180, height: CGFloat.greatestFiniteMagnitude)
+        let collapsed = rich.sizeThatFits(limit).height
+        rich.isExpanded = true
+        let body = try XCTUnwrap(rich.subviews.compactMap { $0 as? UITextView }.first)
+        let selection = NSRange(location: 0, length: 2)
+        body.selectedRange = selection
+        for enabled in [false, true] {
+            rich.adjustsLineHeightForContent = enabled
+            XCTAssertEqual(body.layoutManager.delegate === HYTextLineLayoutDelegate.shared, enabled)
+            XCTAssertEqual(body.selectedRange, selection)
+            XCTAssertTrue(rich.isExpanded)
+            XCTAssertGreaterThan(rich.sizeThatFits(limit).height, collapsed)
+        }
+        rich.isExpanded = false
+        XCTAssertEqual(rich.sizeThatFits(limit).height, collapsed)
+    }
+
     func testLayoutMirrorsAndClampsWithNonzeroOrigin() {
         var area = HYLayout(
             CGRect(x: 5, y: 10, width: 100, height: 54),

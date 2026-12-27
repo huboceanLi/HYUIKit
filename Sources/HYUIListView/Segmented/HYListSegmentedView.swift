@@ -13,6 +13,16 @@ public final class HYListSegmentedView<
     private let makeList: () -> List
     private var header: ListCollapsingHeader?
     private weak var verticalDriver: List?
+    /// 控制分段标题的测量，每一页的列表仍可单独设置索引行高。
+    public var adjustsLineHeightForContent: Bool {
+        get { bar.adjustsLineHeightForContent }
+        set {
+            guard newValue != bar.adjustsLineHeightForContent else { return }
+            bar.adjustsLineHeightForContent = newValue
+            needsRealignment = true
+            setNeedsLayout()
+        }
+    }
     private let bar = ListSegmentBar(frame: .zero)
     private let pager = ListSegmentPager(frame: .zero)
     private var segments: [Segment] = []

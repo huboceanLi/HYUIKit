@@ -21,8 +21,25 @@ public final class HYInputView: UIView {
     /// 单行按下 Return 时回调。组词或超限时忽略，多行保留换行。
     public var onSubmit: ((String) -> Void)?
 
+    /// 默认按当前文字的实际笔画增高。关闭后恢复原生行高。
+    public var adjustsLineHeightForContent = true {
+        didSet {
+            guard oldValue != adjustsLineHeightForContent else { return }
+            titleLabel.adjustsLineHeightForContent = adjustsLineHeightForContent
+            counter.adjustsLineHeightForContent = adjustsLineHeightForContent
+            display.adjustsLineHeightForContent = adjustsLineHeightForContent
+            helperLabel?.adjustsLineHeightForContent = adjustsLineHeightForContent
+            if let view = editor as? UITextView {
+                HYTextLineLayoutDelegate.configure(view.layoutManager, enabled: adjustsLineHeightForContent)
+            }
+            invalidateIntrinsicContentSize()
+            superview?.setNeedsLayout()
+            setNeedsLayout()
+        }
+    }
+
     private var design: HYDesign
-    private weak var helperLabel: UILabel?
+    private weak var helperLabel: HYAdaptiveLabel?
     private weak var clearIcon: UIImageView?
     private var pendingStyle: HYDesignSnapshot?
     private var placeholderKey: String
@@ -30,9 +47,9 @@ public final class HYInputView: UIView {
     private let style: Style
     private let editor: UIView & UITextInput
     private let events = EditorEvents()
-    private let titleLabel: UILabel
-    private let counter: UILabel
-    private let display: UILabel
+    private let titleLabel: HYAdaptiveLabel
+    private let counter: HYAdaptiveLabel
+    private let display: HYAdaptiveLabel
     private let underline = UIView()
     private var placeholder: String
     private var clearButton: UIButton?
@@ -188,6 +205,7 @@ public final class HYInputView: UIView {
             view.textColor = ink
             view.delegate = events
             view.isScrollEnabled = false
+            HYTextLineLayoutDelegate.configure(view.layoutManager, enabled: adjustsLineHeightForContent)
             view.textContainerInset = .zero
             view.textContainer.lineFragmentPadding = 0
         }
@@ -309,7 +327,12 @@ public final class HYInputView: UIView {
         let rowHeight: CGFloat
         switch style {
         case .singleLine:
-            rowHeight = ceil(max(24, display.font.lineHeight, editor.sizeThatFits(limit).height))
+            let minimum = ceil(max(24, display.font.lineHeight, editor.sizeThatFits(limit).height))
+            let text = state.displayedText.isEmpty ? placeholder : state.displayedText
+            rowHeight = adjustsLineHeightForContent
+                ? HYTextLineMetrics.height(for: text, font: display.font, minimum: minimum,
+                                           width: state.isEditing ? .greatestFiniteMagnitude : editWidth)
+                : minimum
         case .multiline(let minimum):
             let hint = display.isHidden ? 0 : display.sizeThatFits(limit).height
             rowHeight =

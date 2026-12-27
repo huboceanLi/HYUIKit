@@ -143,6 +143,27 @@ final class InputTests: XCTestCase {
     }
 
     @MainActor
+    func testMixedTextSwitchIsLocalAndPreservesSelection() throws {
+        let input = HYInput.multiline(title: "ភាសាខ្មែរ", placeholder: "中文 English")
+        let other = HYInput.multiline(placeholder: "English")
+        let view = try find("HYInput.editor", in: input, as: UITextView.self)
+        let text = "中文 👋\nខ្ញុំស្រឡាញ់ភាសាខ្មែរ g"
+        input.setText(text)
+        view.selectedRange = NSRange(location: 2, length: 0)
+        var changes = 0
+        input.onTextChange = { _ in changes += 1 }
+        XCTAssertTrue(input.adjustsLineHeightForContent)
+        for enabled in [false, true] {
+            input.adjustsLineHeightForContent = enabled
+            XCTAssertEqual(view.layoutManager.delegate === HYTextLineLayoutDelegate.shared, enabled)
+            XCTAssertEqual(input.text, text)
+            XCTAssertEqual(view.selectedRange, NSRange(location: 2, length: 0))
+            XCTAssertTrue(other.adjustsLineHeightForContent)
+        }
+        XCTAssertEqual(changes, 0)
+    }
+
+    @MainActor
     func testMultilinePreservesNewlinesAndGrowsWithContent() throws {
         let input = HYInput.multiline(title: "备注", placeholder: "输入", minimumHeight: 60)
         let view = try find("HYInput.editor", in: input, as: UITextView.self)

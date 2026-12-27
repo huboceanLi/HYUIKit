@@ -29,9 +29,11 @@ public enum HYImageEditor {
     @MainActor
     public static func show(_ image: UIImage, from host: UIViewController, draft: Draft = .init(),
                             maximumPixelSize: Int = 4096, context: HYDesignContext? = nil,
-                            design: HYDesign? = nil, completion: @escaping (Result) -> Void) {
+                            design: HYDesign? = nil, adjustsLineHeightForContent: Bool = true,
+                            completion: @escaping (Result) -> Void) {
         show(image, from: host, draft: draft, maximumPixelSize: maximumPixelSize, context: context,
-             design: design, entry: .overview, completion: completion)
+             design: design, entry: .overview, adjustsLineHeightForContent: adjustsLineHeightForContent,
+             completion: completion)
     }
 
     @_spi(HYMedia) public enum Entry { case overview, crop, paint, adjust }
@@ -39,7 +41,7 @@ public enum HYImageEditor {
     @_spi(HYMedia) @MainActor
     public static func show(_ image: UIImage, from host: UIViewController, draft: Draft,
                             maximumPixelSize: Int, context: HYDesignContext?, design: HYDesign? = nil,
-                            entry: Entry, completion: @escaping (Result) -> Void) {
+                            entry: Entry, adjustsLineHeightForContent: Bool = true, completion: @escaping (Result) -> Void) {
         guard host.viewIfLoaded?.window != nil, host.presentedViewController == nil,
               !host.isMovingFromParent, !host.isBeingDismissed,
               let renderer = EditorRenderer(image: image, limit: maximumPixelSize) else {
@@ -47,7 +49,8 @@ public enum HYImageEditor {
             return
         }
         let source = context ?? design.map { HYDesignContext(design: $0) } ?? host.view.hyDesignSource()
-        let editor = EditorController(renderer: renderer, draft: draft, source: source, entry: entry)
+        let editor = EditorController(renderer: renderer, draft: draft, source: source, entry: entry,
+                                      adjustsLineHeightForContent: adjustsLineHeightForContent)
         let navigation = EditorNavigation(rootViewController: editor)
         navigation.setNavigationBarHidden(true, animated: false)
         navigation.modalTransitionStyle = .crossDissolve

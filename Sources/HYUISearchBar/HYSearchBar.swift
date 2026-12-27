@@ -3,6 +3,15 @@ import UIKit
 
 /// 保留系统搜索框的清除、粘贴和搜索令牌能力，统一处理输入法、取消与防抖。
 public final class HYSearchBar: UIView {
+    /// 默认按当前文字的实际笔画增高。关闭后恢复原生行高。
+    public var adjustsLineHeightForContent = true {
+        didSet {
+            guard oldValue != adjustsLineHeightForContent else { return }
+            invalidateIntrinsicContentSize()
+            setNeedsLayout()
+        }
+    }
+
     /// 可设置 tokens、键盘类型和输入辅助视图。程序赋值请使用 text，便于取消旧的防抖任务。
     public let textField = UISearchTextField()
     /// 文案按当前主题环境本地化；nil 使用默认搜索提示。
@@ -14,6 +23,7 @@ public final class HYSearchBar: UIView {
             cancelPending()
             suspended = false
             textField.text = newValue
+            invalidateIntrinsicContentSize()
             confirmed = newValue
         }
     }
@@ -74,7 +84,6 @@ public final class HYSearchBar: UIView {
             view.spinner.color = design.color(.primary)
             view.cancelButton.titleLabel?.font = design.font(HYFont.size(16).regular)
             view.applyText()
-            view.invalidateIntrinsicContentSize()
             view.setNeedsLayout()
         }
         updateAccessories()
@@ -85,6 +94,7 @@ public final class HYSearchBar: UIView {
     deinit { pending?.cancel() }
 
     private func applyText() {
+        invalidateIntrinsicContentSize()
         let snapshot = source.snapshot
         textField.placeholder = snapshot.text(placeholder ?? "hy.search.placeholder")
         cancelButton.setTitle(snapshot.text("hy.action.cancel"), for: .normal)
@@ -92,6 +102,7 @@ public final class HYSearchBar: UIView {
     }
 
     @objc private func updateAccessories() {
+        invalidateIntrinsicContentSize()
         cancelButton.isHidden =
             !showsCancelButton && !(showsCancelWhileEditing && textField.isEditing)
         if isLoading { spinner.startAnimating() } else { spinner.stopAnimating() }
@@ -99,6 +110,7 @@ public final class HYSearchBar: UIView {
     }
 
     @objc private func inputChanged() {
+        invalidateIntrinsicContentSize()
         if textField.markedTextRange != nil {
             suspended = suspended || pending != nil
             cancelPending()
@@ -156,9 +168,15 @@ public final class HYSearchBar: UIView {
     }
 
     public override var intrinsicContentSize: CGSize {
-        CGSize(
-            width: UIView.noIntrinsicMetric,
-            height: max(44, ceil(textField.font?.lineHeight ?? 0) + 18))
+        var height = max(44, ceil(textField.font?.lineHeight ?? 0) + 18)
+        if adjustsLineHeightForContent, let font = textField.font {
+            let value = text.isEmpty ? (textField.placeholder ?? "") : text
+            height = HYTextLineMetrics.height(for: value, font: font, minimum: height)
+            if !cancelButton.isHidden {
+                height = HYTextLineMetrics.height(for: cancelButton, minimum: height, enabled: true)
+            }
+        }
+        return CGSize(width: UIView.noIntrinsicMetric, height: height)
     }
 
     public override func sizeThatFits(_ size: CGSize) -> CGSize {

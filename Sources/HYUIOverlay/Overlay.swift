@@ -38,11 +38,14 @@ public struct HYAlertOptions {
     public let messageAlignment: NSTextAlignment
     /// 是否允许点击遮罩关闭，默认为关闭此功能。提交中始终忽略遮罩点击。
     public let dismissOnBackdrop: Bool
+    /// 对本次弹层的内置文案生效，内容视图由调用方独立配置。
+    public let adjustsLineHeightForContent: Bool
 
     /// 所有参数均为可选项，只影响本次展示。
     public init(image: UIImage? = nil, attributedMessage: NSAttributedString? = nil,
                 titleAlignment: NSTextAlignment = .center, messageAlignment: NSTextAlignment = .center,
-                dismissOnBackdrop: Bool = false) {
+                dismissOnBackdrop: Bool = false, adjustsLineHeightForContent: Bool = true) {
+        self.adjustsLineHeightForContent = adjustsLineHeightForContent
         self.titleAlignment = titleAlignment
         self.image = image
         self.attributedMessage = attributedMessage.map { NSAttributedString(attributedString: $0) }
@@ -443,6 +446,7 @@ public final class HYOverlayHandle: UIViewController {
         }
         if let heading {
             let label = design.label(heading, bottom ? HYFont.f17.bold : HYFont.size(19).semibold)
+            label.adjustsLineHeightForContent = options.adjustsLineHeightForContent
             headingLabel = label
             label.accessibilityTraits.insert(.header)
             label.textAlignment = options.titleAlignment
@@ -451,12 +455,14 @@ public final class HYOverlayHandle: UIViewController {
         if body != nil || options.attributedMessage != nil {
             let label = design.label(body ?? "", bottom ? HYFont.f15.regular : HYFont.f17.regular,
                                      color: bottom ? .textSecondary : .textPrimary)
+            label.adjustsLineHeightForContent = options.adjustsLineHeightForContent
             bodyLabel = label
             label.textAlignment = options.messageAlignment
             if let attributed = options.attributedMessage { label.attributedText = attributed }
             stack.addSubview(label)
         }
         if let content { stack.addSubview(content) }
+        errorLabel.adjustsLineHeightForContent = options.adjustsLineHeightForContent
         errorLabel.isHidden = true
         errorLabel.textAlignment = .center
         stack.addSubview(errorLabel)
@@ -625,7 +631,8 @@ public final class HYOverlayHandle: UIViewController {
         let minimum =
             bottom ? design.components.sheet.actions.height : design.components.alert.actions.height
         let size = button.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
-        return max(isPicker ? 44 : minimum, ceil(size.height))
+        return HYTextLineMetrics.height(for: button, minimum: max(isPicker ? 44 : minimum, ceil(size.height)),
+                                        enabled: options.adjustsLineHeightForContent)
     }
 
     private func layoutPickerButtons(width: CGFloat) -> CGFloat {

@@ -5,6 +5,21 @@ import XCTest
 
 @MainActor
 final class RowTests: XCTestCase {
+    func testRowSwitchOnlyAffectsBuiltInText() {
+        let row = HYRow(title: "សួស្តី · 你好", subtitle: "English العربية")
+        let custom = HYAdaptiveLabel()
+        let labels = row.subviews.compactMap { $0 as? HYAdaptiveLabel }
+        XCTAssertEqual(labels.count, 2)
+        XCTAssertTrue(labels.allSatisfy { $0.adjustsLineHeightForContent })
+        row.contentView = custom
+        row.adjustsLineHeightForContent = false
+        XCTAssertTrue(custom.adjustsLineHeightForContent)
+        XCTAssertTrue(labels.allSatisfy { !$0.adjustsLineHeightForContent })
+        row.contentView = nil
+        row.adjustsLineHeightForContent = true
+        XCTAssertTrue(labels.allSatisfy { $0.adjustsLineHeightForContent })
+    }
+
     func testCustomSlotsRestoreLatestModelAndSingleActivation() {
         let row = HYRow(title: "A", subtitle: "detail")
         let custom = UILabel()

@@ -31,12 +31,13 @@ final class EditorController: UIViewController, UITextFieldDelegate, UIGestureRe
     private var typing: Bool { !field.isHidden }
 
     init(renderer: EditorRenderer, draft: HYImageEditor.Draft, source: HYDesignContext,
-         entry: HYImageEditor.Entry = .overview) {
+         entry: HYImageEditor.Entry = .overview, adjustsLineHeightForContent: Bool = true) {
         self.renderer = renderer
         self.source = source
         self.entry = entry
         history = EditorHistory(draft.state)
         super.init(nibName: nil, bundle: nil)
+        adjust.adjustsLineHeightForContent = adjustsLineHeightForContent
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
@@ -105,6 +106,9 @@ final class EditorController: UIViewController, UITextFieldDelegate, UIGestureRe
     private func setupPaint() {
         shade.backgroundColor = UIColor.black.withAlphaComponent(0.56)
         field.delegate = self
+        if adjust.adjustsLineHeightForContent {
+            field.addAction(UIAction { [weak self] _ in self?.view.setNeedsLayout() }, for: .editingChanged)
+        }
         field.keyboardAppearance = .dark
         field.returnKeyType = .done
         field.textAlignment = .center
@@ -153,7 +157,9 @@ final class EditorController: UIViewController, UITextFieldDelegate, UIGestureRe
         let height: CGFloat
         switch canvas.mode {
         case .overview: panel = nil; height = 0
-        case .crop: panel = crop; height = 138
+        case .crop:
+            panel = crop
+            height = crop.preferredHeight(adjustsLineHeightForContent: adjust.adjustsLineHeightForContent)
         case .adjust: panel = adjust; height = min(180, max(64, area.height * 0.33))
         case .draw: panel = paint; height = 164
         case .text: panel = paint; height = typing ? 0 : 94
@@ -186,7 +192,12 @@ final class EditorController: UIViewController, UITextFieldDelegate, UIGestureRe
             button.frame = CGRect(x: 2 + CGFloat(rtl ? 2 - i : i) * 44, y: 0, width: 44, height: 44)
         }
         shade.frame = view.bounds
-        field.frame = CGRect(x: frame.minX + 16, y: frame.midY - 32, width: max(0, frame.width - 32), height: 64)
+        var fieldHeight: CGFloat = 64
+        if typing, adjust.adjustsLineHeightForContent, let font = field.font {
+            fieldHeight = HYTextLineMetrics.height(for: field.text ?? "", font: font, minimum: fieldHeight)
+        }
+        field.frame = CGRect(x: frame.minX + 16, y: frame.midY - fieldHeight / 2,
+                             width: max(0, frame.width - 32), height: fieldHeight)
         spinner.center = CGPoint(x: frame.midX, y: frame.midY)
     }
 

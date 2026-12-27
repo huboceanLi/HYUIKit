@@ -9,6 +9,22 @@ final class ToastTests: XCTestCase {
     }
 
     @MainActor
+    func testAdaptiveHeightBelongsToEachRequest() throws {
+        let first = UIView()
+        let other = UIView()
+        defer {
+            HYToast.hide(in: first)
+            HYToast.hide(in: other)
+        }
+        HYToast.show("ខ្ញុំ", in: first, duration: 0, adjustsLineHeightForContent: false)
+        HYToast.show("ខ្ញុំ", in: other, duration: 0)
+        let firstCard = try XCTUnwrap(cards(in: first).first)
+        let otherCard = try XCTUnwrap(cards(in: other).first)
+        XCTAssertFalse(try XCTUnwrap(firstCard.subviews.compactMap { $0 as? HYAdaptiveLabel }.first).adjustsLineHeightForContent)
+        XCTAssertTrue(try XCTUnwrap(otherCard.subviews.compactMap { $0 as? HYAdaptiveLabel }.first).adjustsLineHeightForContent)
+    }
+
+    @MainActor
     func testContextUpdatesVisibleCardInPlace() throws {
         let context = HYDesignContext()
         let host = UIView()

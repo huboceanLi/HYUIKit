@@ -13,15 +13,18 @@ import UIKit
         public var timeout: TimeInterval?
         /// 为 true 时在当前容器中拦截触摸，其他窗口不受影响。
         public var blocksInteraction: Bool
+        /// 提示文字随当前任务分别设置，不影响同一窗口里的其他任务。
+        public var adjustsLineHeightForContent: Bool
 
         public init(
             delay: TimeInterval = 0, minimumDuration: TimeInterval = 0,
-            timeout: TimeInterval? = 30, blocksInteraction: Bool = true
+            timeout: TimeInterval? = 30, blocksInteraction: Bool = true, adjustsLineHeightForContent: Bool = true
         ) {
             self.delay = delay
             self.minimumDuration = minimumDuration
             self.timeout = timeout
             self.blocksInteraction = blocksInteraction
+            self.adjustsLineHeightForContent = adjustsLineHeightForContent
         }
     }
 
@@ -115,7 +118,7 @@ import UIKit
 private final class HUDSurface: UIView {
     var handles: [HYHUD] = []
     private let card = UIView()
-    private let label = UILabel()
+    private let label = HYAdaptiveLabel()
     private let spinner = UIActivityIndicatorView(style: .large)
     private weak var indicator: UIView?
 
@@ -160,6 +163,7 @@ private final class HUDSurface: UIView {
         }
         accessibilityViewIsModal = isUserInteractionEnabled
         backgroundColor = isUserInteractionEnabled ? UIColor.black.withAlphaComponent(0.14) : .clear
+        label.adjustsLineHeightForContent = current.configuration.adjustsLineHeightForContent
         let next = current.content ?? spinner
         if indicator !== next || next.superview !== card {
             if indicator?.superview === card { indicator?.removeFromSuperview() }

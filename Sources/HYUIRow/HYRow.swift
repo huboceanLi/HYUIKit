@@ -75,8 +75,18 @@ public final class HYRow: UIControl {
         didSet { if oldValue != minimumHeight { invalidateContentSize() } }
     }
 
-    private let heading = UILabel()
-    private let detail = UILabel()
+    /// 默认按当前文字的实际笔画增高。关闭后恢复原生行高。
+    public var adjustsLineHeightForContent = true {
+        didSet {
+            guard oldValue != adjustsLineHeightForContent else { return }
+            heading.adjustsLineHeightForContent = adjustsLineHeightForContent
+            detail.adjustsLineHeightForContent = adjustsLineHeightForContent
+            invalidateContentSize()
+        }
+    }
+
+    private let heading = HYAdaptiveLabel()
+    private let detail = HYAdaptiveLabel()
     private let arrow = UIImageView(image: UIImage(systemName: "chevron.forward"))
     private let separator = UIView()
     private let highlight = UIView()

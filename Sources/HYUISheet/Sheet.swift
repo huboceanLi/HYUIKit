@@ -53,10 +53,11 @@ public enum HYSheet {
     @discardableResult
     public static func actions(from host: UIViewController, design: HYDesign? = nil, context: HYDesignContext? = nil,
                                title: String? = nil, message: String? = nil, content: UIView? = nil,
-                               dismissOnBackdrop: Bool = true, actions: [HYAction],
+                               dismissOnBackdrop: Bool = true, adjustsLineHeightForContent: Bool = true, actions: [HYAction],
                                onClose: ((HYOverlayHandle.Reason) -> Void)? = nil) -> HYOverlayHandle? {
         HYOverlayHandle.presentCard(from: host, design: design, context: context, bottom: true, title: title,
-                                    message: message, content: content, layout: .vertical, actions: actions,
+                                    message: message, content: content, layout: .vertical,
+                                    options: .init(adjustsLineHeightForContent: adjustsLineHeightForContent), actions: actions,
                                     bottomLayout: .actions(dismissOnBackdrop: dismissOnBackdrop), onClose: onClose)
     }
 
@@ -80,6 +81,7 @@ public enum HYSheet {
     @discardableResult
     public static func picker(from host: UIViewController, design: HYDesign? = nil, context: HYDesignContext? = nil,
                               title: String? = nil, content: UIView, cancelTitle: String, confirmTitle: String,
+                              adjustsLineHeightForContent: Bool = true,
                               submit: @escaping @MainActor () async -> String?,
                               onClose: ((HYOverlayHandle.Reason) -> Void)? = nil) -> HYOverlayHandle? {
         let items = [
@@ -87,7 +89,8 @@ public enum HYSheet {
             HYAction(cancelTitle, role: .cancel)
         ]
         return HYOverlayHandle.presentCard(from: host, design: design, context: context, bottom: true, title: title,
-                                           message: nil, content: content, layout: .vertical, actions: items,
+                                           message: nil, content: content, layout: .vertical,
+                                           options: .init(adjustsLineHeightForContent: adjustsLineHeightForContent), actions: items,
                                            bottomLayout: .picker, onClose: onClose)
     }
 

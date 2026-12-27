@@ -1,3 +1,4 @@
+import HYUIDesign
 import UIKit
 
 /// 单条提示独立持有视图和计时。隐藏等待时暂停倒计时，重新排版不重新播报。
@@ -7,7 +8,7 @@ final class ToastCard: UIView {
     var onDismiss: (() -> Void)?
     private let blur = UIVisualEffectView()
     private let tint = UIView()
-    private let message: UILabel
+    private let message: HYAdaptiveLabel
     private let icon: UIView?
     private let button: UIButton?
     private var remaining: TimeInterval
@@ -26,6 +27,7 @@ final class ToastCard: UIView {
         icon = request.icon.map { ToastIcon.make($0) }
         button = request.action?.title.isEmpty == false ? UIButton(type: .system) : nil
         super.init(frame: .zero)
+        message.adjustsLineHeightForContent = request.adjustsLineHeightForContent
         isHidden = true
         clipsToBounds = true
         layer.cornerRadius = design.components.toast.cornerRadius
@@ -126,11 +128,15 @@ final class ToastCard: UIView {
         if stacked, let button, let title = button.currentTitle, let font = button.titleLabel?.font {
             let rect = (title as NSString).boundingRect(with: CGSize(width: inner, height: .greatestFiniteMagnitude),
                 options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: [.font: font], context: nil)
-            actionHeight = max(44, ceil(rect.height) + 8)
+            actionHeight = HYTextLineMetrics.height(for: button, minimum: max(44, ceil(rect.height) + 8),
+                                                  enabled: request.adjustsLineHeightForContent)
         } else {
             actionHeight = 0
         }
-        let height = max(ToastLayout.iconSize, textHeight) + 2 * ToastLayout.padding + actionHeight
+        var height = max(ToastLayout.iconSize, textHeight) + 2 * ToastLayout.padding + actionHeight
+        if !stacked, let button {
+            height = HYTextLineMetrics.height(for: button, minimum: height, enabled: request.adjustsLineHeightForContent)
+        }
         guard layout else { return height }
         // 极矮区域限制按钮行数，同时为提示正文预留至少一行。
         let minimumTextHeight = min(ceil(message.font.lineHeight), max(0, bounds.height - 44))

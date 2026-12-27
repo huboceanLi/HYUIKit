@@ -47,6 +47,14 @@ public final class HYPager<ID: Hashable>: UIViewController {
     private let strip = UIScrollView()
     private let pagesView = HorizontalPages()
     private let underline = UIView()
+    /// 默认按当前文字的实际笔画增高。关闭后恢复原生行高。
+    public var adjustsLineHeightForContent = true {
+        didSet {
+            guard oldValue != adjustsLineHeightForContent else { return }
+            viewIfLoaded?.setNeedsLayout()
+        }
+    }
+
     private var buttons: [UIButton] = []
     private var pages: [HYPage<ID>] = []
     private var indices: [ID: Int] = [:]
@@ -231,7 +239,11 @@ public final class HYPager<ID: Hashable>: UIViewController {
         pagesView.isHidden = false
         let rightToLeft = view.effectiveUserInterfaceLayoutDirection == .rightToLeft
         if titlesDirty { styleTitles() }
-        let height = min(area.height, max(44, ceil(titleFont.lineHeight) + 16))
+        let minimum = max(44, ceil(titleFont.lineHeight) + 16)
+        let titleHeight = buttons.reduce(minimum) { height, button in
+            max(height, HYTextLineMetrics.height(for: button, minimum: minimum, enabled: adjustsLineHeightForContent))
+        }
+        let height = min(area.height, titleHeight)
         let barFrame = CGRect(x: area.minX, y: area.minY, width: area.width, height: height)
         let body = CGRect(
             x: area.minX, y: barFrame.maxY, width: area.width, height: area.height - height)

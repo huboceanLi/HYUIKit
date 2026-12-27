@@ -10,6 +10,9 @@ public enum HYMediaPicker {
         /// 恢复上次选择。打开后按原顺序过滤已删除、不可访问、非图片和重复项。
         public let selectedIdentifiers: [String]
 
+        /// 作用于授权、空状态和选择操作文案。
+        public var adjustsLineHeightForContent = true
+
         public init(maximumCount: Int = 9, selectedIdentifiers: [String] = []) {
             self.maximumCount = max(1, maximumCount)
             self.selectedIdentifiers = selectedIdentifiers

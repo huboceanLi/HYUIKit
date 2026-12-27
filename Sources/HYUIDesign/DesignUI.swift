@@ -148,8 +148,8 @@ public extension HYDesign {
     }
 
     /// 生成可换行的标签。调用者传入本地化后的文本，固定字号标签不会跟随系统缩放。
-    func label(_ text: String, _ spec: HYFont.Spec, color key: HYColor = .textPrimary) -> UILabel {
-        let label = UILabel()
+    func label(_ text: String, _ spec: HYFont.Spec, color key: HYColor = .textPrimary) -> HYAdaptiveLabel {
+        let label = HYAdaptiveLabel()
         label.text = text
         label.numberOfLines = 0
         label.font = font(spec)

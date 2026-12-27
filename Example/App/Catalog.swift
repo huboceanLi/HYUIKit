@@ -14,6 +14,7 @@ final class Catalog: GalleryPage {
         section(
             "组合示例",
             [
+                link(MixedTextGallery.self, "多语言混排", "逐行高度、组合音标与输入预览", "textformat.size"),
                 link("组件组合与样式", "搜索、富文本、图片、菜单、进度与分页", "rectangle.3.group") {
                     ComponentShowcase(settings: $0)
                 },

@@ -258,3 +258,128 @@ private final class TaskGallery: GalleryPage {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { next.dismiss() }
     }
 }
+
+
+/// 调节预览宽度和字体时保留输入、选择与键盘状态。
+final class MixedTextGallery: GalleryPage {
+    override var updatesInPlace: Bool { true }
+    private let preview = MixedTextPreview()
+    private let fontControl = UISegmentedControl(items: ["16 pt", "22 pt", "30 pt"])
+    private let widthControl = UISegmentedControl(items: ["", ""])
+    private let editor = HYInput.multiline(placeholder: "输入不同语言的文字", minimumHeight: 64)
+    private let row = HYRow(title: "សួស្តី · 你好 · Hello 👋", subtitle: "ភ្នំពេញ • Bangkok • กรุงเทพฯ • القاهرة")
+    private let sample = """
+        今天见！Good morning, Peggy.
+        បញ្ជូនសារ · សួស្តីអ្នកទាំងអស់គ្នា
+        高棉语 ខ្ញុំស្រឡាញ់ភាសាខ្មែរ 与 English 混排。
+        ภาษาไทย น้ำใจ • مَرْحَبًا بالعالَم • Việt Nam 🇻🇳
+        """
+    private var enabled = true
+
+    override func render() {
+        let source = view.hyDesignSource()
+        let adaptive = GallerySwitchRow(label: source.label("按内容调整行高", HYFont.f17.regular))
+        adaptive.toggle.isOn = enabled
+        adaptive.toggle.accessibilityIdentifier = "mixedText.enabled"
+        adaptive.toggle.addAction(UIAction { [weak self, weak adaptive] _ in
+            guard let self, let adaptive else { return }
+            enabled = adaptive.toggle.isOn
+            preview.label.adjustsLineHeightForContent = enabled
+            preview.rich.adjustsLineHeightForContent = enabled
+            editor.adjustsLineHeightForContent = enabled
+            row.adjustsLineHeightForContent = enabled
+            preview.invalidateContent()
+        }, for: .valueChanged)
+        fontControl.selectedSegmentIndex = 0
+        widthControl.selectedSegmentIndex = 0
+        fontControl.accessibilityIdentifier = "mixedText.font"
+        widthControl.accessibilityIdentifier = "mixedText.width"
+        for control in [fontControl, widthControl] {
+            control.addAction(UIAction { [weak self] _ in self?.updatePreview() }, for: .valueChanged)
+        }
+        editor.setText(sample)
+        editor.onTextChange = { [weak self] _ in self?.updatePreview() }
+        editor.onStateChange = { [weak self] _ in self?.column.invalidateContent() }
+        preview.rich.onExpansionChange = { [weak self] _ in self?.preview.invalidateContent() }
+        section("预览设置", [adaptive, fontControl, widthControl,
+            hint("原行高为 20 pt。切换开关，对比普通标签和可展开富文本。")])
+        column.addSubview(preview)
+        section("编辑混排文本", [editor, row])
+        let toast = HYButton("预览提示") { [weak self] in
+            guard let self else { return }
+            view.endEditing(true)
+            HYToast.show(editor.text.isEmpty ? sample : editor.text, in: view,
+                         adjustsLineHeightForContent: enabled)
+        }
+        column.addSubview(toast)
+        source.bind(self, key: "mixedText") { page, snapshot, _ in
+            page.nav.configure(title: snapshot.text("多语言混排"), scroll: .fixed)
+            adaptive.toggle.accessibilityLabel = snapshot.text("按内容调整行高")
+            adaptive.toggle.onTintColor = snapshot.design.color(.primary)
+            page.fontControl.applyGalleryStyle(snapshot, titles: ["16 pt", "22 pt", "30 pt"])
+            page.widthControl.applyGalleryStyle(snapshot, titles: ["可用宽度", "窄栏"])
+            page.preview.backgroundColor = snapshot.design.color(.background)
+            page.preview.layer.cornerRadius = snapshot.design.metrics.radius
+            page.updatePreview()
+        }
+    }
+
+    private func updatePreview() {
+        let sizes: [CGFloat] = [16, 22, 30]
+        let font = design.font(HYFont.size(sizes[max(0, fontControl.selectedSegmentIndex)]).regular)
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.minimumLineHeight = 20
+        paragraph.maximumLineHeight = 20
+        let value = NSAttributedString(string: editor.text, attributes: [
+            .font: font, .foregroundColor: design.color(.textPrimary), .paragraphStyle: paragraph
+        ])
+        preview.narrow = widthControl.selectedSegmentIndex == 1
+        preview.label.font = font
+        preview.label.attributedText = value
+        if !preview.rich.attributedText.isEqual(to: value) { preview.rich.attributedText = value }
+        preview.invalidateContent()
+    }
+}
+
+/// 两种渲染路径使用同一份富文本和同一列宽，便于检查换行位置和末行留白。
+private final class MixedTextPreview: UIView {
+    let label = HYAdaptiveLabel()
+    let rich = HYRichLabel()
+    var narrow = false
+    private let content = GalleryColumn(spacing: 10)
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        label.numberOfLines = 0
+        label.accessibilityIdentifier = "mixedText.label"
+        rich.maximumNumberOfLines = 3
+        rich.isExpandable = true
+        rich.accessibilityIdentifier = "mixedText.rich"
+        addSubview(content)
+        for (key, child) in [("HYAdaptiveLabel", label as UIView), ("HYRichLabel", rich as UIView)] {
+            let title = hyDesignSource().label(key, HYFont.f13.semibold, color: .textSecondary)
+            title.accessibilityTraits.insert(.header)
+            content.addSubview(title)
+            content.addSubview(child)
+        }
+    }
+
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+    func invalidateContent() { content.invalidateContent() }
+
+    private func columnWidth(_ width: CGFloat) -> CGFloat {
+        min(max(0, width - 32), narrow ? 220 : width)
+    }
+
+    override func sizeThatFits(_ size: CGSize) -> CGSize {
+        let height = GalleryLayout.height(of: content, width: columnWidth(size.width))
+        return CGSize(width: size.width, height: height + 32)
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let width = columnWidth(bounds.width)
+        content.frame = CGRect(x: (bounds.width - width) / 2, y: 16, width: width, height: max(0, bounds.height - 32))
+    }
+}

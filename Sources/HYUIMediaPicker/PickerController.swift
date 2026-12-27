@@ -23,7 +23,8 @@ final class PickerController: UIViewController, PHPhotoLibraryChangeObserver {
     private let albums = UIButton(type: .system)
     private let manage = UIButton(type: .system)
     private let review = UIButton(type: .system)
-    private let status = UILabel()
+    private let status = HYAdaptiveLabel()
+    var adjustsLineHeightForContent: Bool { status.adjustsLineHeightForContent }
     private let empty = UIView()
     private let spinner = UIActivityIndicatorView(style: .medium)
     private let settings = UIButton(type: .system)
@@ -37,6 +38,7 @@ final class PickerController: UIViewController, PHPhotoLibraryChangeObserver {
         selection = PickerSelection(limit: configuration.maximumCount)
         initialIDs = configuration.selectedIdentifiers
         super.init(nibName: nil, bundle: nil)
+        status.adjustsLineHeightForContent = configuration.adjustsLineHeightForContent
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
@@ -109,14 +111,19 @@ final class PickerController: UIViewController, PHPhotoLibraryChangeObserver {
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         let area = HYViewport.resolve(in: view).frame
-        let top = manage.isHidden ? 0 : max(44, manage.intrinsicContentSize.height)
-        let bottom = review.isHidden ? 0 : max(44, review.intrinsicContentSize.height)
+        func actionHeight(_ button: UIButton) -> CGFloat {
+            guard !button.isHidden else { return 0 }
+            return HYTextLineMetrics.height(for: button, minimum: max(44, button.intrinsicContentSize.height),
+                                            enabled: status.adjustsLineHeightForContent)
+        }
+        let top = actionHeight(manage)
+        let bottom = actionHeight(review)
         manage.frame = CGRect(x: area.minX, y: area.minY, width: area.width, height: top)
         review.frame = CGRect(x: area.minX, y: area.maxY - bottom, width: area.width, height: bottom)
         grid.frame = CGRect(x: area.minX, y: area.minY + top, width: area.width, height: max(0, area.height - top - bottom))
         let width = max(0, area.width - 32)
         let indicator: CGFloat = spinner.isAnimating ? 32 : 0
-        let action = settings.isHidden ? 0 : max(44, settings.intrinsicContentSize.height)
+        let action = actionHeight(settings)
         let label = min(max(0, grid.frame.height - indicator - action),
                         ceil(status.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height))
         let height = label + indicator + action

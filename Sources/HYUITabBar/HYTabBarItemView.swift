@@ -1,3 +1,4 @@
+import HYUIDesign
 import UIKit
 import HYUIBadge
 import Lottie
@@ -6,7 +7,7 @@ import Lottie
 @MainActor
 final class HYTabBarItemFace: UIView {
     let icon = UIImageView()
-    let caption = UILabel()
+    let caption = HYAdaptiveLabel()
     let animation: LottieAnimationView?
     private let content: HYTabBarContent?
     private var animationColor: UIColor?
@@ -78,7 +79,9 @@ final class HYTabBarItemFace: UIView {
         let hasIcon = content != nil || animation != nil || icon.image != nil
         let hidden = hasIcon && traitCollection.verticalSizeClass == .compact
         let hasTitle = content == nil && !hidden && caption.text?.isEmpty == false
-        let titleHeight = hasTitle ? min(ceil(caption.font.lineHeight), bounds.height * (hasIcon ? 0.48 : 1)) : 0
+        let measured = hasTitle ? caption.lineHeight(
+            minimum: ceil(caption.font.lineHeight), width: max(0, bounds.width - 4)) : 0
+        let titleHeight = min(measured, bounds.height * (hasIcon ? 0.48 : 1))
         let space = hasTitle && hasIcon ? min(bounds.height / 4, gap) : 0
         let size = CGSize(width: min(bounds.width, max(0, iconSize.width)),
                           height: hasIcon ? min(bounds.height - titleHeight - space, max(0, iconSize.height)) : 0)
@@ -108,7 +111,7 @@ final class HYTabBarItemView: UIControl {
     private let sharedContent: HYTabBarContent?
     private let customBadge: HYTabBarContent?
     private let badge: HYBadgeView
-    private let textBadge = UILabel()
+    private let textBadge = HYAdaptiveLabel()
     private var textBadgeSize = CGSize.zero
     private var offset = UIOffset.zero
     var onTap: (() -> Void)?
@@ -165,6 +168,10 @@ final class HYTabBarItemView: UIControl {
 
     func update(_ item: HYTabBarItem, selected: Bool, configuration: HYTabBarConfiguration,
                 snapshot: HYDesignSnapshot, animate: Bool) {
+        normal.caption.adjustsLineHeightForContent = configuration.adjustsLineHeightForContent
+        highlightedFace.caption.adjustsLineHeightForContent = configuration.adjustsLineHeightForContent
+        badge.adjustsLineHeightForContent = configuration.adjustsLineHeightForContent
+        textBadge.adjustsLineHeightForContent = configuration.adjustsLineHeightForContent
         let changed = isSelected != selected
         isSelected = selected
         isEnabled = item.isEnabled
@@ -234,7 +241,8 @@ final class HYTabBarItemView: UIControl {
         textBadge.text = text
         textBadge.backgroundColor = appearance.backgroundColor ?? design.color(.destructive)
         textBadge.textColor = appearance.textColor ?? design.color(.onPrimary)
-        let h = text == nil ? max(1, appearance.dotSize) : max(16, ceil(textBadge.font.lineHeight) + 2)
+        let h = text == nil ? max(1, appearance.dotSize)
+            : textBadge.lineHeight(minimum: max(16, ceil(textBadge.font.lineHeight) + 2), width: .greatestFiniteMagnitude)
         textBadgeSize = CGSize(width: text == nil ? h : max(h, textBadge.intrinsicContentSize.width + 8), height: h)
     }
 

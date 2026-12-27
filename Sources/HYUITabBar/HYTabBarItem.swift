@@ -28,6 +28,8 @@ public struct HYTabBarBadgeStyle {
 
 /// 悬浮底栏配置。宿主可在运行时修改，项目和页面实例保持不变。
 public struct HYTabBarConfiguration {
+    /// 标题和文字角标共用开关。自定义视图仍由宿主控制。
+    public var adjustsLineHeightForContent = true
     /// 胶囊高度，不含上方渐变延伸与底部留白。紧凑横屏使用 48 点。
     public var height: CGFloat = 62
     /// 原生玻璃的染色或旧系统的半透明面板色。留空时跟随浅深色外观。

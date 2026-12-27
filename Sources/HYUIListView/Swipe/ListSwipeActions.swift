@@ -2,6 +2,8 @@ import UIKit
 
 /// 侧滑后显示的单个操作。默认以系统按钮展示，调用方也可替换整个按钮内容。
 public struct HYListSwipeAction {
+    /// 仅控制默认图文按钮在行高不足时是否给文字腾出空间。
+    public var adjustsLineHeightForContent = true
     let title: String
     let image: UIImage?
     let backgroundColor: UIColor

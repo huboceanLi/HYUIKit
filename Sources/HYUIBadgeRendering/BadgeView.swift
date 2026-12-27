@@ -31,6 +31,15 @@ public final class HYBadgeView: UIView {
         set { setBadge(newValue, animated: true) }
     }
 
+    /// 默认按当前文字的实际笔画增高。关闭后恢复原生行高。
+    public var adjustsLineHeightForContent = true {
+        didSet {
+            guard oldValue != adjustsLineHeightForContent else { return }
+            bubble?.adjustsLineHeightForContent = adjustsLineHeightForContent
+            resize()
+        }
+    }
+
     private var value: Badge = .none
     private var bubble: BadgeBubble?
     private var design: HYDesign
@@ -95,6 +104,7 @@ public final class HYBadgeView: UIView {
             bubble?.removeFromSuperview()
             let next = BadgeBubble(design: design)
             addSubview(next)
+            next.adjustsLineHeightForContent = adjustsLineHeightForContent
             bubble = next
         }
         bubble?.display(badge.text, animated: animate)

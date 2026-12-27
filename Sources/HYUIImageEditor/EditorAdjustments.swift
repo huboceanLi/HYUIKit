@@ -17,7 +17,7 @@ enum AdjustmentTab: Int, CaseIterable {
 /// 数值从零点向两侧延伸，细轨道保留整行可拖动区域。
 private final class AdjustmentRow: UIView {
     let slider = UISlider()
-    let title = UILabel()
+    let title = HYAdaptiveLabel()
     let number = UILabel()
     let key: EditorToolKey
     private let track = UIView()
@@ -82,24 +82,31 @@ private final class AdjustmentRow: UIView {
         setNeedsLayout()
     }
 
+    func titleHeight(width: CGFloat) -> CGFloat {
+        title.lineHeight(minimum: 22, width: max(0, width - 116))
+    }
+
     override func layoutSubviews() {
         super.layoutSubviews()
         let width = max(0, bounds.width - 56)
-        title.frame = CGRect(x: 58, y: 0, width: max(0, bounds.width - 116), height: 22)
-        number.frame = CGRect(x: bounds.width - 85, y: 0, width: 57, height: 22)
-        slider.frame = CGRect(x: 28, y: 10, width: width, height: 44)
+        let height = titleHeight(width: bounds.width)
+        let offset = height - 22
+        title.frame = CGRect(x: 58, y: 0, width: max(0, bounds.width - 116), height: height)
+        number.frame = CGRect(x: bounds.width - 85, y: 0, width: 57, height: height)
+        slider.frame = CGRect(x: 28, y: 10 + offset, width: width, height: 44)
         let line = slider.trackRect(forBounds: slider.bounds)
         func x(_ value: Float) -> CGFloat {
             slider.frame.minX + slider.thumbRect(forBounds: slider.bounds, trackRect: line, value: value).midX
         }
         let start = x(0), end = x(slider.value)
-        track.frame = CGRect(x: x(slider.minimumValue), y: 31, width: max(0, x(slider.maximumValue) - x(slider.minimumValue)), height: 2)
-        fill.frame = CGRect(x: min(start, end), y: 31, width: abs(start - end), height: 2)
-        zero.frame = CGRect(x: start - 1, y: 28, width: 2, height: 8)
+        track.frame = CGRect(x: x(slider.minimumValue), y: 31 + offset, width: max(0, x(slider.maximumValue) - x(slider.minimumValue)), height: 2)
+        fill.frame = CGRect(x: min(start, end), y: 31 + offset, width: abs(start - end), height: 2)
+        zero.frame = CGRect(x: start - 1, y: 28 + offset, width: 2, height: 8)
     }
 }
 
 final class EditorAdjustments: UIScrollView {
+    var adjustsLineHeightForContent = true
     private var rows: [AdjustmentRow] = []
     var changed: ((EditorToolKey, Float, Bool) -> Void)?
 
@@ -108,6 +115,7 @@ final class EditorAdjustments: UIScrollView {
             rows.forEach { $0.removeFromSuperview() }
             rows = tab.tools.map { key in
                 let row = AdjustmentRow(key)
+                row.title.adjustsLineHeightForContent = adjustsLineHeightForContent
                 row.changed = { [weak self] key, value, end in self?.changed?(key, value, end) }
                 addSubview(row)
                 return row
@@ -123,10 +131,14 @@ final class EditorAdjustments: UIScrollView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        let height = CGFloat(rows.count) * 56
+        // 只移动超高标题下方的滑轨，保留原有的触摸范围和行间距。
+        let heights = rows.map { $0.titleHeight(width: bounds.width) + 34 }
+        let height = heights.reduce(0, +)
         let top = max(6, (bounds.height - height) / 2)
-        for (i, row) in rows.enumerated() {
-            row.frame = CGRect(x: 0, y: top + CGFloat(i) * 56, width: bounds.width, height: 54)
+        var y = top
+        for (row, step) in zip(rows, heights) {
+            row.frame = CGRect(x: 0, y: y, width: bounds.width, height: step - 2)
+            y += step
         }
         contentSize = CGSize(width: bounds.width, height: height + top * 2)
     }

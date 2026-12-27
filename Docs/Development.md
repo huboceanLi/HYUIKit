@@ -56,6 +56,25 @@ Podfile、Podfile.lock、工作区、工程及共享 Scheme 纳入版本管理�
 2. 用同一实例检查 iPhone 横竖屏、iPad 分屏后恢复、Mac Catalyst 连续缩放。结合大字号、长文本和 RTL 检查遮挡、裁切、触控区域及键盘焦点。
 3. 记录静态检查和实际运行各自的结果。未明确要求构建时，不运行需要编译的验证。
 
+## 多语言混排
+
+在 HYGallery 的「组合示例 → 多语言混排」中，可以编辑中文、英语、高棉语、泰语和阿拉伯语混排的内容，切换预览字号、栏宽和行高开关。示例给普通标签和富文本传入同一份固定行高 20 pt 的原文。
+
+内置文案默认开启 `adjustsLineHeightForContent`。排版按内容判断，不依赖当前语言。多行文字保留原来的最小行高，允许需要更多空间的行单独增高。单行标签优先利用现有留白。不会改写调用方的富文本或替换字体。原生按钮和输入框沿用系统绘制，组件为文字预留高度。列表索引和分段标题在独立模块内使用 UIKit 字形尺寸。
+
+```swift
+let label = design.label(title, HYFont.f17.regular)
+label.adjustsLineHeightForContent = false
+
+let input = HYInput.multiline(placeholder: placeholder)
+input.adjustsLineHeightForContent = false
+HYToast.show(message, in: host, adjustsLineHeightForContent: false)
+```
+
+- 普通标签、富文本、表单、信息行、空状态、按钮、搜索、分页、底栏和角标在实例上切换。原生单行输入框由 `HYInput.make` 的同名参数控制。
+- 弹窗通过 `HYAlertOptions`，HUD、媒体选择和底栏通过各自的配置传值。Sheet 操作列表、选择器和独立图片编辑器在展示时传值。开关只影响内置文案，宿主提供的自定义内容单独设置。
+- Frame 宿主在宽度、文本或开关变化后按实际宽度调用 `sizeThatFits` 并更新外框。约束宿主提供水平宽度并允许固有高度生效。固定外框高度和系统控件自带的行数限制仍然有效。
+
 ## 轻量检查
 
 在仓库根目录执行。需要 macOS、可用的 iOS 和 Mac Catalyst SDK、Swift 6 工具链、CocoaPods 及 Python 3。
@@ -72,6 +91,9 @@ git diff --check
 在 HYGallery 工作区选择模拟器，按 `⌘U` 运行 [DesignContext](../Tests/HYDesignTests/DesignContextTests.swift)、[Design](../Tests/HYDesignTests/DesignTests.swift)、[Badge](../Tests/HYUIBadgeTests/BadgeTests.swift)、[Button](../Tests/HYUIButtonTests/ButtonTests.swift)、[Input](../Tests/HYUIInputTests/InputTests.swift)、[Navigation](../Tests/HYUINavigationTests/NavigationTests.swift)、[Keyboard](../Tests/HYUIKeyboardTests/KeyboardTests.swift)、[Alert](../Tests/HYUIAlertTests/AlertTests.swift)、[Sheet](../Tests/HYUISheetTests/SheetTests.swift)、[ListView](../Tests/HYUIListViewTests)、[ImageEditor](../Tests/HYUIImageEditorTests/ImageEditorTests.swift)、[MediaPicker](../Tests/HYUIMediaPickerTests/MediaPickerTests.swift) 和 [Toast](../Tests/HYUIToastTests/ToastTests.swift) 单元测试。新增[通用组件](Components.md)的测试见 [基础交互与图片请求](../Tests/HYUIComponentTests)、[通用行](../Tests/HYUIRowTests)、[状态视图](../Tests/HYUIStateViewTests)、[分页](../Tests/HYUIPagerTests)和[异构列表](../Tests/HYUIListViewTests/MixedListTests.swift)。界面交互按下表验证。
 
 ## 界面回归场景
+
+- 在「组合示例 → 多语言混排」选择窄栏和 22 pt，观察高棉语下方笔画、泰语上标与下一行的距离。展开、收起富文本时，末行与操作按钮应分开。
+- 在多行输入框中追加或删除内容，切换行高适配后再恢复。预览应实时更新，切换时保留输入内容。清空后应收回额外高度。切换回宽栏后，检查普通标签和富文本的换行及高度。
 
 | 操作 | 预期 |
 |---|---|

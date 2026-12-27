@@ -85,6 +85,7 @@ if ! awk '
       next
     }
     if (module == "TransitionKit" && FILENAME == "Sources/HYUIKit/Subspecs/ExportTransitionKit.swift") next
+    if (module == "CoreText" && FILENAME == "Sources/HYUIDesign/TextLineLayout.swift") next
     if (module == "HYSwiftSignalKit" && FILENAME ~ /^Sources\/HYUIDesign\//) next
     if (FILENAME ~ /^Sources\/HYUIImageEditor\// && module == "CoreImage") next
     if (FILENAME ~ /^Sources\/HYUIMediaPicker\// && module ~ /^(Photos|PhotosUI|UIKit\.UIGestureRecognizerSubclass)$/) next

@@ -225,7 +225,7 @@ public final class HYDesignContext {
     }
 
     /// 常规标签按差异更新，固定字号继续忽略系统和应用内缩放。
-    public func label(_ key: String, _ spec: HYFont.Spec, color: HYColor = .textPrimary) -> UILabel {
+    public func label(_ key: String, _ spec: HYFont.Spec, color: HYColor = .textPrimary) -> HYAdaptiveLabel {
         let label = snapshot.design.label(snapshot.text(key), spec, color: color)
         bind(label, key: "HYDesign.label") { label, value, changes in
             if !key.isEmpty, changes.contains(.language) { label.text = value.text(key) }

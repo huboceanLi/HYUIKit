@@ -101,6 +101,11 @@ private final class RotationDial: UIControl {
 }
 
 final class EditorCropPanel: UIView {
+    /// 角度按钮和刻度盘的大小不随重置文案变化。
+    func preferredHeight(adjustsLineHeightForContent: Bool) -> CGFloat {
+        50 + 44 + HYTextLineMetrics.height(for: reset, minimum: 44, enabled: adjustsLineHeightForContent)
+    }
+
     private let dial = RotationDial()
     private let reset = UIButton(type: .system)
     private let keys: [WritableKeyPath<EditorAlignment, CGFloat>] = [\.angle, \.vertical, \.horizontal]

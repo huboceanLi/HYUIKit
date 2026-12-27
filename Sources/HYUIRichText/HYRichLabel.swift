@@ -46,6 +46,18 @@ public final class HYRichLabel: UIView, UITextViewDelegate {
     /// 外部约束缺少宽度时可提供首选换行宽度。设为零后跟随当前宽度。
     public var preferredMaxLayoutWidth: CGFloat = 0 { didSet { invalidateIntrinsicContentSize() } }
 
+    /// 默认按当前文字的实际笔画增高。关闭后恢复原生行高。
+    public var adjustsLineHeightForContent = true {
+        didSet {
+            guard oldValue != adjustsLineHeightForContent else { return }
+            let selection = body.selectedRange
+            render()
+            if selection.location != NSNotFound, NSMaxRange(selection) <= body.textStorage.length {
+                body.selectedRange = selection
+            }
+        }
+    }
+
     private let body = UITextView()
     private var original = NSAttributedString(string: "")
     private lazy var source = hyDesignSource()
@@ -112,7 +124,8 @@ public final class HYRichLabel: UIView, UITextViewDelegate {
                 content.addAttribute(.foregroundColor, value: foreground, range: run)
             }
         }
-        body.attributedText = content
+        HYTextLineLayoutDelegate.configure(body.layoutManager, enabled: adjustsLineHeightForContent)
+        body.attributedText = adjustsLineHeightForContent ? content.hyAllowNaturalLineHeight() : content
         body.linkTextAttributes = [.foregroundColor: design.color(.primary)]
         body.tintColor = design.color(.primary)
         expansionButton.tintColor = design.color(.primary)
@@ -153,6 +166,8 @@ public final class HYRichLabel: UIView, UITextViewDelegate {
         container.lineBreakMode = body.textContainer.lineBreakMode
         storage.addLayoutManager(manager)
         manager.addTextContainer(container)
+        // 屏上选择与独立测量使用相同的逐行规则，避免折叠时末行被按钮遮住。
+        HYTextLineLayoutDelegate.configure(manager, enabled: adjustsLineHeightForContent)
         let range = manager.glyphRange(for: container)
         let textHeight = ceil(manager.usedRect(for: container).height)
         var overflow = NSMaxRange(range) < manager.numberOfGlyphs
@@ -172,8 +187,9 @@ public final class HYRichLabel: UIView, UITextViewDelegate {
             overflow = lines > limit
         }
         let show = isExpandable && maximumNumberOfLines > 0 && overflow
-        let buttonHeight =
-            show ? max(44, ceil(expansionButton.sizeThatFits(container.size).height)) : 0
+        let buttonHeight = show ? HYTextLineMetrics.height(
+            for: expansionButton, minimum: max(44, ceil(expansionButton.sizeThatFits(container.size).height)),
+            enabled: adjustsLineHeightForContent) : 0
         let result = (width, textHeight, buttonHeight)
         measured = result
         return result

@@ -4,9 +4,17 @@ import UIKit
 /// 气泡负责裁剪和缩放，两个数字独立滚动。模型层始终保留最终状态。
 final class BadgeBubble: UIView {
     private static let duration: CFTimeInterval = 0.2
-    private let current = UILabel()
-    private let previous = UILabel()
+    private let current = HYAdaptiveLabel()
+    private let previous = HYAdaptiveLabel()
     private var outline = UIColor.clear
+    var adjustsLineHeightForContent = true {
+        didSet {
+            guard oldValue != adjustsLineHeightForContent else { return }
+            current.adjustsLineHeightForContent = adjustsLineHeightForContent
+            previous.adjustsLineHeightForContent = adjustsLineHeightForContent
+            if !bounds.isEmpty { display(current.text, animated: false, force: true) }
+        }
+    }
 
     init(design: HYDesign) {
         super.init(frame: .zero)
@@ -43,13 +51,13 @@ final class BadgeBubble: UIView {
     }
 
     /// 圆点与数字直接切换。连续的 99+ 不重复滚动。
-    func display(_ text: String?, animated: Bool) {
+    func display(_ text: String?, animated: Bool, force: Bool = false) {
         let first = bounds.isEmpty
-        guard first || current.text != text else { return }
+        guard force || first || current.text != text else { return }
         stopMotion()
         previous.text = current.text
         current.text = text
-        let height: CGFloat = text == nil ? 11 : 20
+        let height: CGFloat = text == nil ? 11 : current.lineHeight(minimum: 20, width: .greatestFiniteMagnitude)
         let width =
             text == nil ? height : max(height, ceil(current.intrinsicContentSize.width) + 10)
         bounds.size = CGSize(width: width, height: height)

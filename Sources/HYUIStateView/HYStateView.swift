@@ -67,8 +67,18 @@ public final class HYStateView: UIView {
 
     private let scroll = UIScrollView()
     private let artwork = UIImageView()
-    private let heading = UILabel()
-    private let detail = UILabel()
+    /// 默认按当前文字的实际笔画增高。关闭后恢复原生行高。
+    public var adjustsLineHeightForContent = true {
+        didSet {
+            guard oldValue != adjustsLineHeightForContent else { return }
+            heading.adjustsLineHeightForContent = adjustsLineHeightForContent
+            detail.adjustsLineHeightForContent = adjustsLineHeightForContent
+            invalidateContentSize()
+        }
+    }
+
+    private let heading = HYAdaptiveLabel()
+    private let detail = HYAdaptiveLabel()
     private let primaryButton = UIButton(type: .system)
     private let secondaryButton = UIButton(type: .system)
     private var primary: Action?
@@ -234,7 +244,11 @@ public final class HYStateView: UIView {
                 let fittedWidth =
                     button || view === illustrationView
                     ? min(available, max(0, ceil(fit.width))) : available
-                size = CGSize(width: fittedWidth, height: max(button ? 44 : 0, ceil(fit.height)))
+                var fittedHeight = max(button ? 44 : 0, ceil(fit.height))
+                if button, let action = view as? UIButton {
+                    fittedHeight = HYTextLineMetrics.height(for: action, minimum: fittedHeight, enabled: adjustsLineHeightForContent)
+                }
+                size = CGSize(width: fittedWidth, height: fittedHeight)
             }
             guard size.width > 0, size.height > 0 else { continue }
             height += gap + size.height

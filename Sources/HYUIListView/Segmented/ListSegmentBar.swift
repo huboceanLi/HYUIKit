@@ -57,7 +57,11 @@ final class ListSegmentBar: UIView, UICollectionViewDataSource, UICollectionView
         }
     }
 
-    var preferredHeight: CGFloat { max(48, ceil(font.lineHeight) + 22) }
+    var adjustsLineHeightForContent = true
+    var preferredHeight: CGFloat {
+        let minimum = max(48, ceil(font.lineHeight) + 22)
+        return adjustsLineHeightForContent ? listTitleHeight(titles, font: font, minimum: minimum) : minimum
+    }
 
     override init(frame: CGRect) {
         let layout = UICollectionViewFlowLayout()

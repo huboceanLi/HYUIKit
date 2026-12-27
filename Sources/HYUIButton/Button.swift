@@ -77,6 +77,16 @@ public final class HYButton: UIButton {
         }
     }
 
+    /// 默认按当前文字的实际笔画增高。关闭后恢复原生行高。
+    public var adjustsLineHeightForContent = true {
+        didSet {
+            guard oldValue != adjustsLineHeightForContent else { return }
+            badgeView?.adjustsLineHeightForContent = adjustsLineHeightForContent
+            invalidateIntrinsicContentSize()
+            setNeedsLayout()
+        }
+    }
+
     private var design: HYDesign
     private let styleRole: Role
     private var requestedEnabled = true
@@ -227,8 +237,9 @@ public final class HYButton: UIButton {
     }
 
     private func minimumSize(_ size: CGSize) -> CGSize {
-        CGSize(
-            width: max(44, size.width), height: max(design.components.button.height, size.height))
+        let minimum = max(design.components.button.height, size.height)
+        let height = HYTextLineMetrics.height(for: self, minimum: minimum, enabled: adjustsLineHeightForContent)
+        return CGSize(width: max(44, size.width), height: height)
     }
 
     private func applyShape() {
@@ -245,6 +256,7 @@ public final class HYButton: UIButton {
             view.accessibilityElementsHidden = true
             view.isHidden = loading
             addSubview(view)
+            view.adjustsLineHeightForContent = adjustsLineHeightForContent
             badgeView = view
         }
         badgeView?.setBadge(badge, animated: !isHidden && !bounds.isEmpty && !loading)

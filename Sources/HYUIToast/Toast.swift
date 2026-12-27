@@ -55,7 +55,8 @@ public enum HYToast {
     public static func show(_ message: String, in host: UIView, design: HYDesign? = nil,
                             context: HYDesignContext? = nil, duration: TimeInterval? = nil, icon: Icon? = nil, position: Position = .bottom,
                             bottomSpacing: CGFloat = 20, bottomGuide: UILayoutGuide? = nil,
-                            width: Width = .automatic, policy: Policy = .enqueue, action: Action? = nil) {
+                            width: Width = .automatic, policy: Policy = .enqueue, action: Action? = nil,
+                            adjustsLineHeightForContent: Bool = true) {
         guard !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         let rail = host.subviews.compactMap { $0 as? ToastRail }.first ?? ToastRail(in: host)
         let guide = position == .bottom ? bottomGuide : nil
@@ -64,27 +65,34 @@ public enum HYToast {
         let request = ToastRequest(message: message, design: source?.snapshot.design ?? design ?? .current,
                                    duration: duration, icon: icon,
                                    position: position, spacing: spacing, guide: guide,
-                                   width: width, action: action, context: source)
+                                   width: width, action: action, context: source,
+                                   adjustsLineHeightForContent: adjustsLineHeightForContent)
         host.bringSubviewToFront(rail)
         rail.enqueue(request, policy: policy)
     }
 
     /// 带勾选动画的成功提示，使用当前容器的队列。
     public static func success(_ message: String, in host: UIView, design: HYDesign? = nil,
-                            context: HYDesignContext? = nil, duration: TimeInterval? = nil) {
-        show(message, in: host, design: design, context: context, duration: duration, icon: .success)
+                            context: HYDesignContext? = nil, duration: TimeInterval? = nil,
+                            adjustsLineHeightForContent: Bool = true) {
+        show(message, in: host, design: design, context: context, duration: duration, icon: .success,
+             adjustsLineHeightForContent: adjustsLineHeightForContent)
     }
 
     /// 错误提示，默认与警告使用相同的提示动画。
     public static func error(_ message: String, in host: UIView, design: HYDesign? = nil,
-                            context: HYDesignContext? = nil, duration: TimeInterval? = nil) {
-        show(message, in: host, design: design, context: context, duration: duration, icon: .error)
+                            context: HYDesignContext? = nil, duration: TimeInterval? = nil,
+                            adjustsLineHeightForContent: Bool = true) {
+        show(message, in: host, design: design, context: context, duration: duration, icon: .error,
+             adjustsLineHeightForContent: adjustsLineHeightForContent)
     }
 
     /// 带提示动画的警告。
     public static func warning(_ message: String, in host: UIView, design: HYDesign? = nil,
-                            context: HYDesignContext? = nil, duration: TimeInterval? = nil) {
-        show(message, in: host, design: design, context: context, duration: duration, icon: .warning)
+                            context: HYDesignContext? = nil, duration: TimeInterval? = nil,
+                            adjustsLineHeightForContent: Bool = true) {
+        show(message, in: host, design: design, context: context, duration: duration, icon: .warning,
+             adjustsLineHeightForContent: adjustsLineHeightForContent)
     }
 
     /// 立即移除指定容器内的全部提示（含常驻和等待项），不影响其他容器。
@@ -105,6 +113,7 @@ struct ToastRequest {
     let width: HYToast.Width
     let action: HYToast.Action?
     var context: HYDesignContext? = nil
+    var adjustsLineHeightForContent = true
 }
 
 /// 布局和定时由容器持有。等待项只保存请求，进入可见候选范围才创建卡片。
